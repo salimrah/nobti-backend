@@ -23,6 +23,11 @@ public class InMemoryRateLimiterService implements RateLimiterService {
 
     @Override
     public boolean tryConsume(String key, long tokens) {
+        return tryConsume(key, tokens, maxRequests);
+    }
+
+    @Override
+    public boolean tryConsume(String key, long tokens, long maxRequests) {
         long now = System.currentTimeMillis();
         long windowMs = windowMinutes * 60_000;
         // Always record the consumption, then compare. (The previous version kept the old count when

@@ -31,7 +31,8 @@ public class RedisRateLimiterService implements RateLimiterService {
                 "local max = tonumber(ARGV[2])\n" +
                 "local ttl = tonumber(ARGV[3])\n" +
                 "local current = redis.call('INCRBY', key, tokens)\n" +
-                "redis.call('EXPIRE', key, ttl)\n" +
+                // Start the window on the first request only, or steady traffic would never leave it.
+                "if redis.call('TTL', key) < 0 then redis.call('EXPIRE', key, ttl) end\n" +
                 "return current <= max\n"
         );
         this.rateLimitScript.setResultType(Boolean.class);
@@ -39,6 +40,11 @@ public class RedisRateLimiterService implements RateLimiterService {
 
     @Override
     public boolean tryConsume(String key, long tokens) {
+        return tryConsume(key, tokens, maxRequests);
+    }
+
+    @Override
+    public boolean tryConsume(String key, long tokens, long maxRequests) {
         String redisKey = "rate_limit:" + key;
         return Boolean.TRUE.equals(redisTemplate.execute(
                 rateLimitScript,

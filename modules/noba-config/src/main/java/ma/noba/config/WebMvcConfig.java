@@ -40,7 +40,9 @@ public class WebMvcConfig implements WebMvcConfigurer {
     public void addInterceptors(InterceptorRegistry registry) {
         if (rateLimitInterceptor != null) {
             registry.addInterceptor(rateLimitInterceptor)
-                    .addPathPatterns("/api/v1/**");
+                    .addPathPatterns("/api/v1/**")
+                    // Limited by AuthRateLimitFilter instead, with one allowance per endpoint.
+                    .excludePathPatterns("/api/v1/auth/**");
         }
 
         if (idempotencyInterceptor != null) {

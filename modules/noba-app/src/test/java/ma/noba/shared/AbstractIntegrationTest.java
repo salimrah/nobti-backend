@@ -37,7 +37,9 @@ import java.util.UUID;
 @TestPropertySource(properties = {
         "otp.rate.limit.max-requests=100000",
         "rate-limit.limits.[default].maxRequests=100000",
-        "rate-limit.limits.[/api/v1/auth].maxRequests=100000",
+        "auth.rate-limit.per-endpoint=100000",
+        "auth.rate-limit.refresh=100000",
+        "auth.rate-limit.mfa-verify=100000",
         "rate-limit.limits.[/api/v1/queues].maxRequests=100000",
         "rate-limit.limits.[/api/v1/providers].maxRequests=100000"
 })
