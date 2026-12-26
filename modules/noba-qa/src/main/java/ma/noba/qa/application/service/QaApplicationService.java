@@ -37,8 +37,8 @@ public class QaApplicationService {
     }
 
     @Transactional
-    public QuestionResponse answerQuestion(UUID questionId, AnswerQuestionRequest request) {
-        ProviderQuestion question = questionRepository.findById(questionId)
+    public QuestionResponse answerQuestion(UUID providerId, UUID questionId, AnswerQuestionRequest request) {
+        ProviderQuestion question = questionRepository.findByIdAndProviderId(questionId, providerId)
                 .orElseThrow(() -> new NotFoundException(ErrorCode.QUESTION_NOT_FOUND, "Question not found"));
 
         if (question.isAnswered()) {

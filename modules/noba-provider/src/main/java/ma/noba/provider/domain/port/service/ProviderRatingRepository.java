@@ -10,6 +10,7 @@ import java.util.UUID;
 public interface ProviderRatingRepository {
 
     ProviderRating save(ProviderRating rating);
+    Optional<ProviderRating> findById(UUID id);
 
     Optional<ProviderRating> findByProviderIdAndCustomerId(UUID providerId, UUID customerId);
 

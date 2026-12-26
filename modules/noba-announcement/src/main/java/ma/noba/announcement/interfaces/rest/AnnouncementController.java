@@ -44,8 +44,8 @@ public class AnnouncementController {
     }
 
     @DeleteMapping("/api/v1/providers/self/announcements/{id}")
-    public ResponseEntity<Void> deleteAnnouncement(@PathVariable UUID id) {
-        announcementService.deleteAnnouncement(id);
+    public ResponseEntity<Void> deleteAnnouncement(@AuthenticationPrincipal(expression = "id") UUID userId, @PathVariable UUID id) {
+        announcementService.deleteAnnouncement(getProviderId(userId), id);
         return ResponseEntity.ok().build();
     }
 

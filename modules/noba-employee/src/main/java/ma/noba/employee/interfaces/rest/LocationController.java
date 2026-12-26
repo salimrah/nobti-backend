@@ -48,21 +48,22 @@ public class LocationController {
 
     @PutMapping("/{id}")
     public ResponseEntity<LocationResponse> updateLocation(
+        @AuthenticationPrincipal(expression = "id") UUID userId,
         @PathVariable UUID id,
         @Valid @RequestBody UpdateLocationRequest request
     ) {
-        return ResponseEntity.ok(locationService.updateLocation(id, request));
+        return ResponseEntity.ok(locationService.updateLocation(getProviderId(userId), id, request));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deactivateLocation(@PathVariable UUID id) {
-        locationService.deactivateLocation(id);
+    public ResponseEntity<Void> deactivateLocation(@AuthenticationPrincipal(expression = "id") UUID userId, @PathVariable UUID id) {
+        locationService.deactivateLocation(getProviderId(userId), id);
         return ResponseEntity.ok().build();
     }
 
     @PostMapping("/{id}/activate")
-    public ResponseEntity<Void> activateLocation(@PathVariable UUID id) {
-        locationService.activateLocation(id);
+    public ResponseEntity<Void> activateLocation(@AuthenticationPrincipal(expression = "id") UUID userId, @PathVariable UUID id) {
+        locationService.activateLocation(getProviderId(userId), id);
         return ResponseEntity.ok().build();
     }
 

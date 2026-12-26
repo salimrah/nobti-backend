@@ -1,5 +1,6 @@
 package ma.noba.badge.interfaces.rest;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import lombok.RequiredArgsConstructor;
 import ma.noba.badge.application.dto.BadgeResponse;
 import ma.noba.badge.application.service.BadgeApplicationService;
@@ -22,11 +23,13 @@ public class BadgeController {
     }
 
     @PostMapping("/award")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<BadgeResponse> awardBadge(@RequestParam UUID providerId, @RequestParam String badgeType) {
         return ResponseEntity.ok(badgeService.awardBadge(providerId, badgeType, false));
     }
 
     @DeleteMapping("/{badgeId}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> removeBadge(@PathVariable UUID badgeId) {
         badgeService.removeBadge(badgeId);
         return ResponseEntity.ok().build();

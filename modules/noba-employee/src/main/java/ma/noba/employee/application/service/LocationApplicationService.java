@@ -1,5 +1,7 @@
 package ma.noba.employee.application.service;
 
+import ma.noba.shared.domain.exception.ErrorCode;
+import ma.noba.shared.domain.exception.NotFoundException;
 import lombok.RequiredArgsConstructor;
 import ma.noba.employee.application.dto.CreateLocationRequest;
 import ma.noba.employee.application.dto.LocationResponse;
@@ -29,9 +31,9 @@ public class LocationApplicationService {
     }
 
     @Transactional
-    public LocationResponse updateLocation(UUID locationId, UpdateLocationRequest request) {
-        ProviderLocation location = locationRepository.findById(locationId)
-            .orElseThrow(() -> new IllegalArgumentException("Location not found: " + locationId));
+    public LocationResponse updateLocation(UUID providerId, UUID locationId, UpdateLocationRequest request) {
+        ProviderLocation location = locationRepository.findByIdAndProviderId(locationId, providerId)
+            .orElseThrow(() -> new NotFoundException(ErrorCode.NOT_FOUND, "Location not found: " + locationId));
         location.update(request.getName(), request.getAddress(),
             request.getLatitude(), request.getLongitude(), request.getPhone());
         location = locationRepository.save(location);
@@ -51,17 +53,17 @@ public class LocationApplicationService {
     }
 
     @Transactional
-    public void deactivateLocation(UUID locationId) {
-        ProviderLocation location = locationRepository.findById(locationId)
-            .orElseThrow(() -> new IllegalArgumentException("Location not found: " + locationId));
+    public void deactivateLocation(UUID providerId, UUID locationId) {
+        ProviderLocation location = locationRepository.findByIdAndProviderId(locationId, providerId)
+            .orElseThrow(() -> new NotFoundException(ErrorCode.NOT_FOUND, "Location not found: " + locationId));
         location.deactivate();
         locationRepository.save(location);
     }
 
     @Transactional
-    public void activateLocation(UUID locationId) {
-        ProviderLocation location = locationRepository.findById(locationId)
-            .orElseThrow(() -> new IllegalArgumentException("Location not found: " + locationId));
+    public void activateLocation(UUID providerId, UUID locationId) {
+        ProviderLocation location = locationRepository.findByIdAndProviderId(locationId, providerId)
+            .orElseThrow(() -> new NotFoundException(ErrorCode.NOT_FOUND, "Location not found: " + locationId));
         location.activate();
         locationRepository.save(location);
     }

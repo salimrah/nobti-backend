@@ -11,8 +11,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** A signed-in user must not be able to change or read another provider's data. */
 class OwnershipRegressionTest extends RegressionTestSupport {
 
-    private static final String PR = "Enabled in PR 1.8 — P0-05";
-
     private TestProvider owner;
     private TestUser stranger;
 
@@ -31,46 +29,61 @@ class OwnershipRegressionTest extends RegressionTestSupport {
         assertThat(response.status()).as(response.toString()).isIn(403, 404);
     }
 
+    private void assertAllowed(Response response) {
+        assertThat(response.status()).as(response.toString()).isBetween(200, 299);
+    }
+
     @Test
-    @Disabled(PR)
     void employee() {
         String id = createAsOwner("/api/v1/providers/self/employees", Map.of("name", "Original", "role", "Barber"));
 
         assertDenied(call("PUT", "/api/v1/providers/self/employees/" + id, stranger.token(),
                 Map.of("name", "Changed", "role", "Barber")));
         assertDenied(call("DELETE", "/api/v1/providers/self/employees/" + id, stranger.token(), null));
+
+        String ownLocation = createAsOwner("/api/v1/providers/self/locations", Map.of("name", "A", "address", "1 St"));
+        String otherLocation = created(call("POST", "/api/v1/providers/self/locations", stranger.token(),
+                Map.of("name", "B", "address", "2 St"))).text("id");
+        String path = "/api/v1/providers/self/employees/" + id + "/location";
+        assertDenied(call("PUT", path, stranger.token(), Map.of("locationId", otherLocation)));
+        assertDenied(call("PUT", path, owner.token(), Map.of("locationId", otherLocation)));
+        assertAllowed(call("PUT", path, owner.token(), Map.of("locationId", ownLocation)));
+        assertDenied(call("DELETE", path, stranger.token(), null));
+        assertAllowed(call("DELETE", "/api/v1/providers/self/employees/" + id, owner.token(), null));
     }
 
     @Test
-    @Disabled(PR)
     void location() {
         String id = createAsOwner("/api/v1/providers/self/locations", Map.of("name", "Main", "address", "1 Test St"));
 
+        assertDenied(call("PUT", "/api/v1/providers/self/locations/" + id, stranger.token(),
+                Map.of("name", "Changed", "address", "2 Test St")));
         assertDenied(call("DELETE", "/api/v1/providers/self/locations/" + id, stranger.token(), null));
+        assertDenied(call("POST", "/api/v1/providers/self/locations/" + id + "/activate", stranger.token(), null));
         assertThat(jdbc.queryForObject("select is_active from provider_location where id = ?::uuid",
                 Boolean.class, id)).isTrue();
+        assertAllowed(call("DELETE", "/api/v1/providers/self/locations/" + id, owner.token(), null));
     }
 
     @Test
-    @Disabled(PR)
     void announcement() {
         String id = createAsOwner("/api/v1/providers/self/announcements", Map.of("title", "t", "message", "m"));
 
         assertDenied(call("DELETE", "/api/v1/providers/self/announcements/" + id, stranger.token(), null));
+        assertAllowed(call("DELETE", "/api/v1/providers/self/announcements/" + id, owner.token(), null));
     }
 
     @Test
-    @Disabled(PR)
     void providerMedia() {
         String id = createAsOwner("/api/v1/providers/self/media", Map.of("url", "https://example.com/a.jpg"));
 
         assertDenied(call("PUT", "/api/v1/providers/self/media/" + id + "/order", stranger.token(),
                 Map.of("mediaOrder", 5)));
         assertDenied(call("DELETE", "/api/v1/providers/self/media/" + id, stranger.token(), null));
+        assertAllowed(call("DELETE", "/api/v1/providers/self/media/" + id, owner.token(), null));
     }
 
     @Test
-    @Disabled(PR)
     void reviewMedia() {
         TestUser reviewer = newUser();
         created(call("POST", "/api/v1/providers/" + owner.id() + "/ratings?value=5", reviewer.token(), null));
@@ -83,10 +96,10 @@ class OwnershipRegressionTest extends RegressionTestSupport {
         String mediaId = created(call("POST", "/api/v1/reviews/" + reviewId + "/media", reviewer.token(),
                 Map.of("url", "https://example.com/b.jpg"))).text("id");
         assertDenied(call("DELETE", "/api/v1/media/" + mediaId, stranger.token(), null));
+        assertAllowed(call("DELETE", "/api/v1/media/" + mediaId, reviewer.token(), null));
     }
 
     @Test
-    @Disabled(PR)
     void networkPartner() {
         createAsOwner("/api/v1/providers/self/network",
                 Map.of("partnerId", newProvider().id().toString(), "partnerName", "Partner"));
@@ -97,28 +110,28 @@ class OwnershipRegressionTest extends RegressionTestSupport {
         call("DELETE", "/api/v1/providers/self/network/" + row.get("partner_id"), stranger.token(), null);
 
         assertThat(count("select count(*) from provider_network where provider_id = ?", owner.id())).isOne();
+        assertAllowed(call("DELETE", "/api/v1/providers/self/network/" + row.get("id"), owner.token(), null));
     }
 
     @Test
-    @Disabled(PR)
     void questionCannotBeAnsweredByAStranger() {
         String id = created(call("POST", "/api/v1/providers/" + owner.id() + "/questions", newUser().token(),
                 Map.of("question", "Are you open?"))).text("id");
 
         assertDenied(call("POST", "/api/v1/questions/" + id + "/answer", stranger.token(),
                 Map.of("answer", "Closed forever")));
+        assertAllowed(call("POST", "/api/v1/questions/" + id + "/answer", owner.token(), Map.of("answer", "Yes")));
     }
 
     @Test
-    @Disabled(PR)
     void badgesAreAdminOnly() {
         assertDenied(call("POST", "/api/v1/badges/award?providerId=" + owner.id() + "&badgeType=VERIFIED",
                 stranger.token(), null));
+        assertDenied(call("DELETE", "/api/v1/badges/" + java.util.UUID.randomUUID(), stranger.token(), null));
     }
 
     @Test
-    @Disabled(PR)
-    void webhookSubscriptionsAreNotOpenToUsers() {
+    void webhookSubscriptionsAreGone() {
         assertDenied(call("POST", "/api/v1/webhooks", stranger.token(),
                 Map.of("url", "https://example.com/hook", "eventType", "queue.joined", "secret", "s")));
         assertDenied(call("GET", "/api/v1/webhooks", stranger.token(), null));

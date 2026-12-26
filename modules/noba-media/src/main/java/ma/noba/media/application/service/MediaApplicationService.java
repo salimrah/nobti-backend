@@ -1,5 +1,6 @@
 package ma.noba.media.application.service;
 
+import ma.noba.media.domain.port.ReviewAuthorPort;
 import lombok.RequiredArgsConstructor;
 import ma.noba.media.application.dto.AddMediaRequest;
 import ma.noba.media.application.dto.AddProviderMediaRequest;
@@ -23,6 +24,7 @@ public class MediaApplicationService {
 
     private final ReviewMediaRepository mediaRepository;
     private final ProviderMediaRepository providerMediaRepository;
+    private final ReviewAuthorPort reviewAuthors;
 
     public List<ReviewMediaResponse> getReviewMedia(UUID reviewId) {
         return mediaRepository.findByReviewId(reviewId).stream()
@@ -31,23 +33,25 @@ public class MediaApplicationService {
     }
 
     @Transactional
-    public ReviewMediaResponse addMedia(UUID reviewId, AddMediaRequest request) {
+    public ReviewMediaResponse addMedia(UUID userId, UUID reviewId, AddMediaRequest request) {
+        requireAuthor(userId, reviewId);
         ReviewMedia media = new ReviewMedia(reviewId, request.getUrl(), request.getMediaType());
         media = mediaRepository.save(media);
         return toResponse(media);
     }
 
     @Transactional
-    public void removeMedia(UUID mediaId) {
+    public void removeMedia(UUID userId, UUID mediaId) {
         ReviewMedia media = mediaRepository.findById(mediaId)
-            .orElseThrow(() -> new IllegalArgumentException("Media not found: " + mediaId));
+            .orElseThrow(() -> new NotFoundException(ErrorCode.NOT_FOUND, "Media not found: " + mediaId));
+        requireAuthor(userId, media.getReviewId());
         mediaRepository.delete(media);
     }
 
     @Transactional
     public void markModerated(UUID mediaId) {
         ReviewMedia media = mediaRepository.findById(mediaId)
-            .orElseThrow(() -> new IllegalArgumentException("Media not found: " + mediaId));
+            .orElseThrow(() -> new NotFoundException(ErrorCode.NOT_FOUND, "Media not found: " + mediaId));
         media.markModerated();
         mediaRepository.save(media);
     }
@@ -70,19 +74,25 @@ public class MediaApplicationService {
     }
 
     @Transactional
-    public void removeProviderMedia(UUID mediaId) {
-        ProviderMedia media = providerMediaRepository.findById(mediaId)
+    public void removeProviderMedia(UUID providerId, UUID mediaId) {
+        ProviderMedia media = providerMediaRepository.findByIdAndProviderId(mediaId, providerId)
             .orElseThrow(() -> new NotFoundException(ErrorCode.NOT_FOUND, "Provider media not found: " + mediaId));
         providerMediaRepository.delete(media);
     }
 
     @Transactional
-    public ProviderMediaResponse updateProviderMediaOrder(UUID mediaId, int newOrder) {
-        ProviderMedia media = providerMediaRepository.findById(mediaId)
+    public ProviderMediaResponse updateProviderMediaOrder(UUID providerId, UUID mediaId, int newOrder) {
+        ProviderMedia media = providerMediaRepository.findByIdAndProviderId(mediaId, providerId)
             .orElseThrow(() -> new NotFoundException(ErrorCode.NOT_FOUND, "Provider media not found: " + mediaId));
         media.updateOrder(newOrder);
         media = providerMediaRepository.save(media);
         return toProviderResponse(media);
+    }
+
+    private void requireAuthor(UUID userId, UUID reviewId) {
+        if (reviewAuthors.findAuthorId(reviewId).filter(userId::equals).isEmpty()) {
+            throw new NotFoundException(ErrorCode.NOT_FOUND, "Review not found: " + reviewId);
+        }
     }
 
     public static ReviewMediaResponse toResponse(ReviewMedia m) {
