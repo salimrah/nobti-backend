@@ -8,7 +8,7 @@ import java.util.UUID;
 
 public interface ProviderNetworkRepository {
     ProviderNetwork save(ProviderNetwork network);
-    Optional<ProviderNetwork> findById(UUID id);
+    Optional<ProviderNetwork> findByIdAndProviderId(UUID id, UUID providerId);
     Optional<ProviderNetwork> findByProviderIdAndPartnerId(UUID providerId, UUID partnerId);
     List<ProviderNetwork> findByProviderId(UUID providerId);
     void delete(ProviderNetwork network);

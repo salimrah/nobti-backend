@@ -1,5 +1,8 @@
 package ma.noba.employee.application.service;
 
+import ma.noba.employee.domain.port.LocationRepository;
+import ma.noba.shared.domain.exception.ErrorCode;
+import ma.noba.shared.domain.exception.NotFoundException;
 import lombok.RequiredArgsConstructor;
 import ma.noba.employee.application.dto.CreateEmployeeRequest;
 import ma.noba.employee.application.dto.EmployeeResponse;
@@ -17,6 +20,7 @@ import java.util.UUID;
 public class EmployeeApplicationService {
 
     private final EmployeeRepository employeeRepository;
+    private final LocationRepository locationRepository;
 
     @Transactional
     public EmployeeResponse addEmployee(UUID providerId, CreateEmployeeRequest request) {
@@ -38,35 +42,38 @@ public class EmployeeApplicationService {
     }
 
     @Transactional
-    public EmployeeResponse updateEmployee(UUID employeeId, UpdateEmployeeRequest request) {
-        ProviderEmployee employee = employeeRepository.findById(employeeId)
-            .orElseThrow(() -> new IllegalArgumentException("Employee not found: " + employeeId));
+    public EmployeeResponse updateEmployee(UUID providerId, UUID employeeId, UpdateEmployeeRequest request) {
+        ProviderEmployee employee = employeeRepository.findByIdAndProviderId(employeeId, providerId)
+            .orElseThrow(() -> new NotFoundException(ErrorCode.NOT_FOUND, "Employee not found: " + employeeId));
         employee.update(request.getName(), request.getRole());
         employee = employeeRepository.save(employee);
         return toResponse(employee);
     }
 
     @Transactional
-    public void removeEmployee(UUID employeeId) {
-        ProviderEmployee employee = employeeRepository.findById(employeeId)
-            .orElseThrow(() -> new IllegalArgumentException("Employee not found: " + employeeId));
+    public void removeEmployee(UUID providerId, UUID employeeId) {
+        ProviderEmployee employee = employeeRepository.findByIdAndProviderId(employeeId, providerId)
+            .orElseThrow(() -> new NotFoundException(ErrorCode.NOT_FOUND, "Employee not found: " + employeeId));
         employee.deactivate();
         employeeRepository.save(employee);
     }
 
     @Transactional
-    public EmployeeResponse assignLocation(UUID employeeId, UUID locationId) {
-        ProviderEmployee employee = employeeRepository.findById(employeeId)
-            .orElseThrow(() -> new IllegalArgumentException("Employee not found: " + employeeId));
+    public EmployeeResponse assignLocation(UUID providerId, UUID employeeId, UUID locationId) {
+        ProviderEmployee employee = employeeRepository.findByIdAndProviderId(employeeId, providerId)
+            .orElseThrow(() -> new NotFoundException(ErrorCode.NOT_FOUND, "Employee not found: " + employeeId));
+        if (locationRepository.findByIdAndProviderId(locationId, providerId).isEmpty()) {
+            throw new NotFoundException(ErrorCode.NOT_FOUND, "Location not found: " + locationId);
+        }
         employee.assignLocation(locationId);
         employee = employeeRepository.save(employee);
         return toResponse(employee);
     }
 
     @Transactional
-    public EmployeeResponse removeLocation(UUID employeeId) {
-        ProviderEmployee employee = employeeRepository.findById(employeeId)
-            .orElseThrow(() -> new IllegalArgumentException("Employee not found: " + employeeId));
+    public EmployeeResponse removeLocation(UUID providerId, UUID employeeId) {
+        ProviderEmployee employee = employeeRepository.findByIdAndProviderId(employeeId, providerId)
+            .orElseThrow(() -> new NotFoundException(ErrorCode.NOT_FOUND, "Employee not found: " + employeeId));
         employee.removeLocation();
         employee = employeeRepository.save(employee);
         return toResponse(employee);

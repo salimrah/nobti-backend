@@ -44,8 +44,8 @@ public class ProviderNetworkController {
     }
 
     @DeleteMapping("/api/v1/providers/self/network/{partnerId}")
-    public ResponseEntity<Void> removePartner(@PathVariable UUID partnerId) {
-        networkService.removePartner(partnerId);
+    public ResponseEntity<Void> removePartner(@AuthenticationPrincipal(expression = "id") UUID userId, @PathVariable UUID partnerId) {
+        networkService.removePartner(getProviderId(userId), partnerId);
         return ResponseEntity.ok().build();
     }
 

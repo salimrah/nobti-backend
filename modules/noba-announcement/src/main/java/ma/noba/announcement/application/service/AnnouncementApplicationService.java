@@ -44,8 +44,8 @@ public class AnnouncementApplicationService {
     }
 
     @Transactional
-    public void deleteAnnouncement(UUID id) {
-        Announcement ann = announcementRepository.findById(id)
+    public void deleteAnnouncement(UUID providerId, UUID id) {
+        Announcement ann = announcementRepository.findByIdAndProviderId(id, providerId)
             .orElseThrow(() -> new NotFoundException(ErrorCode.NOT_FOUND, "Announcement not found: " + id));
         announcementRepository.delete(ann);
     }

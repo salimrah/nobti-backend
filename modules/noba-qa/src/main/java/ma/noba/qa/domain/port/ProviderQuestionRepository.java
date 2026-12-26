@@ -8,7 +8,7 @@ import java.util.UUID;
 
 public interface ProviderQuestionRepository {
     ProviderQuestion save(ProviderQuestion question);
-    Optional<ProviderQuestion> findById(UUID id);
+    Optional<ProviderQuestion> findByIdAndProviderId(UUID id, UUID providerId);
     List<ProviderQuestion> findByProviderIdOrderByCreatedAtDesc(UUID providerId);
     List<ProviderQuestion> findByUserId(UUID userId);
 }

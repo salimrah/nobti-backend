@@ -1,5 +1,7 @@
 package ma.noba.qa.interfaces.rest;
 
+import org.springframework.web.server.ResponseStatusException;
+import ma.noba.payment.domain.port.ProviderLookupPort;
 import jakarta.validation.Valid;
 import ma.noba.qa.application.dto.AnswerQuestionRequest;
 import ma.noba.qa.application.dto.AskQuestionRequest;
@@ -18,8 +20,10 @@ import java.util.UUID;
 public class QaController {
 
     private final QaApplicationService qaService;
+    private final ProviderLookupPort providerLookup;
 
-    public QaController(QaApplicationService qaService) {
+    public QaController(QaApplicationService qaService, ProviderLookupPort providerLookup) {
+        this.providerLookup = providerLookup;
         this.qaService = qaService;
     }
 
@@ -34,9 +38,12 @@ public class QaController {
 
     @PostMapping("/questions/{id}/answer")
     public ResponseEntity<QuestionResponse> answerQuestion(
+            @AuthenticationPrincipal(expression = "id") UUID userId,
             @PathVariable("id") UUID questionId,
             @Valid @RequestBody AnswerQuestionRequest request) {
-        return ResponseEntity.ok(qaService.answerQuestion(questionId, request));
+        UUID providerId = providerLookup.findProviderIdByUserId(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No provider profile found"));
+        return ResponseEntity.ok(qaService.answerQuestion(providerId, questionId, request));
     }
 
     @GetMapping("/providers/{id}/questions")

@@ -8,7 +8,7 @@ import java.util.UUID;
 
 public interface ProviderMediaRepository {
     ProviderMedia save(ProviderMedia media);
-    Optional<ProviderMedia> findById(UUID id);
+    Optional<ProviderMedia> findByIdAndProviderId(UUID id, UUID providerId);
     List<ProviderMedia> findByProviderIdOrderByMediaOrderAsc(UUID providerId);
     void delete(ProviderMedia media);
 }

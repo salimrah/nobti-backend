@@ -44,8 +44,8 @@ public class ProviderNetworkApplicationService {
     }
 
     @Transactional
-    public void removePartner(UUID partnerId) {
-        ProviderNetwork network = networkRepository.findById(partnerId)
+    public void removePartner(UUID providerId, UUID partnerId) {
+        ProviderNetwork network = networkRepository.findByIdAndProviderId(partnerId, providerId)
             .orElseThrow(() -> new NotFoundException(ErrorCode.NOT_FOUND, "Network partner not found: " + partnerId));
         networkRepository.delete(network);
     }

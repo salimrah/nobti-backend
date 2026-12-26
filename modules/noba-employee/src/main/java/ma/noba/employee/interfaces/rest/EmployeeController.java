@@ -43,29 +43,31 @@ public class EmployeeController {
 
     @PutMapping("/{id}")
     public ResponseEntity<EmployeeResponse> updateEmployee(
+        @AuthenticationPrincipal(expression = "id") UUID userId,
         @PathVariable UUID id,
         @Valid @RequestBody UpdateEmployeeRequest request
     ) {
-        return ResponseEntity.ok(employeeService.updateEmployee(id, request));
+        return ResponseEntity.ok(employeeService.updateEmployee(getProviderId(userId), id, request));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> removeEmployee(@PathVariable UUID id) {
-        employeeService.removeEmployee(id);
+    public ResponseEntity<Void> removeEmployee(@AuthenticationPrincipal(expression = "id") UUID userId, @PathVariable UUID id) {
+        employeeService.removeEmployee(getProviderId(userId), id);
         return ResponseEntity.ok().build();
     }
 
     @PutMapping("/{id}/location")
     public ResponseEntity<EmployeeResponse> assignLocation(
+        @AuthenticationPrincipal(expression = "id") UUID userId,
         @PathVariable UUID id,
         @RequestBody AssignLocationRequest request
     ) {
-        return ResponseEntity.ok(employeeService.assignLocation(id, UUID.fromString(request.getLocationId())));
+        return ResponseEntity.ok(employeeService.assignLocation(getProviderId(userId), id, UUID.fromString(request.getLocationId())));
     }
 
     @DeleteMapping("/{id}/location")
-    public ResponseEntity<EmployeeResponse> removeLocation(@PathVariable UUID id) {
-        return ResponseEntity.ok(employeeService.removeLocation(id));
+    public ResponseEntity<EmployeeResponse> removeLocation(@AuthenticationPrincipal(expression = "id") UUID userId, @PathVariable UUID id) {
+        return ResponseEntity.ok(employeeService.removeLocation(getProviderId(userId), id));
     }
 
     private UUID getProviderId(UUID userId) {

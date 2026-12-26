@@ -38,12 +38,12 @@ public class MediaController {
         @Valid @RequestBody AddMediaRequest request
     ) {
         return ResponseEntity.status(HttpStatus.CREATED)
-            .body(mediaService.addMedia(reviewId, request));
+            .body(mediaService.addMedia(userId, reviewId, request));
     }
 
     @DeleteMapping("/media/{mediaId}")
-    public ResponseEntity<Void> removeMedia(@PathVariable UUID mediaId) {
-        mediaService.removeMedia(mediaId);
+    public ResponseEntity<Void> removeMedia(@AuthenticationPrincipal(expression = "id") UUID userId, @PathVariable UUID mediaId) {
+        mediaService.removeMedia(userId, mediaId);
         return ResponseEntity.ok().build();
     }
 
@@ -63,17 +63,18 @@ public class MediaController {
     }
 
     @DeleteMapping("/providers/self/media/{mediaId}")
-    public ResponseEntity<Void> removeProviderMedia(@PathVariable UUID mediaId) {
-        mediaService.removeProviderMedia(mediaId);
+    public ResponseEntity<Void> removeProviderMedia(@AuthenticationPrincipal(expression = "id") UUID userId, @PathVariable UUID mediaId) {
+        mediaService.removeProviderMedia(getProviderId(userId), mediaId);
         return ResponseEntity.ok().build();
     }
 
     @PutMapping("/providers/self/media/{mediaId}/order")
     public ResponseEntity<ProviderMediaResponse> updateProviderMediaOrder(
+        @AuthenticationPrincipal(expression = "id") UUID userId,
         @PathVariable UUID mediaId,
         @RequestBody Map<String, Integer> body
     ) {
-        return ResponseEntity.ok(mediaService.updateProviderMediaOrder(mediaId, body.get("mediaOrder")));
+        return ResponseEntity.ok(mediaService.updateProviderMediaOrder(getProviderId(userId), mediaId, body.get("mediaOrder")));
     }
 
     private UUID getProviderId(UUID userId) {

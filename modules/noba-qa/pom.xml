@@ -17,5 +17,10 @@
             <artifactId>noba-kernel</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <dependency>
+            <groupId>ma.noba</groupId>
+            <artifactId>noba-payment</artifactId>
+            <version>${project.version}</version>
+        </dependency>
     </dependencies>
 </project>

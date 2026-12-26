@@ -8,7 +8,7 @@ import java.util.UUID;
 
 public interface LocationRepository {
     ProviderLocation save(ProviderLocation location);
-    Optional<ProviderLocation> findById(UUID id);
+    Optional<ProviderLocation> findByIdAndProviderId(UUID id, UUID providerId);
     List<ProviderLocation> findByProviderId(UUID providerId);
     List<ProviderLocation> findByProviderIdAndIsActive(UUID providerId, boolean isActive);
     void delete(ProviderLocation location);

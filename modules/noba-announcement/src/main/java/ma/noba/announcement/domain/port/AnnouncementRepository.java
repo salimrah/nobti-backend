@@ -9,7 +9,7 @@ import java.util.UUID;
 
 public interface AnnouncementRepository {
     Announcement save(Announcement announcement);
-    Optional<Announcement> findById(UUID id);
+    Optional<Announcement> findByIdAndProviderId(UUID id, UUID providerId);
     List<Announcement> findByProviderIdOrderByCreatedAtDesc(UUID providerId);
     List<Announcement> findByProviderIdAndExpiresAtAfterOrExpiresAtIsNullOrderByCreatedAtDesc(UUID providerId, Instant now);
     void delete(Announcement announcement);
