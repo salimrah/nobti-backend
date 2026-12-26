@@ -20,7 +20,7 @@ public class LogPushGateway implements PushGateway {
 
     @Override
     public void send(String token, String title, String body, Map<String, String> data) {
-        log.info("[MOCK] Push to {} — {}: {} {}", mask(token), title, body, data);
+        log.info("[MOCK] Push to {} — {}", mask(token), title);
     }
 
     private static String mask(String token) {

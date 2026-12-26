@@ -14,6 +14,6 @@ public class AwsSnsSmsProvider implements SmsGateway {
 
     @Override
     public void sendSms(String toPhoneNumber, String messageBody) {
-        log.warn("AWS SNS SMS provider not implemented — SMS not sent to {}", toPhoneNumber);
+        log.warn("AWS SNS SMS provider not implemented — SMS not sent");
     }
 }

@@ -27,7 +27,7 @@ public class UserEventListener {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     @TransactionalEventListener
     public void onUserSignedUp(UserSignedUpEvent event) {
-        log.info("onUserSignedUp event received: userId={}, phone={}, status={}", event.getUserId(), event.getPhone(), event.getStatus());
+        log.info("onUserSignedUp event received: userId={}, status={}", event.getUserId(), event.getStatus());
         UserView view = new UserView(
                 UUID.fromString(event.getUserId()),
                 event.getEmail(),

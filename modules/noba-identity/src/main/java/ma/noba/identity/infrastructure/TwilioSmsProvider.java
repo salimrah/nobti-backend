@@ -33,6 +33,6 @@ public class TwilioSmsProvider implements SmsGateway {
     }
 
     public void sendFallback(String toPhoneNumber, String messageBody, Throwable t) {
-        log.error("Twilio SMS sending failed for {} — circuit breaker fallback: {}", toPhoneNumber, t.getMessage());
+        log.error("Twilio SMS sending failed: {}", t.getClass().getSimpleName());
     }
 }

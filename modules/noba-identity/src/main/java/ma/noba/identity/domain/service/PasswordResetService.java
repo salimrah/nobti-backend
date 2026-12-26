@@ -8,6 +8,8 @@ import ma.noba.identity.domain.repository.VerificationChallengeRepository;
 import ma.noba.identity.domain.repository.UserRepository;
 import ma.noba.shared.domain.exception.ErrorCode;
 import ma.noba.shared.domain.exception.ValidationException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
@@ -19,6 +21,7 @@ import java.util.Locale;
 @RequiredArgsConstructor
 public class PasswordResetService {
 
+    private static final Logger log = LoggerFactory.getLogger(PasswordResetService.class);
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final UserRepository users;
@@ -50,7 +53,12 @@ public class PasswordResetService {
                 .expiresAt(Instant.now().plusSeconds(3600))
                 .build());
 
-        sendResetEmail(emailNorm, token);
+        try {
+            sendResetEmail(emailNorm, token);
+        } catch (RuntimeException e) {
+            // Answer as for an unknown address; an error would reveal that the account exists.
+            log.error("Password reset email for user {} failed: {}", user.getId(), e.getClass().getSimpleName());
+        }
         auditService.record(user.getId(), "PASSWORD_RESET_REQUESTED", null, null);
     }
 
