@@ -5,9 +5,11 @@ import ma.noba.shared.domain.model.UserStatus;
 import org.junit.jupiter.api.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.TestPropertySource;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
 
@@ -23,11 +25,22 @@ import java.util.UUID;
  * (Redis listeners, schedulers) kept running against the dead containers, causing Redis command
  * timeouts and "connection refused" errors throughout the rest of the suite.
  *
- * <p>The {@code test} profile is activated so Hibernate builds the schema with
- * {@code ddl-auto=create-drop} (Flyway is disabled for tests).
+ * <p>The schema comes from the real Flyway migrations and Hibernate only validates it, as in
+ * production. Partial indexes, exclusion constraints and triggers therefore apply in tests too.
+ *
+ * <p>Every test client shares one IP address, so request limits are relaxed here. The {@code test}
+ * profile itself keeps the production limits: a test that covers them opts out of this override with
+ * {@code @TestPropertySource(inheritProperties = false)}.
  */
 @Tag("docker")
 @ActiveProfiles("test")
+@TestPropertySource(properties = {
+        "otp.rate.limit.max-requests=100000",
+        "rate-limit.limits.[default].maxRequests=100000",
+        "rate-limit.limits.[/api/v1/auth].maxRequests=100000",
+        "rate-limit.limits.[/api/v1/queues].maxRequests=100000",
+        "rate-limit.limits.[/api/v1/providers].maxRequests=100000"
+})
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 public abstract class AbstractIntegrationTest {
 
@@ -55,7 +68,11 @@ public abstract class AbstractIntegrationTest {
         registry.add("spring.data.redis.port", redis::getFirstMappedPort);
         registry.add("spring.data.redis.url",
                 () -> "redis://" + redis.getHost() + ":" + redis.getFirstMappedPort());
-        registry.add("spring.flyway.enabled", () -> false);
+        // Keep uploads made by tests out of the working tree.
+        registry.add("storage.local.directory", () -> System.getProperty("java.io.tmpdir") + "/noba-test-media");
+        // Serve Actuator on the application port, as in production; Spring Boot otherwise moves it to
+        // a random one in tests.
+        registry.add("management.server.port", () -> "");
         // Use the in-memory "log" senders; "none" leaves no SmsGateway/WhatsAppGateway bean and
         // the OTP service fails to wire.
         registry.add("otp.providers.sms.active", () -> "log");
@@ -72,6 +89,9 @@ public abstract class AbstractIntegrationTest {
     @Autowired
     protected UserRepository userRepository;
 
+    @Autowired
+    protected JdbcTemplate jdbc;
+
     /**
      * Password login is gated on a verified email (see {@link
      * ma.noba.identity.domain.service.PasswordAuthenticator}). Email/password signup leaves the
@@ -86,5 +106,12 @@ public abstract class AbstractIntegrationTest {
             user.setStatus(UserStatus.ACTIVE);
             userRepository.save(user);
         });
+    }
+
+    /** Inserts a user row directly, for tests that only need the foreign key to exist. */
+    protected UUID existingUserId() {
+        UUID id = UUID.randomUUID();
+        jdbc.update("insert into users(id, status) values (?, 'ACTIVE')", id);
+        return id;
     }
 }
