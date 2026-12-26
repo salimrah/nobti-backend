@@ -4,9 +4,12 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
 import ma.noba.identity.application.AuthToken;
+import ma.noba.identity.domain.exception.TooManyRequestsException;
 import ma.noba.identity.domain.model.User;
 import ma.noba.identity.domain.repository.UserRepository;
 import ma.noba.identity.domain.service.AuditService;
+import ma.noba.identity.domain.service.LoginAttemptLimiter;
+import ma.noba.identity.domain.service.RateLimiterService;
 import ma.noba.identity.domain.service.TokenPort;
 import ma.noba.identity.domain.service.TotpService;
 import ma.noba.shared.domain.exception.ErrorCode;
@@ -33,6 +36,8 @@ public class TwoFactorController {
     private final TokenPort tokens;
     private final UserRepository users;
     private final AuditService auditService;
+    private final RateLimiterService rateLimiter;
+    private final LoginAttemptLimiter attempts;
 
     public record CodeRequest(@NotBlank String code) {
     }
@@ -66,7 +71,14 @@ public class TwoFactorController {
     @PostMapping("/disable")
     public ResponseEntity<Map<String, Boolean>> disable(@AuthenticationPrincipal UserPrincipal user,
                                                         @Valid @RequestBody CodeRequest request) {
-        totp.disable(user.id(), request.code());
+        checkAttemptAllowed(user.id());
+        try {
+            totp.disable(user.id(), request.code());
+        } catch (IllegalArgumentException e) {
+            attempts.recordFailure(attemptKey(user.id()));
+            throw e;
+        }
+        attempts.reset(attemptKey(user.id()));
         auditService.record(user.id(), "MFA_DISABLED", null, null);
         return ResponseEntity.ok(Map.of("enabled", false));
     }
@@ -77,14 +89,35 @@ public class TwoFactorController {
         UUID userId = tokens.verifyMfaToken(request.mfaToken())
                 .orElseThrow(() -> new ValidationException(ErrorCode.AUTH_INVALID_CREDENTIALS,
                         "Invalid or expired verification token"));
+        checkAttemptAllowed(userId);
         if (!totp.verify(userId, request.code())) {
+            attempts.recordFailure(attemptKey(userId));
             auditService.record(userId, "MFA_FAILED", null, null);
             throw new ValidationException(ErrorCode.AUTH_INVALID_CREDENTIALS, "Invalid verification code");
         }
+        attempts.reset(attemptKey(userId));
         User user = users.findById(userId)
                 .orElseThrow(() -> new ValidationException(ErrorCode.AUTH_INVALID_CREDENTIALS, "Invalid account"));
         auditService.record(userId, "MFA_VERIFIED", null, null);
         log.info("TOTP second factor verified for user {}", userId);
         return tokens.issueForUser(user, null);
+    }
+
+    /**
+     * Stops code guessing against one account, whatever addresses the guesses come from. The rate limit
+     * counts atomically, so parallel requests cannot slip past the lockout.
+     */
+    private void checkAttemptAllowed(UUID userId) {
+        if (!attempts.isAllowed(attemptKey(userId))) {
+            throw new ValidationException(ErrorCode.AUTH_ACCOUNT_LOCKED,
+                    "Too many wrong codes. Try again in 15 minutes.");
+        }
+        if (!rateLimiter.tryConsume("rl:mfa:" + userId, 1)) {
+            throw new TooManyRequestsException("Too many attempts. Try again in a minute.");
+        }
+    }
+
+    private static String attemptKey(UUID userId) {
+        return "mfa:" + userId;
     }
 }

@@ -3,6 +3,7 @@ package ma.noba.regression;
 import ma.noba.identity.domain.model.VerificationChallenge;
 import ma.noba.identity.domain.repository.VerificationChallengeRepository;
 import ma.noba.identity.domain.service.HashService;
+import ma.noba.identity.domain.service.UserRolePort;
 import ma.noba.identity.infrastructure.FacebookVerifier;
 import ma.noba.identity.infrastructure.TokenService;
 import org.junit.jupiter.api.Disabled;
@@ -13,6 +14,9 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.ApplicationContext;
 
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.ByteBuffer;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
@@ -26,14 +30,84 @@ class AuthRegressionTest extends RegressionTestSupport {
     @Autowired ApplicationContext context;
     @Autowired VerificationChallengeRepository challenges;
     @Autowired HashService hashService;
+    @Autowired UserRolePort userRoles;
 
     @Test
-    @Disabled("Enabled in PR 1.4 — P0-01")
     void mfaTokenIsNotAnAccessToken() {
         TestUser user = newUser();
         String mfaToken = tokens.issueMfaToken(userRepository.findById(user.id()).orElseThrow());
 
         assertThat(profileStatus(mfaToken)).isEqualTo(401);
+    }
+
+    @Test
+    void adminWithTotpNeedsACodeToLogIn() {
+        TestUser admin = newAdmin();
+        String secret = enableTotp(admin);
+
+        Response login = created(tryLogin(admin.email(), PASSWORD));
+        assertThat(login.json().get("mfaRequired").asBoolean()).isTrue();
+        assertThat(login.json().path("accessToken").asText(null)).isNull();
+        assertThat(login.json().path("refreshToken").asText(null)).isNull();
+
+        // The next step, because the code of the current one was used to enable TOTP.
+        Response verified = created(verifyTotp(login.text("mfaToken"), totpCode(secret, 1)));
+        assertThat(profileStatus(verified.text("accessToken"))).isEqualTo(200);
+    }
+
+    @Test
+    void wrongTotpCodesLockTheSecondFactor() {
+        TestUser admin = newAdmin();
+        String secret = enableTotp(admin);
+        String mfaToken = created(tryLogin(admin.email(), PASSWORD)).text("mfaToken");
+
+        for (int i = 0; i < 5; i++) {
+            assertThat(verifyTotp(mfaToken, "not-a-code").isSuccess()).isFalse();
+        }
+
+        Response locked = verifyTotp(mfaToken, totpCode(secret, 1));
+        assertThat(locked.isSuccess()).as("correct code after 5 wrong ones").isFalse();
+        assertThat(locked.text("message")).contains("15 minutes");
+        assertThat(call("POST", "/api/v1/auth/2fa/disable", admin.token(), Map.of("code", totpCode(secret, 1)))
+                .isSuccess()).as("disabling TOTP while locked").isFalse();
+    }
+
+    private TestUser newAdmin() {
+        TestUser user = newUser();
+        userRoles.assignRole(user.id(), "ADMIN");
+        return user;
+    }
+
+    private String enableTotp(TestUser user) {
+        String secret = created(call("POST", "/api/v1/auth/2fa/setup", user.token(), null)).text("secret");
+        created(call("POST", "/api/v1/auth/2fa/enable", user.token(), Map.of("code", totpCode(secret, 0))));
+        return secret;
+    }
+
+    private Response verifyTotp(String mfaToken, String code) {
+        return call("POST", "/api/v1/auth/2fa/verify", null, Map.of("mfaToken", mfaToken, "code", code));
+    }
+
+    private static String totpCode(String secret, int stepOffset) {
+        try {
+            var bits = new StringBuilder();
+            for (char c : secret.toCharArray()) {
+                int value = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(c);
+                bits.append(String.format("%5s", Integer.toBinaryString(value)).replace(' ', '0'));
+            }
+            byte[] key = new byte[bits.length() / 8];
+            for (int i = 0; i < key.length; i++) {
+                key[i] = (byte) Integer.parseInt(bits.substring(i * 8, i * 8 + 8), 2);
+            }
+            Mac mac = Mac.getInstance("HmacSHA1");
+            mac.init(new SecretKeySpec(key, "HmacSHA1"));
+            long step = Instant.now().getEpochSecond() / 30 + stepOffset;
+            byte[] hash = mac.doFinal(ByteBuffer.allocate(8).putLong(step).array());
+            int binary = ByteBuffer.wrap(hash, hash[hash.length - 1] & 0x0F, 4).getInt() & 0x7FFFFFFF;
+            return String.format("%06d", binary % 1_000_000);
+        } catch (java.security.GeneralSecurityException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     @Test

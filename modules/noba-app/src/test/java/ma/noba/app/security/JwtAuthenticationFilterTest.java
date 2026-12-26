@@ -29,10 +29,13 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class JwtAuthenticationFilterTest {
+
+    private static final String ISSUER = "https://api.noba.ma";
 
     @Mock UserRolePort userRolePort;
     @Mock RevokedTokenStore revokedTokenStore;
@@ -43,8 +46,10 @@ class JwtAuthenticationFilterTest {
 
     @BeforeEach
     void setUp() {
-        keyManager = new JwtKeyManager(new JwtTokenProperties());
-        filter = new JwtAuthenticationFilter(keyManager, userRolePort, revokedTokenStore, userRepository);
+        var properties = new JwtTokenProperties();
+        properties.jwt.issuer = ISSUER;
+        keyManager = new JwtKeyManager(properties);
+        filter = new JwtAuthenticationFilter(keyManager, userRolePort, revokedTokenStore, userRepository, properties);
     }
 
     @AfterEach
@@ -53,10 +58,16 @@ class JwtAuthenticationFilterTest {
     }
 
     private String sign(UUID userId, String subjectOverride, Instant expiration) throws Exception {
+        return sign(userId, subjectOverride, expiration, "access", ISSUER);
+    }
+
+    private String sign(UUID userId, String subjectOverride, Instant expiration, String type, String issuer)
+            throws Exception {
         var claims = new JWTClaimsSet.Builder()
                 .subject(subjectOverride != null ? subjectOverride : userId.toString())
                 .jwtID(UUID.randomUUID().toString())
-                .issuer("https://api.noba.ma")
+                .issuer(issuer)
+                .claim("typ", type)
                 .issueTime(Date.from(Instant.now().minusSeconds(60)))
                 .expirationTime(Date.from(expiration))
                 .build();
@@ -85,6 +96,22 @@ class JwtAuthenticationFilterTest {
         assertThat(auth).isNotNull();
         assertThat(auth.getPrincipal()).isInstanceOf(ma.noba.shared.domain.user.UserPrincipal.class);
         assertThat(((ma.noba.shared.domain.user.UserPrincipal) auth.getPrincipal()).id()).isEqualTo(userId);
+    }
+
+    @Test
+    @DisplayName("Tokens of another type, without a type or from another issuer are rejected")
+    void onlyOwnAccessTokensAreAccepted() throws Exception {
+        UUID userId = UUID.randomUUID();
+        Instant expiration = Instant.now().plusSeconds(300);
+
+        for (String token : new String[] {
+                sign(userId, null, expiration, "mfa", ISSUER),
+                sign(userId, null, expiration, null, ISSUER),
+                sign(userId, null, expiration, "access", "https://other.example")}) {
+            invoke(token);
+            assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+        }
+        verifyNoInteractions(userRepository);
     }
 
     @Test

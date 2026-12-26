@@ -11,7 +11,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *
  * @param perEndpoint limit for every endpoint without its own value
  * @param refresh     token refresh: high, because the apps end the session when a refresh fails
- * @param mfaVerify   second factor: low, because the codes are short and attempts are not counted yet
+ * @param mfaVerify   second factor: low, because the codes are short; attempts are also limited per account
  */
 @ConfigurationProperties(prefix = "auth.rate-limit")
 public record AuthRateLimitProperties(

@@ -14,7 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class OtpAuthenticator implements Authenticator<OtpVerifyRequest, AuthToken> {
     private final OtpService otpService;
-    private final TokenPort tokens;
+    private final LoginCompletionService loginCompletion;
     private final AuditService auditService;
     private final EventBus eventBus;
     private final OtpUserResolver otpUserResolver;
@@ -31,6 +31,6 @@ public class OtpAuthenticator implements Authenticator<OtpVerifyRequest, AuthTok
         User user = otpUserResolver.resolve(result.channel(), result.target());
         auditService.record(user.getId(), "OTP_LOGIN:" + result.channel().name(), null, null);
         eventBus.publish(new UserAuthenticatedEvent(user.getId().toString(), "otp:" + result.channel().name().toLowerCase()));
-        return tokens.issueForUser(user, req.deviceId());
+        return loginCompletion.complete(user, req.deviceId());
     }
 }
