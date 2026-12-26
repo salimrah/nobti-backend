@@ -26,7 +26,7 @@ public class SocialAuthenticator implements Authenticator<SocialAuthRequest, Aut
     private final SocialVerifierService socialVerifierService;
     private final UserIdentityRepository identities;
     private final UserRepository users;
-    private final TokenPort tokens;
+    private final LoginCompletionService loginCompletion;
     private final AuditService auditService;
     private final EventBus eventBus;
     private final UserProfileProvisioningPort userProfileProvisioning;
@@ -82,7 +82,7 @@ public class SocialAuthenticator implements Authenticator<SocialAuthRequest, Aut
         });
         auditService.record(user.getId(), "SOCIAL_LOGIN", null, null);
         eventBus.publish(new UserAuthenticatedEvent(user.getId().toString(), "oauth:" + req.provider().name().toLowerCase()));
-        return tokens.issueForUser(user, req.deviceId());
+        return loginCompletion.complete(user, req.deviceId());
     }
 
     private String socialIdentifierHash(String provider, String subject) {

@@ -4,10 +4,12 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import ma.noba.identity.domain.model.SignedTokenType;
 import ma.noba.identity.domain.model.User;
 import ma.noba.identity.domain.port.RevokedTokenStore;
 import ma.noba.identity.domain.repository.UserRepository;
 import ma.noba.identity.domain.service.UserRolePort;
+import ma.noba.identity.infrastructure.config.JwtTokenProperties;
 import ma.noba.identity.infrastructure.crypto.JwtKeyManager;
 import ma.noba.shared.domain.user.UserPrincipal;
 import org.slf4j.Logger;
@@ -25,6 +27,7 @@ import com.nimbusds.jose.crypto.RSASSAVerifier;
 import java.io.IOException;
 import java.text.ParseException;
 import java.util.Date;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -39,13 +42,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final UserRolePort userRolePort;
     private final RevokedTokenStore revokedTokenStore;
     private final UserRepository userRepository;
+    private final JwtTokenProperties properties;
 
     public JwtAuthenticationFilter(JwtKeyManager keyManager, UserRolePort userRolePort,
-                                   RevokedTokenStore revokedTokenStore, UserRepository userRepository) {
+                                   RevokedTokenStore revokedTokenStore, UserRepository userRepository,
+                                   JwtTokenProperties properties) {
         this.keyManager = keyManager;
         this.userRolePort = userRolePort;
         this.revokedTokenStore = revokedTokenStore;
         this.userRepository = userRepository;
+        this.properties = properties;
     }
 
     @Override
@@ -77,6 +83,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             }
 
             var claims = signedJWT.getJWTClaimsSet();
+
+            // Other tokens, such as the MFA token, are signed with the same key but are not a login.
+            if (!SignedTokenType.ACCESS.value().equals(claims.getStringClaim(SignedTokenType.CLAIM))
+                    || !Objects.equals(claims.getIssuer(), properties.jwt.issuer)) {
+                filterChain.doFilter(request, response);
+                return;
+            }
 
             // Reject expired tokens: signature verification alone does not validate `exp`.
             Date expiration = claims.getExpirationTime();

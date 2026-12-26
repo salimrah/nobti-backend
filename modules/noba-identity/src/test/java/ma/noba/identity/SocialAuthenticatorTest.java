@@ -13,7 +13,7 @@ import ma.noba.identity.domain.service.HashService;
 import ma.noba.identity.domain.service.SocialAuthenticator;
 import ma.noba.identity.domain.service.SocialProfile;
 import ma.noba.identity.domain.service.SocialVerifierService;
-import ma.noba.identity.domain.service.TokenPort;
+import ma.noba.identity.domain.service.LoginCompletionService;
 import ma.noba.identity.domain.service.UserRolePort;
 import ma.noba.shared.domain.event.EventBus;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,7 +39,7 @@ class SocialAuthenticatorTest {
     @Mock SocialVerifierService socialVerifierService;
     @Mock UserIdentityRepository identities;
     @Mock UserRepository users;
-    @Mock TokenPort tokens;
+    @Mock LoginCompletionService loginCompletion;
     @Mock AuditService auditService;
     @Mock EventBus eventBus;
     @Mock UserProfileProvisioningPort userProfileProvisioning;
@@ -50,7 +50,7 @@ class SocialAuthenticatorTest {
 
     @BeforeEach
     void setUp() {
-        authenticator = new SocialAuthenticator(socialVerifierService, identities, users, tokens,
+        authenticator = new SocialAuthenticator(socialVerifierService, identities, users, loginCompletion,
                 auditService, eventBus, userProfileProvisioning, hashService, userRolePort);
     }
 
@@ -64,7 +64,7 @@ class SocialAuthenticatorTest {
         when(identities.findByProviderTypeAndIdentifierHash("google", "hashed")).thenReturn(Optional.empty());
         User created = User.builder().id(UUID.randomUUID()).email("victim@example.com").build();
         when(users.save(any())).thenReturn(created);
-        when(tokens.issueForUser(any(), any())).thenReturn(new AuthToken("a", "r", 3600, true));
+        when(loginCompletion.complete(any(), any())).thenReturn(new AuthToken("a", "r", 3600, true));
 
         authenticator.authenticate(request);
 
@@ -83,7 +83,7 @@ class SocialAuthenticatorTest {
         when(identities.findByProviderTypeAndIdentifierHash("google", "hashed")).thenReturn(Optional.empty());
         User existing = User.builder().id(UUID.randomUUID()).email("owner@example.com").build();
         when(users.findByEmailHash(anyString())).thenReturn(Optional.of(existing));
-        when(tokens.issueForUser(any(), any())).thenReturn(new AuthToken("a", "r", 3600, false));
+        when(loginCompletion.complete(any(), any())).thenReturn(new AuthToken("a", "r", 3600, false));
 
         authenticator.authenticate(request);
 

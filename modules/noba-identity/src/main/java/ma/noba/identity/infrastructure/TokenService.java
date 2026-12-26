@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import ma.noba.identity.application.AuthToken;
 import ma.noba.identity.application.dto.ActiveSessionView;
 import ma.noba.identity.domain.model.RefreshToken;
+import ma.noba.identity.domain.model.SignedTokenType;
 import ma.noba.identity.domain.model.User;
 import ma.noba.shared.domain.model.OnboardingStatus;
 import ma.noba.identity.domain.repository.RefreshTokenRepository;
@@ -134,7 +135,7 @@ public class TokenService implements TokenPort {
                     .issuer(props.jwt.issuer)
                     .issueTime(Date.from(now))
                     .expirationTime(Date.from(now.plusSeconds(300)))
-                    .claim("purpose", "mfa")
+                    .claim(SignedTokenType.CLAIM, SignedTokenType.MFA.value())
                     .build();
             var jwt = new SignedJWT(keyManager.currentHeader(), claims);
             jwt.sign(new RSASSASigner(keyManager.currentPrivateKey()));
@@ -156,7 +157,7 @@ public class TokenService implements TokenPort {
                     continue;
                 }
                 var claims = jwt.getJWTClaimsSet();
-                if (!"mfa".equals(claims.getStringClaim("purpose"))
+                if (!SignedTokenType.MFA.value().equals(claims.getStringClaim(SignedTokenType.CLAIM))
                         || !Objects.equals(claims.getIssuer(), props.jwt.issuer)
                         || claims.getExpirationTime() == null
                         || claims.getExpirationTime().before(new Date())) {
@@ -182,6 +183,7 @@ public class TokenService implements TokenPort {
                     .issuer(props.jwt.issuer)
                     .issueTime(Date.from(now))
                     .expirationTime(Date.from(now.plusSeconds(props.jwt.accessTokenTtlSeconds)))
+                    .claim(SignedTokenType.CLAIM, SignedTokenType.ACCESS.value())
                     .claim("scope", "user")
                     .claim("onboarding_status", user.getOnboardingStatus() != null ? user.getOnboardingStatus().name() : "NEW")
                     .build();

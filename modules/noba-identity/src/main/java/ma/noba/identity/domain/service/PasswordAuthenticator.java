@@ -22,13 +22,11 @@ public class PasswordAuthenticator implements Authenticator<PasswordAuthRequest,
     private final UserRepository users;
     private final CredentialPasswordRepository credentialPasswords;
     private final PasswordHasher hasher;
-    private final TokenPort tokens;
+    private final LoginCompletionService loginCompletion;
     private final LoginAttemptLimiter loginAttemptLimiter;
     private final AuditService auditService;
     private final EventBus eventBus;
     private final HashService hashService;
-    private final TotpService totpService;
-    private final UserRolePort userRolePort;
 
     @Override
     public boolean supports(AuthMethod method) {
@@ -69,10 +67,6 @@ public class PasswordAuthenticator implements Authenticator<PasswordAuthRequest,
         auditService.record(user.getId(), "LOGIN", null, null);
         eventBus.publish(new UserAuthenticatedEvent(user.getId().toString(), "email_password"));
 
-        // Administrators with TOTP enabled must present a code before tokens are issued.
-        if (totpService.isEnabled(user.getId()) && userRolePort.findRolesByUserId(user.getId()).contains("ADMIN")) {
-            return AuthToken.mfaChallenge(tokens.issueMfaToken(user));
-        }
-        return tokens.issueForUser(user, req.deviceId());
+        return loginCompletion.complete(user, req.deviceId());
     }
 }
