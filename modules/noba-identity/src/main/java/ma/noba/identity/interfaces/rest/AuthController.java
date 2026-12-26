@@ -8,6 +8,7 @@ import ma.noba.identity.application.AuthToken;
 import ma.noba.identity.domain.service.*;
 import ma.noba.identity.domain.model.AuthMethod;
 import ma.noba.identity.domain.model.SocialProvider;
+import ma.noba.shared.domain.user.UserPrincipal;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
@@ -132,31 +133,29 @@ public class AuthController {
     }
 
     @DeleteMapping("/session")
-    public ResponseEntity<Void> logoutCurrent(@AuthenticationPrincipal org.springframework.security.core.Authentication auth) {
-        if (auth != null && auth.getCredentials() instanceof String jwt) {
-            tokenService.revoke(jwt);
-        }
+    public ResponseEntity<Void> logoutCurrent(@RequestHeader("Authorization") String authorization) {
+        tokenService.revoke(authorization.substring("Bearer ".length()));
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/accounts/linked")
-    public ResponseEntity<List<String>> getLinkedAccounts(@AuthenticationPrincipal org.springframework.security.core.Authentication auth) {
-        UUID userId = extractUserId(auth);
+    public ResponseEntity<List<String>> getLinkedAccounts(@AuthenticationPrincipal UserPrincipal user) {
+        UUID userId = user.id();
         return ResponseEntity.ok(accountLinkingService.getLinkedProviders(userId));
     }
 
     @PostMapping("/accounts/link")
-    public ResponseEntity<List<String>> linkAccount(@AuthenticationPrincipal org.springframework.security.core.Authentication auth,
+    public ResponseEntity<List<String>> linkAccount(@AuthenticationPrincipal UserPrincipal user,
                                                      @Valid @RequestBody LinkAccountRequest req) {
-        UUID userId = extractUserId(auth);
+        UUID userId = user.id();
         var providers = accountLinkingService.linkAccount(userId, req.provider(), req.idToken(), req.accessToken());
         return ResponseEntity.ok(providers);
     }
 
     @PostMapping("/accounts/unlink")
-    public ResponseEntity<List<String>> unlinkAccount(@AuthenticationPrincipal org.springframework.security.core.Authentication auth,
+    public ResponseEntity<List<String>> unlinkAccount(@AuthenticationPrincipal UserPrincipal user,
                                                        @Valid @RequestBody UnlinkAccountRequest req) {
-        UUID userId = extractUserId(auth);
+        UUID userId = user.id();
         var providers = accountLinkingService.unlinkAccount(userId, req.provider());
         return ResponseEntity.ok(providers);
     }
@@ -167,28 +166,26 @@ public class AuthController {
     }
 
     @PutMapping("/password")
-    public ResponseEntity<Void> changePassword(@AuthenticationPrincipal org.springframework.security.core.Authentication auth,
+    public ResponseEntity<Void> changePassword(@AuthenticationPrincipal UserPrincipal user,
                                                @Valid @RequestBody ChangePasswordRequest request) {
-        UUID userId = extractUserId(auth);
-        String label = auth.getPrincipal() instanceof ma.noba.shared.domain.user.UserPrincipal principal
-                ? principal.email() : null;
-        passwordChangeService.change(userId, label, request.currentPassword(), request.newPassword());
+        UUID userId = user.id();
+        passwordChangeService.change(userId, user.email(), request.currentPassword(), request.newPassword());
         return ResponseEntity.noContent().build();
     }
 
     // Item 6: List active sessions
     @GetMapping("/sessions")
     public ResponseEntity<List<ma.noba.identity.application.dto.ActiveSessionView>> listSessions(
-            @AuthenticationPrincipal org.springframework.security.core.Authentication auth) {
-        UUID userId = extractUserId(auth);
+            @AuthenticationPrincipal UserPrincipal user) {
+        UUID userId = user.id();
         return ResponseEntity.ok(tokenService.getActiveSessions(userId));
     }
 
     // Item 7: Revoke all sessions (logout all devices)
     @PostMapping("/sessions/revoke-all")
     public ResponseEntity<Void> revokeAllSessions(
-            @AuthenticationPrincipal org.springframework.security.core.Authentication auth) {
-        UUID userId = extractUserId(auth);
+            @AuthenticationPrincipal UserPrincipal user) {
+        UUID userId = user.id();
         tokenService.revokeAllUserTokens(userId);
         return ResponseEntity.noContent().build();
     }
@@ -197,21 +194,10 @@ public class AuthController {
     @DeleteMapping("/sessions/{tokenId}")
     public ResponseEntity<Void> revokeSession(
             @PathVariable UUID tokenId,
-            @AuthenticationPrincipal org.springframework.security.core.Authentication auth) {
-        UUID userId = extractUserId(auth);
+            @AuthenticationPrincipal UserPrincipal user) {
+        UUID userId = user.id();
         boolean revoked = tokenService.revokeSession(tokenId, userId);
         return revoked ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
-    }
-
-    private UUID extractUserId(org.springframework.security.core.Authentication auth) {
-        if (auth == null) throw new IllegalArgumentException("Not authenticated");
-        if (auth.getPrincipal() instanceof ma.noba.shared.domain.user.UserPrincipal up) {
-            return up.id();
-        }
-        if (auth.getPrincipal() instanceof org.springframework.security.oauth2.jwt.Jwt jwt) {
-            return UUID.fromString(jwt.getSubject());
-        }
-        throw new IllegalArgumentException("Unknown principal type: " + auth.getPrincipal().getClass());
     }
 
     public record SignupResponse(UUID userId, String email, boolean emailVerified) {}

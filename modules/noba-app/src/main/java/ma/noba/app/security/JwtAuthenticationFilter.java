@@ -106,7 +106,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             }
 
             String jti = claims.getJWTID();
-            if (jti != null && revokedTokenStore.isRevoked(jti)) {
+            String session = claims.getStringClaim(SignedTokenType.SESSION_CLAIM);
+            if (jti != null && revokedTokenStore.isRevoked(jti)
+                    || session != null && revokedTokenStore.isRevoked(session)) {
                 filterChain.doFilter(request, response);
                 return;
             }

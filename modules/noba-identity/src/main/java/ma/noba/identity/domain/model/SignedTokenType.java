@@ -9,6 +9,9 @@ public enum SignedTokenType {
 
     public static final String CLAIM = "typ";
 
+    /** Holds the id of the session (refresh token family) that an access token belongs to. */
+    public static final String SESSION_CLAIM = "sid";
+
     public String value() {
         return name().toLowerCase(java.util.Locale.ROOT);
     }

@@ -57,7 +57,11 @@ public class SecurityConfig {
                 // Return 401 (not the default 403) for unauthenticated requests to protected endpoints.
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(problemDetailsAuthEntryPoint))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/v1/auth/sessions/**").authenticated()
+                        .requestMatchers(
+                                "/api/v1/auth/session",
+                                "/api/v1/auth/sessions/**",
+                                "/api/v1/auth/accounts/**"
+                        ).authenticated()
                         .requestMatchers("/api/v1/auth/password").authenticated()
                         // The second login step runs before tokens exist.
                         .requestMatchers("/api/v1/auth/2fa/verify").permitAll()
