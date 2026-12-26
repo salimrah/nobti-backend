@@ -1,14 +1,17 @@
 package ma.noba.identity.domain.exception;
 
+import ma.noba.shared.domain.exception.ErrorCode;
+import ma.noba.shared.domain.exception.ValidationException;
 
-public class InvalidTokenException extends RuntimeException {
+/** A social login token that could not be verified. */
+public class InvalidTokenException extends ValidationException {
 
     public InvalidTokenException(String msg) {
-        super(msg);
+        super(ErrorCode.AUTH_TOKEN_INVALID, msg);
     }
 
     public InvalidTokenException(String msg, Exception e) {
-        super(msg, e);
+        this(msg);
+        initCause(e);
     }
-
 }

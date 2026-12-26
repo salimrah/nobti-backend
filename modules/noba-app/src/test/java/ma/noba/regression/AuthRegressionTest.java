@@ -4,7 +4,6 @@ import ma.noba.identity.domain.model.VerificationChallenge;
 import ma.noba.identity.domain.repository.VerificationChallengeRepository;
 import ma.noba.identity.domain.service.HashService;
 import ma.noba.identity.domain.service.UserRolePort;
-import ma.noba.identity.infrastructure.FacebookVerifier;
 import ma.noba.identity.infrastructure.TokenService;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
@@ -12,7 +11,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
-import org.springframework.context.ApplicationContext;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -27,7 +25,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 class AuthRegressionTest extends RegressionTestSupport {
 
     @Autowired TokenService tokens;
-    @Autowired ApplicationContext context;
     @Autowired VerificationChallengeRepository challenges;
     @Autowired HashService hashService;
     @Autowired UserRolePort userRoles;
@@ -111,18 +108,21 @@ class AuthRegressionTest extends RegressionTestSupport {
     }
 
     @Test
-    @Disabled("Enabled in PR 1.6 — P0-02")
-    void facebookLoginIsOffWhenNotConfigured() {
-        assertThat(context.getBeanNamesForType(FacebookVerifier.class)).isEmpty();
+    void facebookLoginIsOff() {
+        Response login = call("POST", "/api/v1/auth/oauth/verify", null,
+                Map.of("provider", "facebook", "idToken", "any", "accessToken", "any"));
+
+        assertThat(login.status()).isEqualTo(400);
+        assertThat(login.body()).contains("Unsupported social provider");
     }
 
     @Test
-    @Disabled("Enabled in PR 1.6 — P1-16")
     void publicKeysAreServed() {
         Response jwks = call("GET", "/.well-known/jwks.json", null, null);
 
         assertThat(jwks.status()).isEqualTo(200);
-        assertThat(jwks.json().get("keys")).isNotEmpty();
+        assertThat(jwks.json().get("keys")).isNotEmpty()
+                .allSatisfy(key -> assertThat(key.has("d")).as("private key part").isFalse());
     }
 
     @Test

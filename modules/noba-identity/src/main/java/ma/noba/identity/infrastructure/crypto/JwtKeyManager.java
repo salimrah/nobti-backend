@@ -245,7 +245,7 @@ public class JwtKeyManager implements JwksPort {
     }
 
     public JWKSet publicJwkSet() {
-        return new JWKSet((JWK) keys.values().stream().map(RSAKey::toPublicJWK).toList());
+        return new JWKSet(keys.values().stream().<JWK>map(RSAKey::toPublicJWK).toList());
     }
 
     @Override

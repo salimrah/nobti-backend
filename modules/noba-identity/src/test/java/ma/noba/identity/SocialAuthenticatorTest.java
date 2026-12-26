@@ -29,6 +29,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -70,7 +71,8 @@ class SocialAuthenticatorTest {
 
         // Must NOT look up (and therefore must not attach to) an account by the unverified email.
         verify(users, never()).findByEmailHash(anyString());
-        verify(users).save(any());
+        // Must not reserve the address for the new account either.
+        verify(users).save(argThat(u -> u.getEmail() == null && u.getEmailHash() == null && !u.isEmailVerified()));
     }
 
     @Test
