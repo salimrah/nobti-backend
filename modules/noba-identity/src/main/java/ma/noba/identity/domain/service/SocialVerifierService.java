@@ -2,19 +2,18 @@ package ma.noba.identity.domain.service;
 
 import lombok.RequiredArgsConstructor;
 import ma.noba.identity.domain.model.SocialProvider;
-import ma.noba.identity.domain.model.TokenType;
 import ma.noba.shared.DomainService;
-
-import java.util.List;
+import org.springframework.beans.factory.ObjectProvider;
 
 @DomainService
 @RequiredArgsConstructor
 public class SocialVerifierService {
 
-    private final List<SocialProviderVerifier> verifiers;
+    /** Empty when no provider is configured. */
+    private final ObjectProvider<SocialProviderVerifier> verifiers;
 
     public SocialProfile verify(SocialProvider provider, String token) {
-        return verifiers.stream()
+        return verifiers.orderedStream()
                 .filter(v -> v.supports(provider))
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Unsupported social provider: " + provider))

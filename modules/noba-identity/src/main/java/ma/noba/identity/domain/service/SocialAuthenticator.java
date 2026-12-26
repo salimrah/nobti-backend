@@ -42,11 +42,13 @@ public class SocialAuthenticator implements Authenticator<SocialAuthRequest, Aut
         var existing = identities.findByProviderTypeAndIdentifierHash(
                 req.provider().name().toLowerCase(Locale.ROOT), subHash);
         User user = existing.map(UserIdentity::getUser).orElseGet(() -> {
-            String email = profile.email();
+            // Ignore an unverified email completely: storing it would also reserve the address, and its
+            // real owner would later be linked to this account.
+            String email = profile.emailVerified() ? profile.email() : null;
             // Only link to an existing local account by email when the provider asserts the email is
             // verified. Trusting an unverified email would allow account takeover (an attacker could
             // present an OIDC identity whose email equals the victim's).
-            var userByEmail = (email != null && profile.emailVerified())
+            var userByEmail = email != null
                     ? users.findByEmailHash(hashService.hash(email.toLowerCase(Locale.ROOT)))
                     : Optional.<User>empty();
             var u = userByEmail.orElseGet(() -> {
