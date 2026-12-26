@@ -51,6 +51,9 @@ fi
 echo "   Java: $(java -version 2>&1 | head -1)"
 echo "   JAVA_HOME: $JAVA_HOME"
 
+# Show login codes from the test SMS/email providers in the local log.
+export LOG_MESSAGE_BODIES="${LOG_MESSAGE_BODIES:-true}"
+
 echo "=== 4. Starting Spring Boot ==="
 echo ""
 if [[ -z "${LAUNCH_MODE:-}" ]]; then

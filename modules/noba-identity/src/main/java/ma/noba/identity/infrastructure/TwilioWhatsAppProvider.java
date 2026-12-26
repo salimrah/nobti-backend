@@ -32,6 +32,6 @@ public class TwilioWhatsAppProvider implements WhatsAppGateway {
     }
 
     public void sendFallback(String toPhoneNumber, String messageBody, Throwable t) {
-        log.error("Twilio WhatsApp sending failed for {} — circuit breaker fallback: {}", toPhoneNumber, t.getMessage());
+        log.error("Twilio WhatsApp sending failed: {}", t.getClass().getSimpleName());
     }
 }

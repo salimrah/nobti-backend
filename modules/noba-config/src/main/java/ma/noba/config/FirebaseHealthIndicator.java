@@ -24,7 +24,7 @@ public class FirebaseHealthIndicator implements HealthIndicator {
             return Health.unknown()
                     .withDetail("firebase", "not initialized")
                     .withDetail("error", e.getMessage())
-                    .withDetail("hint", "Add serviceAccountKey.json to src/main/resources")
+                    .withDetail("hint", "Set NOTIFICATION_PROVIDER=fcm and FIREBASE_CREDENTIALS_B64")
                     .build();
         } catch (Exception e) {
             return Health.down()

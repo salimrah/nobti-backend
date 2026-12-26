@@ -14,7 +14,7 @@ public class OfficialWhatsAppProvider implements WhatsAppGateway {
 
     @Override
     public void sendMessage(String phoneNumber, String messageBody) {
-        log.warn("Official WhatsApp API provider not implemented — message not sent to {}", phoneNumber);
+        log.warn("Official WhatsApp API provider not implemented — message not sent");
     }
 
 }

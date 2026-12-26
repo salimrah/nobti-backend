@@ -62,6 +62,18 @@ class PasswordResetServiceTest {
     }
 
     @Test
+    @DisplayName("A failed email does not reveal that the account exists")
+    void requestReset_emailFails() {
+        var user = User.builder().id(UUID.randomUUID()).build();
+        when(hashService.hash("user@example.com")).thenReturn("hash");
+        when(users.findByEmailHash("hash")).thenReturn(Optional.of(user));
+        org.mockito.Mockito.doThrow(new IllegalStateException("off")).when(emailSender)
+                .send(anyString(), anyString(), anyString());
+
+        service.requestReset("user@example.com");
+    }
+
+    @Test
     @DisplayName("Request reset for unknown email — silently returns")
     void requestReset_unknownEmail() {
         var email = "unknown@example.com";

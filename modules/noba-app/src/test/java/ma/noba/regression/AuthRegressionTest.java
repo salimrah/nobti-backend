@@ -126,7 +126,6 @@ class AuthRegressionTest extends RegressionTestSupport {
     }
 
     @Test
-    @Disabled("Enabled in PR 1.7 — P0-04")
     void verificationCodesAreNotLogged(CapturedOutput output) {
         newUser();
 

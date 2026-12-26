@@ -7,6 +7,7 @@ import ma.noba.notification.domain.model.NotificationDelivery;
 import ma.noba.notification.domain.port.NotificationChannelPort;
 import ma.noba.notification.domain.port.NotificationDeliveryException;
 import ma.noba.shared.domain.exception.PushDeliveryException;
+import ma.noba.shared.domain.exception.PushDisabledException;
 import ma.noba.shared.domain.port.FcmTokenQueryPort;
 import ma.noba.shared.domain.port.PushGateway;
 import org.springframework.stereotype.Component;
@@ -40,6 +41,8 @@ public class PushNotificationChannel implements NotificationChannelPort {
         try {
             pushGateway.send(token, notification.getTitle(), notification.getBody(),
                     asStringMap(notification.getData()));
+        } catch (PushDisabledException e) {
+            throw new NotificationDeliveryException(false, false, e.getMessage(), e);
         } catch (PushDeliveryException e) {
             if (e.isInvalidToken()) {
                 tokens.invalidateToken(token);
