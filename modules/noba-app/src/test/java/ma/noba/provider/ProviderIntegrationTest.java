@@ -43,7 +43,7 @@ class ProviderIntegrationTest extends AbstractIntegrationTest {
     void searchFindsActiveProviderByName() {
         String token = "zzsearch" + UUID.randomUUID().toString().substring(0, 6);
         String name = "Salon " + token;
-        var provider = ma.noba.provider.domain.model.Provider.create(UUID.randomUUID(), name, "Haircut");
+        var provider = ma.noba.provider.domain.model.Provider.create(existingUserId(), name, "Haircut");
         provider.setStatus(ma.noba.provider.domain.model.ProviderStatus.ACTIVE);
         providerRepository.save(provider);
 
@@ -66,7 +66,7 @@ class ProviderIntegrationTest extends AbstractIntegrationTest {
         // The token appears only in the description, so name-only matching (the old behaviour) would
         // miss it as long as no other active provider's name matches.
         String token = "zzdesc" + UUID.randomUUID().toString().substring(0, 6);
-        var provider = ma.noba.provider.domain.model.Provider.create(UUID.randomUUID(), "Generic Shop", "Haircut");
+        var provider = ma.noba.provider.domain.model.Provider.create(existingUserId(), "Generic Shop", "Haircut");
         provider.setDescription("Specialises in " + token + " treatments");
         provider.setStatus(ma.noba.provider.domain.model.ProviderStatus.ACTIVE);
         providerRepository.save(provider);
@@ -84,12 +84,12 @@ class ProviderIntegrationTest extends AbstractIntegrationTest {
     void searchRanksNameMatchesFirst() {
         String token = "zzrank" + UUID.randomUUID().toString().substring(0, 6);
 
-        var nameMatch = ma.noba.provider.domain.model.Provider.create(UUID.randomUUID(), "Shop " + token, "Haircut");
+        var nameMatch = ma.noba.provider.domain.model.Provider.create(existingUserId(), "Shop " + token, "Haircut");
         nameMatch.setStatus(ma.noba.provider.domain.model.ProviderStatus.ACTIVE);
         providerRepository.save(nameMatch);
 
         // Saved second, so only a relevance ranking (not created-at) can put the name match first.
-        var descMatch = ma.noba.provider.domain.model.Provider.create(UUID.randomUUID(), "Other Place", "Haircut");
+        var descMatch = ma.noba.provider.domain.model.Provider.create(existingUserId(), "Other Place", "Haircut");
         descMatch.setDescription("We offer " + token + " services");
         descMatch.setStatus(ma.noba.provider.domain.model.ProviderStatus.ACTIVE);
         providerRepository.save(descMatch);
