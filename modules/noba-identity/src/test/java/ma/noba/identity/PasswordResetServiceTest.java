@@ -35,13 +35,14 @@ class PasswordResetServiceTest {
     @Mock EmailSender emailSender;
     @Mock AuditService auditService;
     @Mock HashService hashService;
+    @Mock TokenPort tokens;
 
     private PasswordResetService service;
 
     @BeforeEach
     void setUp() {
         service = new PasswordResetService(users, credentialPasswords, verificationChallenges,
-                passwordHasher, passwordPolicy, emailSender, auditService, hashService);
+                passwordHasher, passwordPolicy, emailSender, auditService, hashService, tokens);
     }
 
     @Test
@@ -105,6 +106,7 @@ class PasswordResetServiceTest {
         verify(credentialPasswords).save(argThat(c -> c.getPasswordHash().equals("new-hash")));
         verify(verificationChallenges).save(argThat(c -> c.isConsumed()));
         verify(auditService).record(user.getId(), "PASSWORD_RESET", null, null);
+        verify(tokens).revokeAllUserTokens(user.getId());
     }
 
     @Test

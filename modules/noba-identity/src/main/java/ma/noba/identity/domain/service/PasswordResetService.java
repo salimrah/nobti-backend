@@ -29,6 +29,7 @@ public class PasswordResetService {
     private final EmailSender emailSender;
     private final AuditService auditService;
     private final HashService hashService;
+    private final TokenPort tokens;
 
     @Transactional
     public void requestReset(String email) {
@@ -74,6 +75,7 @@ public class PasswordResetService {
 
         challenge.consume();
         verificationChallenges.save(challenge);
+        tokens.revokeAllUserTokens(challenge.getUser().getId());
 
         auditService.record(challenge.getUser().getId(), "PASSWORD_RESET", null, null);
     }

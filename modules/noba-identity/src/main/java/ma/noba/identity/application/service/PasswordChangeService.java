@@ -3,6 +3,7 @@ package ma.noba.identity.application.service;
 import lombok.RequiredArgsConstructor;
 import ma.noba.identity.domain.repository.CredentialPasswordRepository;
 import ma.noba.identity.domain.service.PasswordHasher;
+import ma.noba.identity.domain.service.TokenPort;
 import ma.noba.shared.domain.port.AdminAuditPort;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
@@ -12,13 +13,14 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 
-/** Self-service password change for accounts that have a password credential. */
+/** Self-service password change for accounts that have a password credential. Ends all sessions. */
 @Service
 @RequiredArgsConstructor
 public class PasswordChangeService {
 
     private final CredentialPasswordRepository credentials;
     private final PasswordHasher hasher;
+    private final TokenPort tokens;
     private final ObjectProvider<AdminAuditPort> audit;
 
     @Transactional
@@ -35,6 +37,7 @@ public class PasswordChangeService {
         credential.setPasswordUpdatedAt(Instant.now());
         credential.setMustChangePassword(false);
         credentials.save(credential);
+        tokens.revokeAllUserTokens(userId);
         AdminAuditPort auditor = audit.getIfAvailable();
         if (auditor != null) {
             auditor.record(userId, actorLabel, "PASSWORD_CHANGED", "USER", userId, Map.of());

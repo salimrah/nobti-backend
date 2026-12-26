@@ -1,5 +1,6 @@
 package ma.noba.identity.infrastructure;
 
+import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSSigner;
 import com.nimbusds.jose.crypto.RSASSASigner;
 import com.nimbusds.jose.crypto.RSASSAVerifier;
@@ -28,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.security.PrivateKey;
 import java.security.interfaces.RSAPublicKey;
 import java.text.ParseException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Comparator;
@@ -50,6 +52,12 @@ public class TokenService implements TokenPort {
 
     @Transactional
     public AuthToken issueForUser(User user, UUID deviceId) {
+        refreshRepo.lockSessionsOf(user.getId());
+        return issue(user, deviceId, UUID.randomUUID(), null);
+    }
+
+    /** Issues tokens for a session (token family). The caller must hold the user's session lock. */
+    private AuthToken issue(User user, UUID deviceId, UUID familyId, UUID rotationParentId) {
         int activeCount = refreshRepo.countByUserIdAndRevokedAtIsNull(user.getId());
         int maxSessions = props.jwt.maxActiveSessions;
         if (activeCount >= maxSessions) {
@@ -58,18 +66,19 @@ public class TokenService implements TokenPort {
             int toEvict = activeCount - maxSessions + 1;
             for (int i = 0; i < toEvict && i < activeTokens.size(); i++) {
                 RefreshToken oldest = activeTokens.get(i);
-                oldest.revoke("evicted: max sessions exceeded");
-                refreshRepo.save(oldest);
+                endSession(oldest.getFamilyId(), "evicted: max sessions exceeded");
                 log.info("Evicted oldest session {} for user {} (max {} active)", oldest.getId(), user.getId(), maxSessions);
             }
         }
 
-        String access = signAccessToken(user);
+        String access = signAccessToken(user, familyId);
         String refresh = secureRandomUrlSafe(64);
         var rt = RefreshToken.builder()
                 .user(user)
                 .tokenHash(sha256(refresh))
                 .deviceId(deviceId)
+                .familyId(familyId)
+                .rotationParentId(rotationParentId)
                 .expiresAt(Instant.now().plusSeconds(props.jwt.refreshTokenTtlDays * 86400L))
                 .build();
         refreshRepo.save(rt);
@@ -77,41 +86,46 @@ public class TokenService implements TokenPort {
         return new AuthToken(access, refresh, props.jwt.accessTokenTtlSeconds, isNewUser);
     }
 
-    @Transactional
+    /**
+     * Exchanges a refresh token, which works only once. A second use means that it was copied, so the
+     * whole session ends. That must be committed although the request fails, hence noRollbackFor.
+     */
+    @Transactional(noRollbackFor = ValidationException.class)
     public AuthToken refresh(String refreshToken) {
-        String hash = sha256(refreshToken);
-        // Look up the token regardless of revocation so a previously rotated/revoked token can be
-        // recognised as reuse instead of being silently reported as merely invalid.
-        var record = refreshRepo.findByTokenHash(hash)
+        var record = refreshRepo.findByTokenHash(sha256(refreshToken))
                 .orElseThrow(() -> new IllegalArgumentException("Invalid refresh token"));
+        User user = record.getUser();
+        refreshRepo.lockSessionsOf(user.getId());
 
-        if (record.isRevoked()) {
-            log.warn("Refresh token reuse detected for user {}, revoking all sessions", record.getUser().getId());
-            revokeAllUserTokens(record.getUser().getId());
+        if (refreshRepo.markRotated(record.getId(), Instant.now()) == 0) {
+            log.warn("Refresh token reuse detected for user {}, ending the session", user.getId());
+            endSession(record.getFamilyId(), "reuse detected");
             throw new ValidationException(ErrorCode.AUTH_TOKEN_REUSE, "Refresh token reuse detected");
         }
         if (record.getExpiresAt().isBefore(Instant.now())) throw new IllegalArgumentException("Expired refresh token");
 
-        UUID deviceId = record.getDeviceId();
-        record.revoke("rotated");
-        refreshRepo.save(record);
-
-        var user = record.getUser();
-        return issueForUser(user, deviceId);
+        return issue(user, record.getDeviceId(), record.getFamilyId(), record.getId());
     }
 
     @Transactional
     public void revokeAllUserTokens(UUID userId) {
+        refreshRepo.lockSessionsOf(userId);
         refreshRepo.findByUserIdAndRevokedAtIsNull(userId)
-                .forEach(rt -> {
-                    rt.revoke("revoke_all");
-                    refreshRepo.save(rt);
-                });
+                .forEach(rt -> endSession(rt.getFamilyId(), "revoke_all"));
     }
 
     @Transactional
     public boolean revokeSession(UUID tokenId, UUID userId) {
-        return refreshRepo.revokeByIdAndUserId(tokenId, userId) > 0;
+        refreshRepo.lockSessionsOf(userId);
+        var token = refreshRepo.findActiveByIdAndUserId(tokenId, userId);
+        token.ifPresent(rt -> endSession(rt.getFamilyId(), "revoked by user"));
+        return token.isPresent();
+    }
+
+    /** Revokes the session's refresh token and every access token issued for it. */
+    private void endSession(UUID familyId, String reason) {
+        refreshRepo.revokeFamily(familyId, reason, Instant.now());
+        revokedTokenStore.revoke(familyId.toString(), Duration.ofSeconds(props.jwt.accessTokenTtlSeconds));
     }
 
     @Transactional(readOnly = true)
@@ -171,7 +185,7 @@ public class TokenService implements TokenPort {
         return Optional.empty();
     }
 
-    private String signAccessToken(User user) {
+    private String signAccessToken(User user, UUID familyId) {
         try {
             var jti = UUID.randomUUID().toString();
             PrivateKey pk = keyManager.currentPrivateKey();
@@ -184,6 +198,7 @@ public class TokenService implements TokenPort {
                     .issueTime(Date.from(now))
                     .expirationTime(Date.from(now.plusSeconds(props.jwt.accessTokenTtlSeconds)))
                     .claim(SignedTokenType.CLAIM, SignedTokenType.ACCESS.value())
+                    .claim(SignedTokenType.SESSION_CLAIM, familyId.toString())
                     .claim("scope", "user")
                     .claim("onboarding_status", user.getOnboardingStatus() != null ? user.getOnboardingStatus().name() : "NEW")
                     .build();
@@ -193,30 +208,47 @@ public class TokenService implements TokenPort {
         } catch (Exception e) { throw new RuntimeException(e); }
     }
 
+    /** Revokes an access token and ends the session it belongs to. */
+    @Transactional
     public void revoke(String accessToken) {
         try {
             var signedJWT = SignedJWT.parse(accessToken);
-            var jti = signedJWT.getJWTClaimsSet().getJWTID();
-            var exp = signedJWT.getJWTClaimsSet().getExpirationTime();
-            if (jti != null && exp != null) {
+            if (!isSignedByUs(signedJWT)) {
+                return;
+            }
+            var claims = signedJWT.getJWTClaimsSet();
+            var exp = claims.getExpirationTime();
+            if (claims.getJWTID() != null && exp != null) {
                 long ttl = exp.toInstant().getEpochSecond() - Instant.now().getEpochSecond();
                 if (ttl > 0) {
-                    revokedTokenStore.revoke(jti, java.time.Duration.ofSeconds(ttl));
+                    revokedTokenStore.revoke(claims.getJWTID(), Duration.ofSeconds(ttl));
                 }
             }
-        } catch (ParseException e) {
+            String session = claims.getStringClaim(SignedTokenType.SESSION_CLAIM);
+            if (session != null) {
+                refreshRepo.lockSessionsOf(UUID.fromString(claims.getSubject()));
+                endSession(UUID.fromString(session), "logout");
+            }
+        } catch (ParseException | JOSEException e) {
             throw new IllegalArgumentException("Invalid access token", e);
         }
     }
 
+    private boolean isSignedByUs(SignedJWT jwt) throws JOSEException {
+        for (RSAPublicKey key : keyManager.allPublicKeys()) {
+            if (jwt.verify(new RSASSAVerifier(key))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     @Transactional
     public void revokeRefreshToken(String tokenHash) {
-        refreshRepo.findByTokenHash(tokenHash)
-                .filter(rt -> !rt.isRevoked())
-                .ifPresent(rt -> {
-                    rt.revoke("manual_revoke");
-                    refreshRepo.save(rt);
-                });
+        refreshRepo.findByTokenHash(tokenHash).ifPresent(rt -> {
+            refreshRepo.lockSessionsOf(rt.getUser().getId());
+            endSession(rt.getFamilyId(), "logout");
+        });
     }
 
     private static String secureRandomUrlSafe(int bytes) {

@@ -134,7 +134,6 @@ class AuthRegressionTest extends RegressionTestSupport {
     }
 
     @Test
-    @Disabled("Enabled in PR 1.5 — P0-07")
     void reusingARefreshTokenRevokesTheWholeFamily() {
         TestUser user = newUser();
         String rotated = created(refresh(user.refreshToken())).text("refreshToken");
@@ -144,7 +143,6 @@ class AuthRegressionTest extends RegressionTestSupport {
     }
 
     @Test
-    @Disabled("Enabled in PR 1.5 — P0-07")
     void onlyOneParallelRefreshWins() {
         TestUser user = newUser();
 
@@ -154,7 +152,6 @@ class AuthRegressionTest extends RegressionTestSupport {
     }
 
     @Test
-    @Disabled("Enabled in PR 1.5 — P0-07")
     void activeSessionsCanBeListed() {
         Response sessions = call("GET", "/api/v1/auth/sessions", newUser().token(), null);
 
@@ -163,7 +160,6 @@ class AuthRegressionTest extends RegressionTestSupport {
     }
 
     @Test
-    @Disabled("Enabled in PR 1.5 — P0-07")
     void endingTheSessionRevokesTheAccessToken() {
         TestUser user = newUser();
 
@@ -172,7 +168,6 @@ class AuthRegressionTest extends RegressionTestSupport {
     }
 
     @Test
-    @Disabled("Enabled in PR 1.5 — P0-07")
     void changingThePasswordRevokesOtherSessions() {
         TestUser user = newUser();
 
@@ -184,7 +179,6 @@ class AuthRegressionTest extends RegressionTestSupport {
     }
 
     @Test
-    @Disabled("Enabled in PR 1.5 — P0-07")
     void resettingThePasswordRevokesExistingSessions() {
         TestUser user = newUser();
         String token = plantChallenge(user, "password_reset");
@@ -193,6 +187,33 @@ class AuthRegressionTest extends RegressionTestSupport {
                 Map.of("token", token, "newPassword", "OtherPass123!")));
 
         assertThat(refresh(user.refreshToken()).isSuccess()).isFalse();
+    }
+
+    @Test
+    void sessionsCanBeEndedOneByOne() {
+        TestUser phone = newUser();
+        TestUser laptop = login(phone.id(), phone.email());
+        String phoneSession = jdbc.queryForObject("select id from refresh_tokens where token_hash = ?",
+                String.class, org.apache.commons.codec.digest.DigestUtils.sha256Hex(phone.refreshToken()));
+
+        assertThat(call("DELETE", "/api/v1/auth/sessions/" + phoneSession, laptop.token(), null).status())
+                .isEqualTo(204);
+
+        assertThat(profileStatus(phone.token())).as("access token of the ended session").isEqualTo(401);
+        assertThat(refresh(phone.refreshToken()).isSuccess()).isFalse();
+        assertThat(profileStatus(laptop.token())).as("other session").isEqualTo(200);
+        assertThat(refresh(laptop.refreshToken()).isSuccess()).isTrue();
+    }
+
+    @Test
+    void loggingOutEndsTheSessionEvenAfterARefresh() {
+        TestUser user = newUser();
+        Response rotated = created(refresh(user.refreshToken()));
+
+        created(call("POST", "/api/v1/auth/logout", null, Map.of("refreshToken", rotated.text("refreshToken"))));
+
+        assertThat(profileStatus(user.token())).as("access token from before the refresh").isEqualTo(401);
+        assertThat(profileStatus(rotated.text("accessToken"))).isEqualTo(401);
     }
 
     @Test
