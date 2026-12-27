@@ -13,6 +13,10 @@ public interface PayoutRepository {
     Payout save(Payout payout);
     Optional<Payout> findById(UUID id);
 
+    /** Loads the payout under a write lock. */
+    Optional<Payout> findByIdForUpdate(UUID id);
+
+    /** Loads the payout under a write lock. */
     Optional<Payout> findByStripeTransferId(String stripeTransferId);
     Page<Payout> findByProviderId(UUID providerId, Pageable pageable);
 

@@ -1,12 +1,14 @@
 package ma.noba.payment.infra;
 
 import lombok.extern.slf4j.Slf4j;
+import ma.noba.payment.domain.model.PaymentOperation;
 import ma.noba.payment.domain.model.PaymentTransaction;
 import ma.noba.payment.domain.port.PaymentGatewayPort;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -32,8 +34,9 @@ public class ManualPaymentGateway implements PaymentGatewayPort {
     }
 
     @Override
-    public void processRefund(String gatewayPaymentIntentId, BigDecimal amount) {
+    public String processRefund(String idempotencyKey, String gatewayPaymentIntentId, BigDecimal amount) {
         log.info("Manual refund recorded for {} amount {}", gatewayPaymentIntentId, amount);
+        return "manual_refund_" + idempotencyKey;
     }
 
     @Override
@@ -49,14 +52,21 @@ public class ManualPaymentGateway implements PaymentGatewayPort {
     }
 
     @Override
-    public String transferToProvider(String sourceChargeId, String gatewayAccountId, BigDecimal amount, String currency) {
-        String transferId = "manual_transfer_" + UUID.randomUUID();
+    public String transferToProvider(String idempotencyKey, String sourceChargeId, String gatewayAccountId,
+                                     BigDecimal amount, String currency) {
+        String transferId = "manual_transfer_" + idempotencyKey;
         log.info("Manual transfer {} recorded: {} {} to {}", transferId, amount, currency, gatewayAccountId);
         return transferId;
     }
 
     @Override
-    public void reverseProviderTransfer(String gatewayTransferId, BigDecimal amount) {
+    public String reverseProviderTransfer(String idempotencyKey, String gatewayTransferId, BigDecimal amount) {
         log.info("Manual transfer reversal recorded for {} amount {}", gatewayTransferId, amount);
+        return "manual_reversal_" + idempotencyKey;
+    }
+
+    @Override
+    public Optional<String> findResult(PaymentOperation operation) {
+        return Optional.empty();
     }
 }

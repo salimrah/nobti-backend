@@ -26,6 +26,10 @@ public class Payout {
     @Column(nullable = false)
     private UUID providerId;
 
+    /** Payment this payout comes from. */
+    @Column(name = "transaction_id")
+    private UUID transactionId;
+
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal amount;
 
@@ -64,6 +68,15 @@ public class Payout {
     public void markPaid() {
         this.status = PayoutStatus.PAID;
         this.paidAt = Instant.now();
+    }
+
+    public void markPaid(String stripeTransferId) {
+        this.stripeTransferId = stripeTransferId;
+        markPaid();
+    }
+
+    public void markReversed() {
+        this.status = PayoutStatus.REVERSED;
     }
 
     public void markFailed() {

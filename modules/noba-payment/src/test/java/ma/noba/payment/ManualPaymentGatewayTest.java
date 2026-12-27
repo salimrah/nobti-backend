@@ -42,7 +42,7 @@ class ManualPaymentGatewayTest {
     @DisplayName("Manual transfers get a local id so they can be reversed")
     void transfersUseLocalIds() {
         String transferId = gateway.transferToProvider(
-                "charge_1", "account_1", new BigDecimal("95.00"), "MAD");
+                "op-1", "charge_1", "account_1", new BigDecimal("95.00"), "MAD");
 
         assertThat(transferId).startsWith("manual_transfer_");
     }

@@ -696,48 +696,71 @@ public class AdminService {
                 detail.failureMessage(), detail.createdAt(), detail.completedAt());
     }
 
-    @Transactional
     public void refundTransaction(UUID actorId, String actorLabel, UUID transactionId) {
         refundTransaction(actorId, actorLabel, transactionId, null, null);
     }
 
-    @Transactional
+    /** Not transactional: the payment module calls the payment provider and commits its own steps. */
     public void refundTransaction(UUID actorId, String actorLabel, UUID transactionId,
                                   java.math.BigDecimal amount, String reason) {
         AdminPaymentPort.TransactionDetail before = adminPaymentPort.findTransactionDetail(transactionId)
                 .orElseThrow(() -> new NoSuchElementException("Transaction not found"));
-        adminPaymentPort.refund(transactionId, amount, reason);
+        RuntimeException failure = attempt(() -> adminPaymentPort.refund(transactionId, amount, reason));
         AdminPaymentPort.TransactionDetail after = adminPaymentPort.findTransactionDetail(transactionId)
                 .orElse(before);
         Map<String, Object> metadata = statusChange(before.status(), after.status());
         metadata.put("amount", before.amount());
-        metadata.put("refunded", amount == null ? before.amount() : amount);
+        metadata.put(failure == null ? "refunded" : "requested", amount == null ? before.amount() : amount);
         metadata.put("totalRefunded", after.refundedAmount());
         if (reason != null && !reason.isBlank()) {
             metadata.put("reason", reason.trim());
         }
         metadata.put("currency", before.currency());
         metadata.put("providerId", before.providerId().toString());
-        auditService.record(actorId, resolveActor(actorId, actorLabel), "PAYMENT_REFUNDED",
+        if (failure != null) {
+            metadata.put("error", String.valueOf(failure.getMessage()));
+        }
+        auditService.record(actorId, resolveActor(actorId, actorLabel),
+                failure == null ? "PAYMENT_REFUNDED" : "PAYMENT_REFUND_ATTEMPTED",
                 "PAYMENT", transactionId, metadata);
+        if (failure != null) {
+            throw failure;
+        }
     }
 
-    @Transactional
     public void retryPayout(UUID actorId, String actorLabel, UUID payoutId) {
         AdminPaymentPort.PayoutRow before = adminPaymentPort.findPayout(payoutId)
                 .orElseThrow(() -> new NoSuchElementException("Payout not found"));
-        adminPaymentPort.retryPayout(payoutId);
-        Map<String, Object> metadata = statusChange(before.status(), "PROCESSING");
+        RuntimeException failure = attempt(() -> adminPaymentPort.retryPayout(payoutId));
+        String after = adminPaymentPort.findPayout(payoutId).orElse(before).status();
+        Map<String, Object> metadata = statusChange(before.status(), after);
         metadata.put("amount", before.amount());
         metadata.put("currency", before.currency());
         metadata.put("providerId", before.providerId().toString());
-        auditService.record(actorId, resolveActor(actorId, actorLabel), "PAYOUT_RETRIED",
+        if (failure != null) {
+            metadata.put("error", String.valueOf(failure.getMessage()));
+        }
+        auditService.record(actorId, resolveActor(actorId, actorLabel),
+                failure == null ? "PAYOUT_RETRIED" : "PAYOUT_RETRY_ATTEMPTED",
                 "PAYOUT", payoutId, metadata);
+        if (failure != null) {
+            throw failure;
+        }
     }
 
     @Transactional(readOnly = true)
     public PagedResponse<AdminAuditResponse> audit(String action, String targetType, int page, int size) {
         return auditService.search(action, targetType, page, size);
+    }
+
+    /** A failed attempt may still be completed later by the payment module, so it is audited too. */
+    private static RuntimeException attempt(Runnable action) {
+        try {
+            action.run();
+            return null;
+        } catch (RuntimeException e) {
+            return e;
+        }
     }
 
     /** Falls back to the actor's profile name when the token carries no email. */

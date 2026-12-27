@@ -4,5 +4,8 @@ public enum PayoutStatus {
     PENDING,
     PROCESSING,
     PAID,
-    FAILED
+    /** The transfer never happened, so it can be tried again. */
+    FAILED,
+    /** The provider was paid and the money was taken back. Must not be paid again. */
+    REVERSED
 }

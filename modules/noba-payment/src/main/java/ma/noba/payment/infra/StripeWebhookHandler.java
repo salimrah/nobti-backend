@@ -50,9 +50,8 @@ public class StripeWebhookHandler implements PaymentWebhookReplayPort {
             case "transfer.created", "transfer.updated", "transfer.reversed" -> {
                 Transfer transfer = object(event, Transfer.class);
                 if (transfer != null) {
-                    boolean reversed = "transfer.reversed".equals(event.getType())
-                            || Boolean.TRUE.equals(transfer.getReversed());
-                    payments.handleTransferEvent(transfer.getId(), reversed);
+                    // Stripe also sends transfer.reversed for a partial reversal; the flag means all of it.
+                    payments.handleTransferEvent(transfer.getId(), Boolean.TRUE.equals(transfer.getReversed()));
                 }
             }
             case "charge.refunded" -> {

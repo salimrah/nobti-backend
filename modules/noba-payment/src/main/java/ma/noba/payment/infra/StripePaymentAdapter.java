@@ -1,11 +1,15 @@
 package ma.noba.payment.infra;
 
+import com.stripe.exception.IdempotencyException;
 import com.stripe.exception.StripeException;
 import com.stripe.model.*;
+import com.stripe.net.RequestOptions;
 import com.stripe.param.*;
 import lombok.extern.slf4j.Slf4j;
+import ma.noba.payment.domain.model.PaymentOperation;
 import ma.noba.payment.domain.model.PaymentTransaction;
 import ma.noba.payment.domain.port.PaymentGatewayPort;
+import ma.noba.payment.domain.port.PaymentRejectedException;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Component;
 
@@ -14,12 +18,16 @@ import java.math.RoundingMode;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 
 @Slf4j
 @Component
 @ConditionalOnExpression("'${payment.gateway:stripe}' == 'stripe' && T(org.springframework.util.StringUtils).hasText('${app.stripe.secret-key:}')")
 public class StripePaymentAdapter implements PaymentGatewayPort {
+
+    private static final String OPERATION_ID = "operation_id";
 
     /**
      * Converts a major-unit amount to Stripe minor units, rounding to 2 decimals half-up and
@@ -52,7 +60,8 @@ public class StripePaymentAdapter implements PaymentGatewayPort {
                 )
                 .build();
 
-            PaymentIntent paymentIntent = PaymentIntent.create(params);
+            PaymentIntent paymentIntent = PaymentIntent.create(params,
+                idempotent(transaction.getId().toString()));
 
             transaction.setStripePaymentIntentId(paymentIntent.getId());
 
@@ -64,18 +73,19 @@ public class StripePaymentAdapter implements PaymentGatewayPort {
     }
 
     @Override
-    public void processRefund(String gatewayPaymentIntentId, BigDecimal amount) {
+    public String processRefund(String idempotencyKey, String gatewayPaymentIntentId, BigDecimal amount) {
         try {
-            RefundCreateParams params = RefundCreateParams.builder()
+            Refund refund = Refund.create(RefundCreateParams.builder()
                 .setPaymentIntent(gatewayPaymentIntentId)
                 .setAmount(toMinorUnits(amount))
-                .build();
-
-            Refund.create(params);
-            log.info("Refund processed for PI: {}", gatewayPaymentIntentId);
+                .putMetadata(OPERATION_ID, idempotencyKey)
+                .build(), idempotent(idempotencyKey));
+            if (isUnsuccessful(refund)) {
+                throw new PaymentRejectedException("Stripe could not refund the payment: " + refund.getFailureReason());
+            }
+            return refund.getId();
         } catch (StripeException e) {
-            log.error("Failed to process refund for PI: {}", gatewayPaymentIntentId, e);
-            throw new RuntimeException("Failed to process refund: " + e.getMessage(), e);
+            throw failure("refund payment " + gatewayPaymentIntentId, e);
         }
     }
 
@@ -107,32 +117,20 @@ public class StripePaymentAdapter implements PaymentGatewayPort {
     }
 
     @Override
-    public String transferToProvider(String sourceChargeId, String gatewayAccountId, BigDecimal amount, String currency) {
+    public String transferToProvider(String idempotencyKey, String sourceChargeId, String gatewayAccountId,
+                                     BigDecimal amount, String currency) {
         try {
-            long amountInMinorUnits = toMinorUnits(amount);
-            if (amountInMinorUnits <= 0) {
-                log.warn("Skipping zero/negative transfer to account {}", gatewayAccountId);
-                return null;
-            }
-
-            TransferCreateParams.Builder builder = TransferCreateParams.builder()
-                .setAmount(amountInMinorUnits)
-                .setCurrency(currency.toLowerCase(Locale.ROOT))
-                .setDestination(gatewayAccountId);
-
             // A transfer's source must be a charge (not a PaymentIntent), and it must be in the
             // same currency as the charge.
-            if (sourceChargeId != null && !sourceChargeId.isBlank()) {
-                builder.setSourceTransaction(sourceChargeId);
-            }
-
-            Transfer transfer = Transfer.create(builder.build());
-            log.info("Transfer {} of {} {} to {} (charge {})",
-                transfer.getId(), amount, currency, gatewayAccountId, sourceChargeId);
-            return transfer.getId();
+            return Transfer.create(TransferCreateParams.builder()
+                .setAmount(toMinorUnits(amount))
+                .setCurrency(currency.toLowerCase(Locale.ROOT))
+                .setDestination(gatewayAccountId)
+                .setSourceTransaction(sourceChargeId)
+                .putMetadata(OPERATION_ID, idempotencyKey)
+                .build(), idempotent(idempotencyKey)).getId();
         } catch (StripeException e) {
-            log.error("Failed to transfer to provider account: {}", gatewayAccountId, e);
-            throw new RuntimeException("Failed to transfer to provider: " + e.getMessage(), e);
+            throw failure("transfer to account " + gatewayAccountId, e);
         }
     }
 
@@ -148,20 +146,66 @@ public class StripePaymentAdapter implements PaymentGatewayPort {
     }
 
     @Override
-    public void reverseProviderTransfer(String gatewayTransferId, BigDecimal amount) {
+    public String reverseProviderTransfer(String idempotencyKey, String gatewayTransferId, BigDecimal amount) {
         try {
-            long amountInMinorUnits = toMinorUnits(amount);
-            if (amountInMinorUnits <= 0) {
-                log.warn("Skipping zero/negative transfer reversal for transfer {}", gatewayTransferId);
-                return;
-            }
-            Map<String, Object> params = new HashMap<>();
-            params.put("amount", amountInMinorUnits);
-            TransferReversal reversal = Transfer.retrieve(gatewayTransferId).getReversals().create(params);
-            log.info("Reversed transfer {} by {} (reversal {})", gatewayTransferId, amount, reversal.getId());
+            return Transfer.retrieve(gatewayTransferId).getReversals().create(
+                TransferReversalCollectionCreateParams.builder()
+                    .setAmount(toMinorUnits(amount))
+                    .putMetadata(OPERATION_ID, idempotencyKey)
+                    .build(), idempotent(idempotencyKey)).getId();
         } catch (StripeException e) {
-            log.error("Failed to reverse transfer {}", gatewayTransferId, e);
-            throw new RuntimeException("Failed to reverse transfer: " + e.getMessage(), e);
+            throw failure("reverse transfer " + gatewayTransferId, e);
         }
+    }
+
+    @Override
+    public Optional<String> findResult(PaymentOperation operation) {
+        try {
+            String source = operation.getSourceRef();
+            return switch (operation.getType()) {
+                case TRANSFER -> find(operation, Transfer.list(TransferListParams.builder()
+                    .setDestination(operation.getDestinationRef())
+                    .setCreated(TransferListParams.Created.builder()
+                        .setGte(operation.getCreatedAt().getEpochSecond()).build())
+                    .build()), Transfer::getMetadata, Transfer::getId);
+                case REVERSAL -> find(operation, Transfer.retrieve(source).getReversals()
+                    .list(TransferReversalCollectionListParams.builder().build()),
+                    TransferReversal::getMetadata, TransferReversal::getId);
+                case REFUND -> find(operation, Refund.list(RefundListParams.builder()
+                    .setPaymentIntent(source).build()),
+                    refund -> isUnsuccessful(refund) ? null : refund.getMetadata(), Refund::getId);
+            };
+        } catch (StripeException e) {
+            throw new IllegalStateException("Could not look up the operation at Stripe: " + e.getMessage(), e);
+        }
+    }
+
+    private static <T extends HasId> Optional<String> find(
+            PaymentOperation operation, StripeCollection<T> results,
+            Function<T, Map<String, String>> metadata, Function<T, String> id) {
+        for (T result : results.autoPagingIterable()) {
+            Map<String, String> values = metadata.apply(result);
+            if (values != null && operation.getId().toString().equals(values.get(OPERATION_ID))) {
+                return Optional.of(id.apply(result));
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static boolean isUnsuccessful(Refund refund) {
+        return "failed".equals(refund.getStatus()) || "canceled".equals(refund.getStatus());
+    }
+
+    private static RequestOptions idempotent(String key) {
+        return RequestOptions.builder().setIdempotencyKey(key).build();
+    }
+
+    /** Only a refused request proves that no money moved. A timeout, conflict or 5xx proves nothing. */
+    static RuntimeException failure(String action, StripeException e) {
+        Integer status = e.getStatusCode();
+        boolean refused = status != null && (status == 400 || status == 402 || status == 404)
+            && !(e instanceof IdempotencyException);
+        String message = "Stripe could not " + action + ": " + e.getMessage();
+        return refused ? new PaymentRejectedException(message, e) : new IllegalStateException(message, e);
     }
 }
