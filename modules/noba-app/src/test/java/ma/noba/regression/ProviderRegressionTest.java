@@ -139,12 +139,12 @@ class ProviderRegressionTest extends RegressionTestSupport {
                     + "values (?, ?, 'Older', 'PENDING', now() - interval '1 day', now())", duplicate, user);
             jdbc.update("insert into business_hours (provider_id, day_of_week, created_at, updated_at) "
                     + "values (?, 1, now(), now())", duplicate);
-            Object beforeMigration = tx.createSavepoint();
+            jdbc.execute("savepoint before_migration");
 
             jdbc.update("insert into provider_rating (provider_id, customer_id, value, created_at, updated_at) "
                     + "values (?, ?, 5, now(), now())", duplicate, user);
             assertThatThrownBy(() -> jdbc.execute(oneProviderPerUser())).hasMessageContaining("provider_rating");
-            tx.rollbackToSavepoint(beforeMigration);
+            jdbc.execute("rollback to savepoint before_migration");
 
             jdbc.execute(oneProviderPerUser());
             assertThat(jdbc.queryForList("select id from provider where user_id = ?", UUID.class, user))
