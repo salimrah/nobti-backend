@@ -8,6 +8,7 @@ import ma.noba.provider.domain.port.service.ProviderRatingRepository;
 import ma.noba.provider.domain.port.service.ProviderRepository;
 import ma.noba.shared.application.dto.PagedResponse;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,6 +17,7 @@ import java.math.BigDecimal;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -42,12 +44,15 @@ public class ProviderDiscoveryService {
         Map<UUID, Double> distances = idAndDistancePage.stream()
                 .collect(Collectors.toMap(ProviderDistanceProjection::getId, ProviderDistanceProjection::getDistanceKm));
 
-        List<Provider> providers = providerRepository.findAllById(ids);
+        Map<UUID, Provider> byId = providerRepository.findAllById(ids).stream()
+                .collect(Collectors.toMap(Provider::getId, provider -> provider));
 
         Map<UUID, Double> avgRatings = ratingRepository.getAverageRatings(ids);
         Map<UUID, Integer> ratingCounts = ratingRepository.countRatingsByProviderIds(ids);
 
-        List<NearbyProviderResponse> content = providers.stream()
+        List<NearbyProviderResponse> content = ids.stream() // keeps the nearest first
+                .map(byId::get)
+                .filter(Objects::nonNull)
                 .map(p -> new NearbyProviderResponse(
                         p.getId(), p.getUserId(), p.getName(), p.getDescription(),
                         p.getLogoUrl(), p.getAddress(), p.getLatitude(), p.getLongitude(),
@@ -65,14 +70,8 @@ public class ProviderDiscoveryService {
     @Transactional(readOnly = true)
     public PagedResponse<NearbyProviderResponse> findNearby(BigDecimal lat, BigDecimal lon, double radiusKm, Pageable pageable) {
         Page<ProviderDistanceProjection> idAndDistancePage = providerRepository.findNearbyIds(
-                lat.doubleValue(), lon.doubleValue(), radiusKm, pageable);
-        return buildNearbyResponse(idAndDistancePage);
-    }
-
-    @Transactional(readOnly = true)
-    public PagedResponse<NearbyProviderResponse> findNearbyOptimized(BigDecimal lat, BigDecimal lon, double radiusKm, Pageable pageable) {
-        Page<ProviderDistanceProjection> idAndDistancePage = providerRepository.findNearbyIdsWithPostGis(
-                lat.doubleValue(), lon.doubleValue(), radiusKm, pageable);
+                lat.doubleValue(), lon.doubleValue(), radiusKm,
+                PageRequest.of(pageable.getPageNumber(), pageable.getPageSize()));
         return buildNearbyResponse(idAndDistancePage);
     }
 

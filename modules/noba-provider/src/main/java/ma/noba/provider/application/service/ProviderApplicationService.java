@@ -7,6 +7,7 @@ import ma.noba.provider.application.dto.CreateProviderRequest;
 import ma.noba.provider.application.dto.ProviderResponse;
 import ma.noba.provider.application.dto.ProviderServiceResponse;
 import ma.noba.provider.application.dto.ServiceCategoryResponse;
+import ma.noba.provider.domain.model.BusinessHours;
 import ma.noba.provider.domain.model.Provider;
 import ma.noba.provider.domain.model.ProviderFavorite;
 import ma.noba.provider.domain.model.ProviderRating;
@@ -31,6 +32,7 @@ import ma.noba.provider.domain.port.ProviderSubscriptionPort;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,6 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -213,33 +216,18 @@ public class ProviderApplicationService {
     }
 
     @Transactional(readOnly = true)
-    public List<ProviderResponse> searchByCategory(String category) {
-        log.debug("Searching providers by category: {}", category);
-        return providerRepository.findByCategory(category).stream()
-                .map(this::toResponse)
-                .toList();
-    }
-
-    @Transactional(readOnly = true)
     public PagedResponse<ProviderResponse> searchByCategory(String category, Pageable pageable) {
-        return toPagedResponse(providerRepository.findByCategory(category, pageable));
+        return toPagedResponse(providerRepository.findByCategory(category, withoutSort(pageable)));
     }
 
     @Transactional(readOnly = true)
     public PagedResponse<ProviderResponse> searchByText(String query, Pageable pageable) {
-        return toPagedResponse(providerSearchPort.search(query, pageable));
-    }
-
-    @Transactional(readOnly = true)
-    public List<ProviderResponse> getAllActive() {
-        return providerRepository.findAllActive().stream()
-                .map(this::toResponse)
-                .toList();
+        return toPagedResponse(providerSearchPort.search(query, withoutSort(pageable)));
     }
 
     @Transactional(readOnly = true)
     public PagedResponse<ProviderResponse> getAllActive(Pageable pageable) {
-        return toPagedResponse(providerRepository.findAllActive(pageable));
+        return toPagedResponse(providerRepository.findAllActive(withoutSort(pageable)));
     }
 
     @Transactional(readOnly = true)
@@ -251,13 +239,10 @@ public class ProviderApplicationService {
                 .toList();
         Map<UUID, Provider> providerMap = providerRepository.findAllById(providerIds).stream()
                 .collect(Collectors.toMap(Provider::getId, p -> p));
-        Map<UUID, Double> avgRatings = ratingRepository.getAverageRatings(providerIds);
-        Map<UUID, Integer> ratingCounts = ratingRepository.countRatingsByProviderIds(providerIds);
-        return favorites.stream()
+        return toResponses(favorites.stream()
                 .map(fav -> providerMap.get(fav.getProviderId()))
                 .filter(java.util.Objects::nonNull)
-                .map(p -> toResponse(p, avgRatings, ratingCounts))
-                .toList();
+                .toList());
     }
 
     @Transactional(readOnly = true)
@@ -411,57 +396,63 @@ public class ProviderApplicationService {
     @Transactional(readOnly = true)
     public List<ProviderResponse> getPendingProviders() {
         log.debug("Fetching pending providers");
-        return providerRepository.findByStatus(ProviderStatus.PENDING).stream()
-                .map(this::toResponse)
-                .toList();
+        return toResponses(providerRepository.findByStatus(ProviderStatus.PENDING));
     }
 
     private ProviderResponse toResponse(Provider provider) {
-        return toResponse(provider, Map.of(), Map.of());
+        return toResponses(List.of(provider)).get(0);
     }
 
-    private ProviderResponse toResponse(Provider provider, Map<UUID, Double> avgRatings, Map<UUID, Integer> ratingCounts) {
-        String tier = subscriptionPort.tier(provider.getId());
-        return new ProviderResponse(
-                provider.getId(),
-                provider.getUserId(),
-                provider.getName(),
-                provider.getDescription(),
-                provider.getLogoUrl(),
-                provider.getAddress(),
-                provider.getLatitude(),
-                provider.getLongitude(),
-                provider.getCategory(),
-                provider.getStatus(),
-                provider.isVerified(),
-                provider.isPriorityQueueEnabled(),
-                provider.isWheelchairAccessible(),
-                provider.isSignLanguage(),
-                provider.isSensoryFriendly(),
-                tier,
-                avgRatings.getOrDefault(provider.getId(), ratingRepository.getAverageRating(provider.getId())),
-                ratingCounts.getOrDefault(provider.getId(), (int) ratingRepository.countByProviderId(provider.getId())),
-                isOpenNow(provider.getId())
-        );
-    }
-
-    /** Whether the provider is open right now, based on today's business hours. */
-    private boolean isOpenNow(UUID providerId) {
-        int today = java.time.LocalDate.now().getDayOfWeek().getValue();
-        java.time.LocalTime now = java.time.LocalTime.now();
-        return businessHoursRepository.findByProviderIdAndDayOfWeek(providerId, today)
-                .map(hours -> hours.isOpenNow(now))
-                .orElse(false);
-    }
-
-    private PagedResponse<ProviderResponse> toPagedResponse(Page<Provider> providerPage) {
-        List<UUID> ids = providerPage.map(Provider::getId).toList();
+    /** Loads everything the responses need in one query each, however many providers there are. */
+    private List<ProviderResponse> toResponses(List<Provider> providers) {
+        if (providers.isEmpty()) {
+            return List.of();
+        }
+        List<UUID> ids = providers.stream().map(Provider::getId).toList();
+        Map<UUID, String> tiers = subscriptionPort.tiers(ids);
         Map<UUID, Double> avgRatings = ratingRepository.getAverageRatings(ids);
         Map<UUID, Integer> ratingCounts = ratingRepository.countRatingsByProviderIds(ids);
-        List<ProviderResponse> content = providerPage.getContent().stream()
-                .map(p -> toResponse(p, avgRatings, ratingCounts))
+        Set<UUID> open = findOpenNow(ids);
+        return providers.stream()
+                .map(provider -> new ProviderResponse(
+                        provider.getId(),
+                        provider.getUserId(),
+                        provider.getName(),
+                        provider.getDescription(),
+                        provider.getLogoUrl(),
+                        provider.getAddress(),
+                        provider.getLatitude(),
+                        provider.getLongitude(),
+                        provider.getCategory(),
+                        provider.getStatus(),
+                        provider.isVerified(),
+                        provider.isPriorityQueueEnabled(),
+                        provider.isWheelchairAccessible(),
+                        provider.isSignLanguage(),
+                        provider.isSensoryFriendly(),
+                        tiers.get(provider.getId()),
+                        avgRatings.getOrDefault(provider.getId(), 0.0),
+                        ratingCounts.getOrDefault(provider.getId(), 0),
+                        open.contains(provider.getId())))
                 .toList();
-        return PagedResponse.of(content, providerPage.getNumber(),
-                providerPage.getSize(), providerPage.getTotalElements());
+    }
+
+    /** The providers that are open right now, based on today's business hours. */
+    private Set<UUID> findOpenNow(List<UUID> providerIds) {
+        int today = java.time.LocalDate.now().getDayOfWeek().getValue();
+        java.time.LocalTime now = java.time.LocalTime.now();
+        return businessHoursRepository.findByProviderIdInAndDayOfWeek(providerIds, today).stream()
+                .filter(hours -> hours.isOpenNow(now))
+                .map(BusinessHours::getProviderId)
+                .collect(Collectors.toSet());
+    }
+
+    /** The queries have a fixed order; a sort from the URL could name any column, or none that exists. */
+    private static Pageable withoutSort(Pageable pageable) {
+        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
+    }
+
+    private PagedResponse<ProviderResponse> toPagedResponse(Page<Provider> page) {
+        return PagedResponse.of(toResponses(page.getContent()), page.getNumber(), page.getSize(), page.getTotalElements());
     }
 }
