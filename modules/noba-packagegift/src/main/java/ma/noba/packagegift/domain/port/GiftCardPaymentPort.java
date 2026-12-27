@@ -12,6 +12,8 @@ public interface GiftCardPaymentPort {
 
     Optional<VerifiedPayment> findVerifiedPayment(UUID paymentTransactionId);
 
-    record VerifiedPayment(UUID id, UUID userId, UUID providerId, BigDecimal amount, boolean succeeded) {
+    /** @param serviceId the service this payment bought, or null for a payment without a service */
+    record VerifiedPayment(UUID id, UUID userId, UUID providerId, UUID serviceId, BigDecimal amount,
+                           String currency, boolean succeeded) {
     }
 }

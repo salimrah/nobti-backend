@@ -36,6 +36,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 class PaymentRegressionTest extends RegressionTestSupport {
 
     static final List<String> CALLS = new CopyOnWriteArrayList<>();
+    static final BigDecimal PRICE = new BigDecimal("200.00");
     static volatile boolean refundFails;
 
     @TestConfiguration
@@ -86,7 +87,7 @@ class PaymentRegressionTest extends RegressionTestSupport {
         @Bean
         @Primary
         PaymentWebhookReplayPort failingReplay(@Lazy PaymentApplicationService payments) {
-            return event -> payments.handlePaymentSuccess("pi_unknown", "ch_unknown");
+            return event -> payments.handlePaymentSuccess("pi_unknown", "ch_unknown", PRICE, "mad");
         }
     }
 
@@ -113,30 +114,52 @@ class PaymentRegressionTest extends RegressionTestSupport {
     }
 
     private PaymentTransaction pendingPayment() {
-        var transaction = new PaymentTransaction(client.id(), provider.id(), null, "mad", new BigDecimal("200.00"));
+        var transaction = new PaymentTransaction(client.id(), provider.id(), null, "MAD", PRICE);
         transaction.setStripePaymentIntentId("pi_" + UUID.randomUUID());
         return transactions.save(transaction);
     }
 
     private PaymentTransaction paidPayment() {
         PaymentTransaction transaction = pendingPayment();
-        payments.handlePaymentSuccess(transaction.getStripePaymentIntentId(), "ch_1");
+        payments.handlePaymentSuccess(transaction.getStripePaymentIntentId(), "ch_1", PRICE, "mad");
         assertThat(CALLS).containsExactly("transfer");
         CALLS.clear();
         return transaction;
     }
 
     @Test
-    @Disabled("Enabled in PR 1.11 — P0-09")
     void clientCannotChooseTheCurrency() {
         UUID service = newService(provider, 200);
 
         created(call("POST", "/api/v1/payments/checkout", client.token(), Map.of(
                 "providerId", provider.id().toString(), "serviceId", service.toString(),
-                "currency", "idr", "amount", 200)));
+                "currency", "idr", "amount", 3)));
 
-        assertThat(count("select count(*) from payment_transaction where user_id = ? and lower(currency) <> 'mad'",
-                client.id())).isZero();
+        assertThat(count("select count(*) from payment_transaction where user_id = ? and currency = 'MAD' and amount = 200",
+                client.id())).isOne();
+    }
+
+    @Test
+    void aServicePaymentCannotAlsoBuyAGiftCard() {
+        PaymentTransaction forService = new PaymentTransaction(
+                client.id(), provider.id(), newService(provider, 200), "MAD", PRICE);
+        forService.setStripePaymentIntentId("pi_" + UUID.randomUUID());
+        forService = transactions.save(forService);
+        payments.handlePaymentSuccess(forService.getStripePaymentIntentId(), "ch_1", PRICE, "mad");
+
+        assertThat(buyGiftCard(forService).status()).isEqualTo(400);
+        assertThat(created(buyGiftCard(paidPaymentWithoutService())).text("currency")).isEqualTo("MAD");
+    }
+
+    private PaymentTransaction paidPaymentWithoutService() {
+        CALLS.clear();
+        return paidPayment();
+    }
+
+    private Response buyGiftCard(PaymentTransaction payment) {
+        return call("POST", "/api/v1/gift-cards/purchase", client.token(), Map.of(
+                "providerId", provider.id().toString(), "amount", 200,
+                "paymentTransactionId", payment.getId().toString()));
     }
 
     @Test
@@ -144,11 +167,11 @@ class PaymentRegressionTest extends RegressionTestSupport {
     void redeliveredSuccessWebhookTransfersOnce() {
         String intent = pendingPayment().getStripePaymentIntentId();
         transactionTemplate.executeWithoutResult(status -> {
-            payments.handlePaymentSuccess(intent, "ch_1");
+            payments.handlePaymentSuccess(intent, "ch_1", PRICE, "mad");
             status.setRollbackOnly(); // the commit fails after the gateway was called
         });
 
-        payments.handlePaymentSuccess(intent, "ch_1");
+        payments.handlePaymentSuccess(intent, "ch_1", PRICE, "mad");
 
         assertThat(CALLS).containsExactly("transfer");
     }

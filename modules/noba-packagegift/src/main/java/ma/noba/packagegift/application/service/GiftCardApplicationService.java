@@ -1,5 +1,6 @@
 package ma.noba.packagegift.application.service;
 
+import ma.noba.shared.domain.PlatformCurrency;
 import lombok.RequiredArgsConstructor;
 import ma.noba.packagegift.application.dto.GiftCardResponse;
 import ma.noba.packagegift.application.dto.PurchaseGiftCardRequest;
@@ -43,6 +44,12 @@ public class GiftCardApplicationService {
         if (!payment.providerId().equals(request.getProviderId())) {
             throw new ValidationException(ErrorCode.VALIDATION_ERROR, "Payment provider does not match the gift card provider");
         }
+        if (payment.serviceId() != null) {
+            throw new ValidationException(ErrorCode.VALIDATION_ERROR, "This payment was made for a service");
+        }
+        if (!PlatformCurrency.CODE.equalsIgnoreCase(payment.currency())) {
+            throw new ValidationException(ErrorCode.VALIDATION_ERROR, "Payment currency is not supported");
+        }
         if (payment.amount() == null || payment.amount().compareTo(request.getAmount()) != 0) {
             throw new ValidationException(ErrorCode.VALIDATION_ERROR, "Payment amount does not match the gift card amount");
         }
@@ -51,7 +58,8 @@ public class GiftCardApplicationService {
         }
 
         String code = generateCode();
-        GiftCard giftCard = new GiftCard(request.getProviderId(), buyerId, request.getAmount(), code);
+        GiftCard giftCard = new GiftCard(request.getProviderId(), buyerId, payment.amount(),
+            PlatformCurrency.CODE, code);
         giftCard.setRecipientInfo(request.getRecipientName(), request.getMessage());
         giftCard.setPaymentTransactionId(payment.id());
         giftCard = giftCardRepository.save(giftCard);
@@ -93,7 +101,7 @@ public class GiftCardApplicationService {
             gc.getId().toString(), gc.getProviderId().toString(),
             gc.getBuyerId().toString(),
             gc.getRedeemerId() != null ? gc.getRedeemerId().toString() : null,
-            gc.getRecipientName(), gc.getAmount(), gc.getCode(),
+            gc.getRecipientName(), gc.getAmount(), gc.getCurrency(), gc.getCode(),
             gc.getMessage(), gc.isRedeemed(),
             gc.getRedeemedAt() != null ? gc.getRedeemedAt().toString() : null,
             gc.getCreatedAt().toString());
