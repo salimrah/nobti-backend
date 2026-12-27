@@ -27,7 +27,7 @@ public class SecurityConfig {
     private final ApiKeyAuthenticationFilter apiKeyAuthenticationFilter;
     private final ProblemDetailsAuthEntryPoint problemDetailsAuthEntryPoint;
 
-    @Value("${app.cors.allowed-origins:http://localhost:3000,http://localhost:5173,http://localhost:8081,http://localhost:19006}")
+    @Value("${app.cors.allowed-origins}")
     private List<String> allowedOrigins;
 
     public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter,
@@ -103,7 +103,7 @@ public class SecurityConfig {
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
-                                // STOMP/SockJS handshake endpoint (also exposes /ws/websocket for clients).
+                                // STOMP/SockJS handshake (clients use /ws/websocket). The login is checked on CONNECT.
                                 "/ws",
                                 "/ws/**",
                                 "/.well-known/**",
