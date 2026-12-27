@@ -5,6 +5,7 @@ import ma.noba.payment.domain.port.ProviderServicePricePort;
 import ma.noba.provider.domain.model.ProviderService;
 import ma.noba.provider.domain.port.service.ProviderRepository;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.Objects;
@@ -18,6 +19,7 @@ public class ProviderServicePriceAdapter implements ProviderServicePricePort {
     private final ProviderRepository providerRepository;
 
     @Override
+    @Transactional(readOnly = true) // the services are loaded lazily
     public Optional<BigDecimal> findActiveServicePrice(UUID providerId, UUID serviceId) {
         return providerRepository.findById(providerId)
                 .flatMap(provider -> provider.findService(serviceId))
