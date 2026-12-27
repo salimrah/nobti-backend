@@ -1,5 +1,6 @@
 package ma.noba.queue.application.service;
 
+import ma.noba.queue.domain.port.service.QueueMemberRepository;
 import ma.noba.queue.application.dto.QueueAnalyticsResponse;
 import ma.noba.queue.domain.model.Queue;
 import ma.noba.queue.domain.model.QueueMember;
@@ -23,8 +24,10 @@ import java.util.stream.Collectors;
 public class QueueAnalyticsService {
 
     private final QueueRepository queueRepository;
+    private final QueueMemberRepository memberRepository;
 
-    public QueueAnalyticsService(QueueRepository queueRepository) {
+    public QueueAnalyticsService(QueueRepository queueRepository, QueueMemberRepository memberRepository) {
+        this.memberRepository = memberRepository;
         this.queueRepository = queueRepository;
     }
 
@@ -42,11 +45,7 @@ public class QueueAnalyticsService {
         Queue queue = queueRepository.findByProviderId(providerId)
                 .orElseThrow(() -> new NotFoundException(ErrorCode.QUEUE_NOT_FOUND, "No queue for provider"));
 
-        List<QueueMember> allMembers = queue.getMembers();
-
-        List<QueueMember> filteredMembers = allMembers.stream()
-                .filter(m -> m.getCreatedAt().isAfter(since))
-                .toList();
+        List<QueueMember> filteredMembers = memberRepository.findByQueueIdAndCreatedAtAfter(queue.getId(), since);
 
         List<QueueMember> completed = filteredMembers.stream()
                 .filter(m -> m.getStatus() == QueueMemberStatus.COMPLETED)

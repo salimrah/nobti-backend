@@ -1,5 +1,6 @@
 package ma.noba.queue.infra;
 
+import ma.noba.queue.application.service.QueueApplicationService;
 import ma.noba.queue.domain.model.QueueMember;
 import ma.noba.queue.domain.model.QueueMemberStatus;
 import ma.noba.queue.domain.port.service.QueueMemberRepository;
@@ -11,7 +12,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -26,20 +26,22 @@ public class ReminderSafetyNet {
     private static final Duration LOCK_TTL = Duration.ofMinutes(2);
 
     private final QueueMemberRepository memberRepository;
+    private final QueueApplicationService queueService;
     private final QueueNotificationPort notificationPort;
     private final RedisDistributedLock distributedLock;
 
     @Value("${queue.notification.reminder-before-minutes:5}")
     private int reminderBeforeMinutes;
 
-    public ReminderSafetyNet(QueueMemberRepository memberRepository, QueueNotificationPort notificationPort,
+    public ReminderSafetyNet(QueueMemberRepository memberRepository, QueueApplicationService queueService,
+                             QueueNotificationPort notificationPort,
                              RedisDistributedLock distributedLock) {
         this.memberRepository = memberRepository;
+        this.queueService = queueService;
         this.notificationPort = notificationPort;
         this.distributedLock = distributedLock;
     }
 
-    @Transactional
     @Scheduled(fixedRateString = "${queue.notification.poll-interval-ms:60000}")
     public void checkPendingReminders() {
         if (!distributedLock.tryLock("reminder-safety-net", LOCK_TTL)) {
@@ -63,8 +65,9 @@ public class ReminderSafetyNet {
 
             for (QueueMember member : due) {
                 try {
-                    member.notifyClient();
-                    memberRepository.save(member);
+                    if (!queueService.markNotified(member.getQueue().getProviderId(), member.getId())) {
+                        continue;
+                    }
                     notificationPort.notifyEstimatedWait(member.getClientId(), member.getQueue().getProviderId(), member.getPosition());
                     log.info("Safety net: sent reminder to client {} (position {}, estimated start {})",
                             member.getClientId(), member.getPosition(), member.getEstimatedStartTime());

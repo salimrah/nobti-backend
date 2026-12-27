@@ -4,6 +4,7 @@ import ma.noba.queue.domain.model.Queue;
 import ma.noba.queue.domain.model.QueueMember;
 import ma.noba.queue.domain.model.QueueMemberStatus;
 import ma.noba.queue.domain.model.QueuePriority;
+import java.time.Instant;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -11,6 +12,7 @@ import java.time.Duration;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Pure-domain regression tests for queue position assignment. These guard against the priority
@@ -21,7 +23,12 @@ class QueuePositionTest {
     private final UUID providerId = UUID.randomUUID();
 
     private QueueMember add(Queue queue, QueuePriority priority) {
-        return queue.addMember(UUID.randomUUID(), Duration.ofMinutes(15), null, null, null, 1, priority);
+        QueueMember member = queue.addMember(UUID.randomUUID(), Duration.ofMinutes(15), null);
+        member.setId(UUID.randomUUID());
+        if (priority != QueuePriority.NORMAL) {
+            queue.changePriority(member.getId(), priority);
+        }
+        return member;
     }
 
     @Test
@@ -62,8 +69,8 @@ class QueuePositionTest {
     }
 
     @Test
-    @DisplayName("Positions stay unique across all members after advancing the queue")
-    void positionsRemainUniqueAfterAdvance() {
+    @DisplayName("The line starts at 1 again after advancing the queue")
+    void lineIsRenumberedAfterAdvance() {
         Queue queue = Queue.create(providerId);
         add(queue, QueuePriority.NORMAL);
         add(queue, QueuePriority.NORMAL);
@@ -71,8 +78,47 @@ class QueuePositionTest {
         queue.advanceToNext(); // activate the first waiting member
         queue.advanceToNext(); // complete it and activate the next one
 
-        assertThat(queue.getMembers())
+        assertThat(queue.getActiveMembers())
                 .extracting(QueueMember::getPosition)
-                .doesNotHaveDuplicates();
+                .containsExactly(1);
+    }
+
+    @Test
+    @DisplayName("Nobody gets ahead of the client being served")
+    void servedClientStaysFirst() {
+        Queue queue = Queue.create(providerId);
+        var served = add(queue, QueuePriority.NORMAL);
+        queue.advanceToNext();
+        var urgent = add(queue, QueuePriority.EMERGENCY);
+
+        assertThat(queue.getActiveMembers()).containsExactly(served, urgent);
+        assertThatThrownBy(() -> queue.changePriority(served.getId(), QueuePriority.URGENT))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    @DisplayName("The next client is the first in line, not the first that was added")
+    void advanceFollowsThePriority() {
+        Queue queue = Queue.create(providerId);
+        add(queue, QueuePriority.NORMAL);
+        var urgent = add(queue, QueuePriority.URGENT);
+
+        queue.advanceToNext();
+
+        assertThat(urgent.getStatus()).isEqualTo(QueueMemberStatus.ACTIVE);
+    }
+
+    @Test
+    @DisplayName("Cancelling abandoned visits closes the gaps in the line")
+    void abandonedMembersLeaveNoGaps() {
+        Queue queue = Queue.create(providerId);
+        var old = add(queue, QueuePriority.NORMAL);
+        var recent = add(queue, QueuePriority.NORMAL);
+        old.setCreatedAt(Instant.now().minus(Duration.ofHours(3)));
+
+        assertThat(queue.cancelMembersOlderThan(Instant.now().minus(Duration.ofHours(2)))).isOne();
+
+        assertThat(queue.getActiveMembers()).containsExactly(recent);
+        assertThat(recent.getPosition()).isOne();
     }
 }

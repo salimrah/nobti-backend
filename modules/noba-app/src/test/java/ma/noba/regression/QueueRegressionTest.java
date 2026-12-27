@@ -1,9 +1,14 @@
 package ma.noba.regression;
 
+import ma.noba.queue.domain.model.QueueMemberStatus;
+import ma.noba.queue.domain.port.service.QueueMemberRepository;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
+import org.springframework.beans.factory.annotation.Autowired;
+
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -12,22 +17,22 @@ import static org.awaitility.Awaitility.await;
 
 class QueueRegressionTest extends RegressionTestSupport {
 
+    @Autowired QueueMemberRepository members;
+
     @Test
-    @Disabled("Enabled in PR 2.2 — P1-02")
     void parallelJoinsAllSucceedWithUniquePositions() {
         TestProvider provider = newProvider();
-        List<TestUser> clients = IntStream.range(0, 10).mapToObj(i -> newUser()).toList();
+        List<TestUser> clients = IntStream.range(0, 50).mapToObj(i -> newUser()).toList();
 
-        var results = inParallel(10, i -> join(provider, clients.get(i)));
+        var results = inParallel(50, i -> join(provider, clients.get(i)));
 
         assertThat(results).allMatch(Response::isSuccess);
         assertThat(jdbc.queryForList("select m.position from queue_member m join queue q on q.id = m.queue_id "
                 + "where q.provider_id = ? order by m.position", Integer.class, provider.id()))
-                .containsExactly(1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
+                .containsExactlyElementsOf(IntStream.rangeClosed(1, 50).boxed().toList());
     }
 
     @Test
-    @Disabled("Enabled in PR 2.2 — P1-03")
     void clientCannotChooseItsPriority() {
         TestProvider provider = newProvider();
         TestUser first = newUser();
@@ -41,13 +46,69 @@ class QueueRegressionTest extends RegressionTestSupport {
     }
 
     @Test
-    @Disabled("Enabled in PR 2.2 — P1-03")
     void pausedQueueCannotBeJoined() {
         TestProvider provider = newProvider();
         created(join(provider, newUser()));
         created(call("POST", "/api/v1/queues/providers/self/pause", provider.token(), null));
 
         assertThat(join(provider, newUser()).status()).isIn(400, 409);
+    }
+
+    @Test
+    void onlyTheProviderChangesAPriority() {
+        TestProvider provider = newProvider();
+        created(join(provider, newUser()));
+        TestUser second = newUser();
+        String member = created(join(provider, second)).text("memberId");
+        String path = "/api/v1/queues/providers/self/members/" + member + "/priority?priority=URGENT";
+
+        assertThat(call("PUT", path, second.token(), null).status()).isEqualTo(403);
+        assertThat(call("PUT", path, provider.token(), null).status()).as("priority queue is off").isEqualTo(400);
+        created(call("PUT", "/api/v1/providers/self/priority-queue?enabled=true", provider.token(), null));
+        created(call("PUT", path, provider.token(), null));
+
+        assertThat(created(call("GET", "/api/v1/queues/providers/" + provider.id() + "/my-position",
+                second.token(), null)).text("position")).isEqualTo("1");
+    }
+
+    @Test
+    void finishedVisitsAreKeptButNoLongerInTheLine() {
+        TestProvider provider = newProvider();
+        for (int i = 0; i < 3; i++) {
+            created(join(provider, newUser()));
+        }
+        for (int i = 0; i < 3; i++) {
+            created(call("POST", "/api/v1/queues/providers/self/next", provider.token(), null));
+        }
+        TestUser returning = newUser();
+        created(join(provider, returning));
+
+        assertThat(count("select m.position from queue_member m join queue q on q.id = m.queue_id "
+                + "where q.provider_id = ? and m.client_id = ?", provider.id(), returning.id())).isEqualTo(2);
+        String analytics = created(call("GET", "/api/v1/queues/providers/self/analytics/today",
+                provider.token(), null)).body();
+        assertThat(analytics).contains("\"customersServedToday\":2", "\"currentQueueLength\":2");
+        // Leaving and joining again must work as well.
+        assertThat(call("DELETE", "/api/v1/queues/providers/" + provider.id() + "/leave", returning.token(), null)
+                .isSuccess()).isTrue();
+        created(join(provider, returning));
+    }
+
+    @Test
+    void nightlyCleanupKeepsRecentVisits() {
+        TestProvider provider = newProvider();
+        TestUser old = newUser();
+        created(join(provider, old));
+        created(join(provider, newUser()));
+        created(call("POST", "/api/v1/queues/providers/self/next", provider.token(), null));
+        created(call("POST", "/api/v1/queues/providers/self/next", provider.token(), null));
+        jdbc.update("update queue_member set created_at = now() - interval '91 days' where client_id = ?", old.id());
+
+        members.deleteFinishedBefore(List.of(QueueMemberStatus.COMPLETED, QueueMemberStatus.CANCELLED),
+                Instant.now().minus(Duration.ofDays(90)));
+
+        assertThat(count("select count(*) from queue_member m join queue q on q.id = m.queue_id "
+                + "where q.provider_id = ?", provider.id())).isOne();
     }
 
     @Test

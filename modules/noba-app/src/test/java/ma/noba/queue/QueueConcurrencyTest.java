@@ -148,20 +148,18 @@ class QueueConcurrencyTest extends AbstractIntegrationTest {
         executor.shutdown();
         executor.awaitTermination(10, TimeUnit.SECONDS);
 
-        long successCount = statusCodes.stream().filter(c -> c == 200).count();
-        long errorCount = statusCodes.stream().filter(c -> c != 200).count();
-
-        assertThat(successCount).isBetween(1L, (long) clientCount);
+        // One after the other: each call serves the next client, and the last one finds nobody waiting.
+        assertThat(statusCodes).hasSize(advanceCount).containsOnly(200);
 
         ResponseEntity<QueueStatusResponse> finalStatus = restTemplate.getForEntity(
                 baseUrl() + "/queues/providers/" + providerId + "/status", QueueStatusResponse.class);
         assertThat(finalStatus.getBody()).isNotNull();
         assertThat(finalStatus.getBody().waitingCount() + finalStatus.getBody().activeCount())
-                .isLessThanOrEqualTo(clientCount);
+                .isZero();
     }
 
     @Test
-    @DisplayName("Concurrent join + advance should handle optimistic locking")
+    @DisplayName("Concurrent join + advance all succeed")
     void concurrentJoinAndAdvance_noCorruption() throws Exception {
         int clientCount = 3;
         String[] clientTokens = new String[clientCount];

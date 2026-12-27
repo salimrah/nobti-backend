@@ -1,5 +1,6 @@
 package ma.noba.queue.application.service;
 
+import ma.noba.queue.domain.port.service.QueueMemberRepository;
 import ma.noba.queue.application.dto.WaitInsightsResponse;
 import ma.noba.queue.domain.model.Queue;
 import ma.noba.queue.domain.model.QueueAnalyticsSnapshot;
@@ -23,9 +24,12 @@ import java.util.*;
 public class WaitInsightsService {
 
     private final QueueRepository queueRepository;
+    private final QueueMemberRepository memberRepository;
     private final QueueAnalyticsSnapshotRepository snapshotRepository;
 
-    public WaitInsightsService(QueueRepository queueRepository, QueueAnalyticsSnapshotRepository snapshotRepository) {
+    public WaitInsightsService(QueueRepository queueRepository, QueueMemberRepository memberRepository,
+                               QueueAnalyticsSnapshotRepository snapshotRepository) {
+        this.memberRepository = memberRepository;
         this.queueRepository = queueRepository;
         this.snapshotRepository = snapshotRepository;
     }
@@ -56,10 +60,9 @@ public class WaitInsightsService {
         }
 
         if (queue != null) {
-            List<QueueMember> completed = queue.getMembers().stream()
-                    .filter(m -> m.getStatus() == QueueMemberStatus.COMPLETED
-                            && m.getEstimatedStartTime() != null
-                            && m.getCreatedAt().isAfter(thirtyDaysAgo.atStartOfDay(ZoneId.systemDefault()).toInstant()))
+            List<QueueMember> completed = memberRepository.findByQueueIdAndCreatedAtAfter(queue.getId(),
+                            thirtyDaysAgo.atStartOfDay(ZoneId.systemDefault()).toInstant()).stream()
+                    .filter(m -> m.getStatus() == QueueMemberStatus.COMPLETED && m.getEstimatedStartTime() != null)
                     .toList();
 
             for (QueueMember m : completed) {

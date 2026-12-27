@@ -7,5 +7,5 @@ public interface ProviderQueuePolicyPort {
 
     QueuePolicy policy(UUID providerId);
 
-    record QueuePolicy(int maxPartySize, boolean walkInsEnabled) {}
+    record QueuePolicy(int maxPartySize, boolean walkInsEnabled, boolean priorityEnabled) {}
 }

@@ -1,5 +1,8 @@
 package ma.noba.queue.infra;
 
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.jpa.repository.Modifying;
+import java.util.Collection;
 import ma.noba.queue.domain.model.QueueMember;
 import ma.noba.queue.domain.model.QueueMemberStatus;
 import ma.noba.queue.domain.port.service.QueueMemberRepository;
@@ -15,8 +18,6 @@ import java.util.UUID;
 
 public interface JpaQueueMemberRepository extends JpaRepository<QueueMember, UUID>, QueueMemberRepository {
 
-    List<QueueMember> findByClientId(UUID clientId);
-
     List<QueueMember> findByQueueId(UUID queueId);
 
     Page<QueueMember> findByQueueId(UUID queueId, Pageable pageable);
@@ -28,5 +29,15 @@ public interface JpaQueueMemberRepository extends JpaRepository<QueueMember, UUI
             @Param("status") QueueMemberStatus status,
             @Param("threshold") Instant threshold);
 
-    List<QueueMember> findByStatusInAndCreatedAtBefore(List<QueueMemberStatus> statuses, Instant cutoff);
+    @Query("SELECT COUNT(m) FROM QueueMember m WHERE m.queue.id = :queueId AND m.status = 'COMPLETED' AND m.actualDuration IS NOT NULL")
+    int countMeasuredVisits(@Param("queueId") UUID queueId);
+
+    @Query("SELECT DISTINCT m.queue.providerId FROM QueueMember m WHERE m.status IN :statuses AND m.createdAt < :cutoff")
+    List<UUID> findProvidersWithMembersBefore(@Param("statuses") Collection<QueueMemberStatus> statuses,
+                                              @Param("cutoff") Instant cutoff);
+
+    @Transactional
+    @Modifying
+    @Query("DELETE FROM QueueMember m WHERE m.status IN :statuses AND m.createdAt < :cutoff")
+    int deleteFinishedBefore(@Param("statuses") Collection<QueueMemberStatus> statuses, @Param("cutoff") Instant cutoff);
 }

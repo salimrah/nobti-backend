@@ -17,9 +17,14 @@ public interface QueueRepository {
 
     Optional<Queue> findByProviderId(UUID providerId);
 
-    List<Queue> findAll();
+    /**
+     * Loads the queue under a lock that lasts until the transaction ends. Every change to a queue or its
+     * members must start here, so that changes happen one after the other.
+     */
+    Optional<Queue> lockByProviderId(UUID providerId);
 
-    void delete(Queue queue);
+    /** Like {@link #lockByProviderId}, but opens a queue if the provider has none yet. */
+    Queue lockOrCreate(UUID providerId);
 
     long countByStatusIn(List<QueueStatus> statuses);
 
