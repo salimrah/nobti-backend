@@ -16,6 +16,8 @@ import ma.noba.shared.domain.model.UserStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
@@ -110,14 +112,15 @@ class SignupServiceTest {
         verify(userRolePort).assignRole(user.getId(), "USER");
     }
 
-    @Test
-    @DisplayName("Verify email success — consumes challenge, marks email verified")
-    void verifyEmail_success() {
+    @ParameterizedTest
+    @CsvSource({"PENDING,ACTIVE", "ACTIVE,ACTIVE", "DISABLED,DISABLED"})
+    @DisplayName("Verify email — activates a new account, but does not lift a suspension")
+    void verifyEmail_success(UserStatus before, UserStatus after) {
         var email = "test@example.com";
         var emailHash = "hash";
         var code = "valid-code";
         var codeHash = "code-hash";
-        var user = User.builder().id(UUID.randomUUID()).email(email).emailHash(emailHash).build();
+        var user = User.builder().id(UUID.randomUUID()).email(email).emailHash(emailHash).status(before).build();
         var challenge = VerificationChallenge.builder()
                 .user(user)
                 .challengeType("email_verify")
@@ -136,7 +139,7 @@ class SignupServiceTest {
 
         assertThat(challenge.isConsumed()).isTrue();
         assertThat(user.isEmailVerified()).isTrue();
-        assertThat(user.getStatus()).isEqualTo(UserStatus.ACTIVE);
+        assertThat(user.getStatus()).isEqualTo(after);
     }
 
     @Test

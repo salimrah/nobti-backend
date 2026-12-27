@@ -216,14 +216,17 @@ class UserApplicationServiceTest {
     }
 
     @Test
-    @DisplayName("Delete account — publishes event and deletes profile")
+    @DisplayName("Delete account — publishes event and removes the name")
     void deleteAccount_success() {
         when(userViewRepository.findById(userId)).thenReturn(Optional.of(userView));
+        var profile = new ma.noba.user.domain.model.UserProfile(userId, "First", "Last");
+        when(userProfileRepository.findByUserId(userId)).thenReturn(Optional.of(profile));
 
         service.deleteAccount(userId);
 
         verify(eventBus).publish(argThat(e -> e instanceof AccountDeletionRequested r && r.getUserId().equals(userId)));
-        verify(userProfileRepository).deleteByUserId(userId);
+        assertThat(profile.getFirstName()).isNull();
+        assertThat(profile.getLastName()).isNull();
     }
 
     @Test

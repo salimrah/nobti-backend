@@ -275,6 +275,24 @@ public class QueueApplicationService {
 
     @Transactional
     @CacheEvict(value = "queueStatus", key = "#providerId")
+    public void closeQueueIfPresent(UUID providerId) {
+        if (queueRepository.findByProviderId(providerId).isPresent()) {
+            closeQueue(providerId);
+        }
+    }
+
+    /** Providers whose open queue this client is in. */
+    @Transactional(readOnly = true)
+    public List<UUID> findOpenQueuesOf(UUID clientId) {
+        return memberRepository.findByClientId(clientId).stream()
+                .filter(member -> member.isActive() && member.getQueue().getStatus() != QueueStatus.CLOSED)
+                .map(member -> member.getQueue().getProviderId())
+                .distinct()
+                .toList();
+    }
+
+    @Transactional
+    @CacheEvict(value = "queueStatus", key = "#providerId")
     public void closeQueue(UUID providerId) {
         Queue queue = queueRepository.findByProviderId(providerId)
                 .orElseThrow(() -> new NotFoundException(ErrorCode.QUEUE_NOT_FOUND, "No active queue for provider"));

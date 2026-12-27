@@ -52,6 +52,8 @@ public class User {
     private Instant createdAt;
     private Instant updatedAt;
     private Instant deletedAt;
+    /** When the personal data of a deleted account was erased. */
+    private Instant purgedAt;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "onboarding_status")

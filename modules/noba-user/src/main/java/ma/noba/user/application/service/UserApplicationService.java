@@ -174,7 +174,13 @@ public class UserApplicationService {
                     return new NotFoundException(ErrorCode.USER_NOT_FOUND, "User not found");
                 });
         eventBus.publish(new AccountDeletionRequested(userId));
-        userProfileRepository.deleteByUserId(userId);
+        // The purge job needs the picture URL to delete the file.
+        userProfileRepository.findByUserId(userId).ifPresent(profile -> {
+            profile.setFirstName(null);
+            profile.setLastName(null);
+            profile.setDisplayName(null);
+            userProfileRepository.save(profile);
+        });
         log.info("Account deleted for user: {}", userId);
     }
 

@@ -141,6 +141,27 @@ public class BookingApplicationService {
         appointmentRepository.save(appointment);
     }
 
+    /** Ignores the cancellation window: the client's account is being deleted. */
+    @Transactional
+    public void cancelUpcomingOfClient(UUID userId) {
+        cancelUpcoming(appointmentRepository.findByUserId(userId));
+    }
+
+    @Transactional
+    public void cancelUpcomingOfProvider(UUID providerId) {
+        cancelUpcoming(appointmentRepository.findByProviderId(providerId));
+    }
+
+    private void cancelUpcoming(List<Appointment> appointments) {
+        appointments.stream()
+                .filter(a -> a.getStatus() == AppointmentStatus.PENDING || a.getStatus() == AppointmentStatus.CONFIRMED)
+                .filter(a -> a.getStartTime().isAfter(Instant.now()))
+                .forEach(a -> {
+                    a.cancel();
+                    appointmentRepository.save(a);
+                });
+    }
+
     private Appointment findAppointment(UUID appointmentId) {
         return appointmentRepository.findById(appointmentId)
             .orElseThrow(() -> new IllegalArgumentException("Appointment not found: " + appointmentId));
