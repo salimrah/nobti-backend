@@ -24,15 +24,14 @@ public class QueueWebSocketService {
         this.messagingTemplate = messagingTemplate;
     }
 
+    // Any signed-in user can follow a queue topic, so its messages never say who joined or left.
+
     @EventListener
     public void onClientJoined(ClientJoinedQueueEvent event) {
         String topic = "/topic/queues/" + event.providerId();
         messagingTemplate.convertAndSend(topic, Map.of(
                 "event", "client.joined",
-                "providerId", event.providerId().toString(),
-                "clientId", event.clientId().toString(),
-                "position", event.position(),
-                "estimatedStartTime", event.estimatedStartTime() != null ? event.estimatedStartTime().toString() : null
+                "providerId", event.providerId().toString()
         ));
         log.debug("WebSocket notification sent to {}", topic);
     }
@@ -42,8 +41,7 @@ public class QueueWebSocketService {
         String topic = "/topic/queues/" + event.providerId();
         messagingTemplate.convertAndSend(topic, Map.of(
                 "event", "client.left",
-                "providerId", event.providerId().toString(),
-                "clientId", event.clientId().toString()
+                "providerId", event.providerId().toString()
         ));
         log.debug("WebSocket notification sent to {}", topic);
     }

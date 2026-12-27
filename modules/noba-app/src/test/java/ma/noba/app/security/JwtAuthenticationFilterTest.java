@@ -49,7 +49,7 @@ class JwtAuthenticationFilterTest {
         var properties = new JwtTokenProperties();
         properties.jwt.issuer = ISSUER;
         keyManager = new JwtKeyManager(properties);
-        filter = new JwtAuthenticationFilter(keyManager, userRolePort, revokedTokenStore, userRepository, properties);
+        filter = new JwtAuthenticationFilter(new AccessTokenAuthenticator(keyManager, userRolePort, revokedTokenStore, userRepository, properties));
     }
 
     @AfterEach
