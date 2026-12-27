@@ -1,5 +1,6 @@
 package ma.noba.regression;
 
+import com.jayway.jsonpath.JsonPath;
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
@@ -10,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -20,7 +22,6 @@ class ProviderRegressionTest extends RegressionTestSupport {
     @Autowired EntityManagerFactory entityManagerFactory;
 
     @Test
-    @Disabled("Enabled in PR 2.1 — P1-01")
     void listingQueryCountDoesNotGrowWithThePageSize() {
         for (int i = 0; i < 25; i++) {
             UUID id = UUID.randomUUID();
@@ -32,9 +33,12 @@ class ProviderRegressionTest extends RegressionTestSupport {
         try {
             long small = statementsForPageOf(5, statistics);
             long large = statementsForPageOf(25, statistics);
+            long loaded = statistics.getEntityLoadCount();
 
             // A few statements of slack for scheduled jobs running at the same time.
             assertThat(large).isLessThanOrEqualTo(small + 5);
+            // Only the page itself is loaded, not the whole table (plus a few rows per provider).
+            assertThat(loaded).isLessThanOrEqualTo(25 * 4);
         } finally {
             statistics.setStatisticsEnabled(false);
         }
@@ -47,7 +51,54 @@ class ProviderRegressionTest extends RegressionTestSupport {
     }
 
     @Test
-    @Disabled("Enabled in PR 2.1 — P1-23")
+    void pageSizeIsCappedAndTheSortParameterIsIgnored() {
+        Response response = created(call("GET", "/api/v1/providers?size=2000&sort=nope,desc", null, null));
+
+        assertThat(response.text("size")).isEqualTo("100");
+    }
+
+    @Test
+    void listingShowsRatingTierAndOpeningHoursOfEachProvider() {
+        String category = "C" + UUID.randomUUID().toString().substring(0, 8);
+        TestProvider rated = newProvider();
+        TestProvider plain = newProvider();
+        jdbc.update("update provider set category = ?, status = 'ACTIVE' where id in (?, ?)",
+                category, rated.id(), plain.id());
+        jdbc.update("update provider_subscription set tier = 'PREMIUM' where provider_id = ?", rated.id());
+        for (int value : new int[]{3, 4}) {
+            jdbc.update("insert into provider_rating(id, provider_id, customer_id, value, created_at, updated_at) "
+                    + "values (?, ?, ?, ?, now(), now())", UUID.randomUUID(), rated.id(), newUser().id(), value);
+        }
+
+        String body = created(call("GET", "/api/v1/providers/search?category=" + category, null, null)).body();
+
+        assertThat(JsonPath.<List<Double>>read(body, "$.content[?(@.id=='" + rated.id() + "')].averageRating"))
+                .containsExactly(3.5);
+        assertThat(JsonPath.<List<Integer>>read(body, "$.content[?(@.id=='" + plain.id() + "')].ratingCount"))
+                .containsExactly(0);
+        assertThat(JsonPath.<List<String>>read(body, "$.content[?(@.id=='" + rated.id() + "')].subscriptionTier"))
+                .containsExactly("PREMIUM");
+        assertThat(JsonPath.<List<String>>read(body, "$.content[?(@.id=='" + plain.id() + "')].subscriptionTier"))
+                .containsExactly("FREE");
+    }
+
+    @Test
+    void nearbyProvidersComeNearestFirst() {
+        double lat = -40 - Math.random() * 10;
+        List<UUID> nearestFirst = List.of(newProvider().id(), newProvider().id(), newProvider().id());
+        // Placed in reverse, the first exactly at the searched position.
+        for (int i = 2; i >= 0; i--) {
+            jdbc.update("update provider set status = 'ACTIVE', latitude = ?, longitude = 100 where id = ?",
+                    lat + i * 0.01, nearestFirst.get(i));
+        }
+
+        String body = created(call("GET", "/api/v1/providers/nearby?lat=" + lat + "&lon=100&radiusKm=5", null, null)).body();
+
+        assertThat(JsonPath.<List<String>>read(body, "$.content[*].id"))
+                .containsExactlyElementsOf(nearestFirst.stream().map(UUID::toString).toList());
+    }
+
+    @Test
     void providerStatusIsIndexed() {
         assertThat(jdbc.queryForList("select indexdef from pg_indexes where tablename = 'provider'", String.class))
                 .anyMatch(definition -> definition.contains("(status"));

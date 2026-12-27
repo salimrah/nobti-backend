@@ -17,31 +17,26 @@ import java.util.UUID;
 
 public interface JpaProviderRepository extends JpaRepository<Provider, UUID>, ProviderRepository {
 
-    @EntityGraph(attributePaths = {"services"})
-    @Query("SELECT p FROM Provider p WHERE p.category = :category AND p.status = 'ACTIVE'")
-    List<Provider> findByCategoryAndActive(@Param("category") String category);
-
-    @EntityGraph(attributePaths = {"services"})
-    @Query("SELECT p FROM Provider p WHERE p.category = :category AND p.status = 'ACTIVE'")
+    // The paged queries must not fetch the services: with a collection fetch Hibernate loads every
+    // matching provider and cuts the page in memory.
+    @Query("SELECT p FROM Provider p WHERE p.category = :category AND p.status = 'ACTIVE' ORDER BY p.createdAt DESC, p.id")
     Page<Provider> findByCategoryAndActivePage(@Param("category") String category, Pageable pageable);
 
     @EntityGraph(attributePaths = {"services"})
     @Query("SELECT p FROM Provider p WHERE p.userId = :userId")
     List<Provider> findByUserIdIgnoreStatus(@Param("userId") UUID userId);
 
-    @EntityGraph(attributePaths = {"services"})
     @Query("SELECT p FROM Provider p WHERE p.status = 'ACTIVE'")
     List<Provider> findByActiveOnly();
 
-    @EntityGraph(attributePaths = {"services"})
-    @Query("SELECT p FROM Provider p WHERE p.status = 'ACTIVE'")
+    @Query("SELECT p FROM Provider p WHERE p.status = 'ACTIVE' ORDER BY p.createdAt DESC, p.id")
     Page<Provider> findByActiveOnlyPage(Pageable pageable);
 
-    @EntityGraph(attributePaths = {"services"})
-    Page<Provider> findByNameContainingIgnoreCaseAndStatus(String name, ProviderStatus status, Pageable pageable);
+    Page<Provider> findByNameContainingIgnoreCaseAndStatusOrderByCreatedAtDescIdAsc(
+            String name, ProviderStatus status, Pageable pageable);
 
-    @EntityGraph(attributePaths = {"services"})
-    Page<Provider> findByDescriptionContainingIgnoreCaseAndStatus(String description, ProviderStatus status, Pageable pageable);
+    Page<Provider> findByDescriptionContainingIgnoreCaseAndStatusOrderByCreatedAtDescIdAsc(
+            String description, ProviderStatus status, Pageable pageable);
 
     @Query("select p from Provider p where "
             + "(:status is null or p.status = :status) and ("
@@ -59,7 +54,8 @@ public interface JpaProviderRepository extends JpaRepository<Provider, UUID>, Pr
     }
 
     @Override
-    default Page<Provider> searchActive(String query, Pageable pageable) {        if (query == null || query.isBlank()) {
+    default Page<Provider> searchActive(String query, Pageable pageable) {
+        if (query == null || query.isBlank()) {
             return findByActiveOnlyPage(pageable);
         }
         String q = query.trim();
@@ -69,11 +65,11 @@ public interface JpaProviderRepository extends JpaRepository<Provider, UUID>, Pr
             return fullText;
         }
         // Fallback for stopword-only / very short queries that produce an empty tsquery.
-        Page<Provider> byName = findByNameContainingIgnoreCaseAndStatus(q, ProviderStatus.ACTIVE, pageable);
+        Page<Provider> byName = findByNameContainingIgnoreCaseAndStatusOrderByCreatedAtDescIdAsc(q, ProviderStatus.ACTIVE, pageable);
         if (byName.hasContent()) {
             return byName;
         }
-        return findByDescriptionContainingIgnoreCaseAndStatus(q, ProviderStatus.ACTIVE, pageable);
+        return findByDescriptionContainingIgnoreCaseAndStatusOrderByCreatedAtDescIdAsc(q, ProviderStatus.ACTIVE, pageable);
     }
 
     /**
@@ -93,7 +89,7 @@ public interface JpaProviderRepository extends JpaRepository<Provider, UUID>, Pr
                                || setweight(to_tsvector('simple', coalesce(p.description, '')), 'B'),
                                websearch_to_tsquery('simple', :query)
                              ) DESC,
-                             p.created_at DESC
+                             p.created_at DESC, p.id
                     """,
             countQuery = """
                     SELECT count(*) FROM provider p
@@ -131,11 +127,6 @@ public interface JpaProviderRepository extends JpaRepository<Provider, UUID>, Pr
     }
 
     @Override
-    default List<Provider> findByCategory(String category) {
-        return findByCategoryAndActive(category);
-    }
-
-    @Override
     default Page<Provider> findByCategory(String category, Pageable pageable) {
         return findByCategoryAndActivePage(category, pageable);
     }
@@ -151,29 +142,13 @@ public interface JpaProviderRepository extends JpaRepository<Provider, UUID>, Pr
     }
 
     @Query(nativeQuery = true,
-           value = "SELECT p.id, (6371 * acos(cos(radians(:lat)) * cos(radians(p.latitude)) * cos(radians(p.longitude) - radians(:lon)) + sin(radians(:lat)) * sin(radians(p.latitude)))) AS dist_km FROM provider p WHERE p.status = 'ACTIVE' AND p.latitude IS NOT NULL AND p.longitude IS NOT NULL AND (6371 * acos(cos(radians(:lat)) * cos(radians(p.latitude)) * cos(radians(p.longitude) - radians(:lon)) + sin(radians(:lat)) * sin(radians(p.latitude)))) <= :radiusKm ORDER BY dist_km",
-            countQuery = "SELECT count(p.id) FROM provider p WHERE p.status = 'ACTIVE' AND p.latitude IS NOT NULL AND p.longitude IS NOT NULL AND (6371 * acos(cos(radians(:lat)) * cos(radians(p.latitude)) * cos(radians(p.longitude) - radians(:lon)) + sin(radians(:lat)) * sin(radians(p.latitude)))) <= :radiusKm")
-    Page<Object[]> findNearbyIdsNative(@Param("lat") double lat, @Param("lon") double lon, @Param("radiusKm") double radiusKm, Pageable pageable);
-
-    @Query(nativeQuery = true,
-           value = "SELECT p.id, (earth_distance(ll_to_earth(:lat, :lon), ll_to_earth(p.latitude, p.longitude)) / 1000) AS dist_km FROM provider p WHERE p.status = 'ACTIVE' AND p.latitude IS NOT NULL AND p.longitude IS NOT NULL AND earth_box(ll_to_earth(:lat, :lon), :radiusMeters) @> ll_to_earth(p.latitude, p.longitude) AND earth_distance(ll_to_earth(:lat, :lon), ll_to_earth(p.latitude, p.longitude)) <= :radiusMeters ORDER BY dist_km",
+           value = "SELECT p.id, (earth_distance(ll_to_earth(:lat, :lon), ll_to_earth(p.latitude, p.longitude)) / 1000) AS dist_km FROM provider p WHERE p.status = 'ACTIVE' AND p.latitude IS NOT NULL AND p.longitude IS NOT NULL AND earth_box(ll_to_earth(:lat, :lon), :radiusMeters) @> ll_to_earth(p.latitude, p.longitude) AND earth_distance(ll_to_earth(:lat, :lon), ll_to_earth(p.latitude, p.longitude)) <= :radiusMeters ORDER BY dist_km, p.id",
             countQuery = "SELECT count(p.id) FROM provider p WHERE p.status = 'ACTIVE' AND p.latitude IS NOT NULL AND p.longitude IS NOT NULL AND earth_box(ll_to_earth(:lat, :lon), :radiusMeters) @> ll_to_earth(p.latitude, p.longitude) AND earth_distance(ll_to_earth(:lat, :lon), ll_to_earth(p.latitude, p.longitude)) <= :radiusMeters")
-    Page<Object[]> findNearbyIdsPostGis(@Param("lat") double lat, @Param("lon") double lon, @Param("radiusMeters") double radiusMeters, Pageable pageable);
+    Page<Object[]> findNearbyRows(@Param("lat") double lat, @Param("lon") double lon, @Param("radiusMeters") double radiusMeters, Pageable pageable);
 
     @Override
     default Page<ProviderDistanceProjection> findNearbyIds(double lat, double lon, double radiusKm, Pageable pageable) {
-        return findNearbyIdsNative(lat, lon, radiusKm, pageable)
-                .map(row -> new ProviderDistanceProjection() {
-                    @Override
-                    public UUID getId() { return (UUID) row[0]; }
-                    @Override
-                    public Double getDistanceKm() { return (Double) row[1]; }
-                });
-    }
-
-    @Override
-    default Page<ProviderDistanceProjection> findNearbyIdsWithPostGis(double lat, double lon, double radiusKm, Pageable pageable) {
-        return findNearbyIdsPostGis(lat, lon, radiusKm * 1000, pageable)
+        return findNearbyRows(lat, lon, radiusKm * 1000, pageable)
                 .map(row -> new ProviderDistanceProjection() {
                     @Override
                     public UUID getId() { return (UUID) row[0]; }

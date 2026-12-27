@@ -23,8 +23,6 @@ public interface ProviderRepository {
 
     Page<Provider> findAllActive(Pageable pageable);
 
-    List<Provider> findByCategory(String category);
-
     Page<Provider> findByCategory(String category, Pageable pageable);
 
     /** Server-side text search over active providers (name/description). */
@@ -33,9 +31,8 @@ public interface ProviderRepository {
     /** Admin view: every status, filtered by text and optional status. */
     Page<Provider> adminSearch(String query, ProviderStatus status, Pageable pageable);
 
+    /** Active providers within the radius, nearest first. */
     Page<ProviderDistanceProjection> findNearbyIds(double lat, double lon, double radiusKm, Pageable pageable);
-
-    Page<ProviderDistanceProjection> findNearbyIdsWithPostGis(double lat, double lon, double radiusKm, Pageable pageable);
 
     List<Provider> findAll();
 

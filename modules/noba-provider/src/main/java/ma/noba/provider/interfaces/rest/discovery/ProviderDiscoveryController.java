@@ -77,11 +77,7 @@ public class ProviderDiscoveryController {
             @RequestParam BigDecimal lat,
             @RequestParam BigDecimal lon,
             @RequestParam(defaultValue = "10") double radiusKm,
-            @RequestParam(defaultValue = "false") boolean usePostGis,
             Pageable pageable) {
-        if (usePostGis) {
-            return ResponseEntity.ok(discoveryService.findNearbyOptimized(lat, lon, radiusKm, pageable));
-        }
         return ResponseEntity.ok(discoveryService.findNearby(lat, lon, radiusKm, pageable));
     }
 }

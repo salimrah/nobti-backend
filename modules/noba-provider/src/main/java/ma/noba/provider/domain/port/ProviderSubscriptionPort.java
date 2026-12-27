@@ -1,5 +1,7 @@
 package ma.noba.provider.domain.port;
 
+import java.util.Collection;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -15,6 +17,6 @@ public interface ProviderSubscriptionPort {
     /** Maximum number of services allowed by the provider's current plan. */
     int maxServices(UUID providerId);
 
-    /** Tier name (for example {@code FREE}, {@code PREMIUM}); never null. */
-    String tier(UUID providerId);
+    /** Tier name of each provider, for example {@code FREE}. Providers without a subscription are FREE. */
+    Map<UUID, String> tiers(Collection<UUID> providerIds);
 }

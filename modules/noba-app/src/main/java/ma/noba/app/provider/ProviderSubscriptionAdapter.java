@@ -7,6 +7,9 @@ import ma.noba.subscription.domain.model.SubscriptionTier;
 import ma.noba.subscription.domain.port.ProviderSubscriptionRepository;
 import org.springframework.stereotype.Component;
 
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -32,10 +35,11 @@ public class ProviderSubscriptionAdapter implements ProviderSubscriptionPort {
     }
 
     @Override
-    public String tier(UUID providerId) {
-        return subscriptions.findByProviderId(providerId)
-                .map(ProviderSubscription::getTier)
-                .map(Enum::name)
-                .orElse(SubscriptionTier.FREE.name());
+    public Map<UUID, String> tiers(Collection<UUID> providerIds) {
+        Map<UUID, String> tiers = new HashMap<>();
+        providerIds.forEach(id -> tiers.put(id, SubscriptionTier.FREE.name()));
+        subscriptions.findByProviderIdIn(providerIds)
+                .forEach(subscription -> tiers.put(subscription.getProviderId(), subscription.getTier().name()));
+        return tiers;
     }
 }

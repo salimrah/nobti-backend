@@ -11,6 +11,7 @@ import ma.noba.shared.domain.exception.ValidationException;
 import org.springframework.data.domain.Page;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -179,11 +180,11 @@ public class PaymentApplicationService {
     }
 
     public Page<PaymentTransaction> getUserTransactions(UUID userId, int page, int size) {
-        return transactionRepository.findByUserId(userId, PageRequest.of(page, size));
+        return transactionRepository.findByUserId(userId, newestFirst(page, size));
     }
 
     public Page<PaymentTransaction> getProviderTransactions(UUID providerId, int page, int size) {
-        return transactionRepository.findByProviderId(providerId, PageRequest.of(page, size));
+        return transactionRepository.findByProviderId(providerId, newestFirst(page, size));
     }
 
     @Transactional
@@ -225,7 +226,7 @@ public class PaymentApplicationService {
     }
 
     public Page<Payout> getProviderPayouts(UUID providerId, int page, int size) {
-        return payoutRepository.findByProviderId(providerId, PageRequest.of(page, size));
+        return payoutRepository.findByProviderId(providerId, newestFirst(page, size));
     }
 
     public void processRefund(UUID transactionId) {
@@ -387,5 +388,10 @@ public class PaymentApplicationService {
         settings.updateStripeAccount(stripeAccountId, payoutsEnabled);
         payoutSettingsRepository.save(settings);
         return true;
+    }
+
+    private static PageRequest newestFirst(int page, int size) {
+        return PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100),
+            Sort.by(Sort.Direction.DESC, "createdAt"));
     }
 }
