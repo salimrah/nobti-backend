@@ -1,5 +1,7 @@
 package ma.noba.provider.infra;
 
+import ma.noba.provider.domain.port.service.ProviderRepository;
+import ma.noba.provider.domain.model.Provider;
 import lombok.RequiredArgsConstructor;
 import ma.noba.config.FeatureFlags;
 import ma.noba.provider.domain.model.ProviderSettings;
@@ -14,16 +16,19 @@ import java.util.UUID;
 public class ProviderQueuePolicyAdapter implements ProviderQueuePolicyPort {
 
     private final ProviderSettingsRepository repository;
+    private final ProviderRepository providers;
     private final FeatureFlags featureFlags;
 
     @Override
     public QueuePolicy policy(UUID providerId) {
+        boolean priorityEnabled = providers.findById(providerId)
+                .map(Provider::isPriorityQueueEnabled).orElse(false);
         // Platform-level kill switch: disabling `features.providerSettings` restores permissive behaviour.
         if (!featureFlags.isEnabled("providerSettings", true)) {
-            return new QueuePolicy(ProviderSettings.DEFAULT_MAX_PARTY_SIZE, true);
+            return new QueuePolicy(ProviderSettings.DEFAULT_MAX_PARTY_SIZE, true, priorityEnabled);
         }
         return repository.findByProviderId(providerId)
-                .map(s -> new QueuePolicy(s.getMaxPartySize(), s.isWalkInsEnabled()))
-                .orElseGet(() -> new QueuePolicy(ProviderSettings.DEFAULT_MAX_PARTY_SIZE, true));
+                .map(s -> new QueuePolicy(s.getMaxPartySize(), s.isWalkInsEnabled(), priorityEnabled))
+                .orElseGet(() -> new QueuePolicy(ProviderSettings.DEFAULT_MAX_PARTY_SIZE, true, priorityEnabled));
     }
 }

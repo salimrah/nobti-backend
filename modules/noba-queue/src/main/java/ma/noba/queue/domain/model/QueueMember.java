@@ -14,9 +14,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(name = "queue_member", uniqueConstraints = {
-        @UniqueConstraint(columnNames = {"queue_id", "position"})
-})
+@Table(name = "queue_member")
 @Getter
 @Setter
 @NoArgsConstructor

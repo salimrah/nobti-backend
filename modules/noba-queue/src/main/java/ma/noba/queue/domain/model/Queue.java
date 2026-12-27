@@ -1,5 +1,6 @@
 package ma.noba.queue.domain.model;
 
+import org.hibernate.annotations.SQLRestriction;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
@@ -35,9 +36,10 @@ public class Queue {
 
     @OneToMany(mappedBy = "queue", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("position ASC")
+    @SQLRestriction("status IN ('WAITING', 'NOTIFIED', 'ACTIVE')")
     @JsonIgnore
     @Setter(AccessLevel.NONE)
-    private List<QueueMember> members = new ArrayList<>();
+    private List<QueueMember> members = new ArrayList<>(); // finished members are not loaded
 
     @Column(nullable = false)
     private Instant createdAt;
@@ -61,44 +63,40 @@ public class Queue {
     }
 
     public QueueMember addMember(UUID clientId, Duration estimatedDuration, String serviceId) {
-        return addMember(clientId, estimatedDuration, serviceId, null);
+        return addMember(clientId, estimatedDuration, serviceId, null, null, 1);
     }
 
-    public QueueMember addMember(UUID clientId, Duration estimatedDuration, String serviceId, UUID employeeId) {
-        return addMember(clientId, estimatedDuration, serviceId, employeeId, null, 1);
-    }
-
+    /** Adds a client at the end of the line. */
     public QueueMember addMember(UUID clientId, Duration estimatedDuration, String serviceId, UUID employeeId, UUID groupId, int groupSize) {
-        return addMember(clientId, estimatedDuration, serviceId, employeeId, groupId, groupSize, QueuePriority.NORMAL);
-    }
-
-    public QueueMember addMember(UUID clientId, Duration estimatedDuration, String serviceId, UUID employeeId, UUID groupId, int groupSize, QueuePriority priority) {
-        ensureActive();
-        checkDuplicate(clientId);
-
-        List<QueueMember> active = members.stream()
-                .filter(QueueMember::isActive)
-                .sorted(Comparator.comparingInt(QueueMember::getPosition))
-                .toList();
-
-        int insertIndex = 0;
-        if (priority == QueuePriority.NORMAL) {
-            insertIndex = active.size();
-        } else if (priority == QueuePriority.URGENT) {
-            insertIndex = (int) active.stream().filter(m -> m.getPriority() == QueuePriority.EMERGENCY).count();
+        if (status != QueueStatus.ACTIVE) {
+            throw new IllegalStateException("Queue is not open");
         }
-        // EMERGENCY: insertIndex stays 0 (ahead of everyone)
-
-        int newPosition = insertIndex + 1;
-        active.stream().skip(insertIndex).forEach(m -> m.setPosition(m.getPosition() + 1));
-
-        Instant estimatedStart = calculateEstimatedStart(newPosition);
-
-        QueueMember member = new QueueMember(this, clientId, newPosition, estimatedDuration, estimatedStart, serviceId, employeeId, groupId, groupSize, priority);
+        checkDuplicate(clientId);
+        QueueMember member = new QueueMember(this, clientId, getActiveMembers().size() + 1, estimatedDuration,
+                Instant.now(), serviceId, employeeId, groupId, groupSize);
         members.add(member);
         recalculatePositions();
         this.updatedAt = Instant.now();
         return member;
+    }
+
+    /** Moves a waiting client behind the others of the same priority and ahead of lower ones. */
+    public void changePriority(UUID memberId, QueuePriority priority) {
+        ensureActive();
+        QueueMember member = findMember(memberId)
+                .filter(m -> m.isActive() && m.getStatus() != QueueMemberStatus.ACTIVE)
+                .orElseThrow(() -> new IllegalStateException("Only a waiting client can get another priority"));
+        member.setPriority(priority);
+        recalculatePositions();
+        this.updatedAt = Instant.now();
+    }
+
+    /** Ends the visits that started before the given time, for clients nobody called or checked out. */
+    public int cancelMembersOlderThan(Instant cutoff) {
+        List<QueueMember> old = getActiveMembers().stream().filter(m -> m.getCreatedAt().isBefore(cutoff)).toList();
+        old.forEach(QueueMember::cancel);
+        recalculatePositions();
+        return old.size();
     }
 
     /**
@@ -139,7 +137,7 @@ public class Queue {
         members.stream()
                 .filter(m -> m.getStatus() == QueueMemberStatus.WAITING
                         || m.getStatus() == QueueMemberStatus.NOTIFIED)
-                .findFirst()
+                .min(Comparator.comparingInt(QueueMember::getPosition))
                 .ifPresent(QueueMember::activate);
 
         recalculatePositions();
@@ -203,10 +201,10 @@ public class Queue {
     }
 
     private void recalculatePositions() {
-        // Higher-priority members (EMERGENCY > URGENT > NORMAL) must come first, matching the
-        // insertion order established by addMember. Ordinal is ascending (NORMAL=0, EMERGENCY=2),
-        // so negate it to sort descending.
-        Comparator<QueueMember> byPriority = Comparator.comparingInt((QueueMember m) -> -m.getPriority().ordinal());
+        // The client being served stays first, then EMERGENCY > URGENT > NORMAL, then the order of arrival.
+        Comparator<QueueMember> byPriority = Comparator
+                .comparing((QueueMember m) -> m.getStatus() != QueueMemberStatus.ACTIVE)
+                .thenComparingInt(m -> -m.getPriority().ordinal());
         List<QueueMember> active = members.stream()
                 .filter(QueueMember::isActive)
                 .sorted(byPriority.thenComparingInt(QueueMember::getPosition))
@@ -223,30 +221,6 @@ public class Queue {
                 nextStart = nextStart.plus(member.getEstimatedDuration());
             }
         }
-
-        // Completed/cancelled members are renumbered after the active ones so that
-        // (queue_id, position) remains unique once the transaction is flushed.
-        int nextPosition = active.size() + 1;
-        for (QueueMember member : members.stream()
-                .filter(m -> !m.isActive())
-                .sorted(Comparator.comparingInt(QueueMember::getPosition))
-                .toList()) {
-            member.setPosition(nextPosition++);
-        }
-    }
-
-    private Instant calculateEstimatedStart(int position) {
-        Instant nextStart = Instant.now();
-        for (int i = 1; i < position; i++) {
-            int pos = i;
-            var ahead = members.stream()
-                    .filter(m -> m.getPosition() == pos && m.isActive())
-                    .findFirst();
-            if (ahead.isPresent()) {
-                nextStart = nextStart.plus(ahead.get().getEstimatedDuration());
-            }
-        }
-        return nextStart;
     }
 
     public List<QueueMember> getActiveMembers() {

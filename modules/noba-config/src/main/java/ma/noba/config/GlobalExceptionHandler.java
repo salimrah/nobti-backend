@@ -64,6 +64,14 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
     }
 
+    /** Someone else changed the same data at the same moment; trying again helps. */
+    @ExceptionHandler(org.springframework.dao.ConcurrencyFailureException.class)
+    public ResponseEntity<ErrorResponse> handleConcurrentChange(org.springframework.dao.ConcurrencyFailureException ex) {
+        log.warn("Concurrent change: {}", ex.getMessage());
+        ErrorResponse response = ErrorResponse.of("CONFLICT", "Someone else just changed this. Please try again", null);
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
+    }
+
     @ExceptionHandler(ValidationException.class)
     public ResponseEntity<ErrorResponse> handleValidation(ValidationException ex) {
         captureSentry(ex, SentryLevel.WARNING);

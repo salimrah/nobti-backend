@@ -17,8 +17,6 @@ public interface QueueMemberRepository {
 
     Optional<QueueMember> findById(UUID id);
 
-    List<QueueMember> findByClientId(UUID clientId);
-
     List<QueueMember> findByQueueId(UUID queueId);
 
     Page<QueueMember> findByQueueId(UUID queueId, Pageable pageable);
@@ -28,5 +26,16 @@ public interface QueueMemberRepository {
 
     List<QueueMember> findDueForReminder(QueueMemberStatus status, Instant threshold);
 
-    List<QueueMember> findByStatusInAndCreatedAtBefore(List<QueueMemberStatus> statuses, Instant cutoff);
+    List<QueueMember> findByQueueIdAndCreatedAtAfter(UUID queueId, Instant since);
+
+    List<QueueMember> findByClientIdAndCreatedAtAfter(UUID clientId, Instant since);
+
+    List<QueueMember> findByClientIdAndStatusIn(UUID clientId, Collection<QueueMemberStatus> statuses);
+
+    /** Visits with a measured duration, the basis of the wait estimate. */
+    int countMeasuredVisits(UUID queueId);
+
+    List<UUID> findProvidersWithMembersBefore(Collection<QueueMemberStatus> statuses, Instant cutoff);
+
+    int deleteFinishedBefore(Collection<QueueMemberStatus> statuses, Instant cutoff);
 }

@@ -41,9 +41,8 @@ public class QueueController {
             @RequestParam(required = false) String serviceId,
             @RequestParam(required = false) UUID employeeId,
             @RequestParam(required = false) UUID groupId,
-            @RequestParam(required = false, defaultValue = "1") @Positive Integer partySize,
-            @RequestParam(required = false) QueuePriority priority) {
-        JoinQueueResponse response = queueService.joinQueue(providerId, user.id(), serviceId, employeeId, groupId, partySize, priority);
+            @RequestParam(required = false, defaultValue = "1") @Positive Integer partySize) {
+        JoinQueueResponse response = queueService.joinQueue(providerId, user.id(), serviceId, employeeId, groupId, partySize);
         return ResponseEntity.created(URI.create("/api/v1/queues/" + response.queueId()))
                 .body(response);
     }
@@ -119,6 +118,16 @@ public class QueueController {
             @AuthenticationPrincipal UserPrincipal user,
             @PathVariable UUID memberId) {
         queueService.markNoShow(requireProviderId(user), memberId);
+        return ResponseEntity.ok().build();
+    }
+
+    /** Only the provider decides who goes first; the priority queue must be turned on. */
+    @PutMapping("/providers/self/members/{memberId}/priority")
+    public ResponseEntity<Void> changePriority(
+            @AuthenticationPrincipal UserPrincipal user,
+            @PathVariable UUID memberId,
+            @RequestParam QueuePriority priority) {
+        queueService.changePriority(requireProviderId(user), memberId, priority);
         return ResponseEntity.ok().build();
     }
 
