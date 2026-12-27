@@ -22,7 +22,9 @@ public class GiftCardPaymentAdapter implements GiftCardPaymentPort {
                         tx.getId(),
                         tx.getUserId(),
                         tx.getProviderId(),
+                        tx.getServiceId(),
                         tx.getAmount(),
+                        tx.getCurrency(),
                         tx.getStatus() == PaymentStatus.SUCCEEDED));
     }
 }

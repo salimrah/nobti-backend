@@ -42,6 +42,9 @@ public class GiftCard {
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal amount;
 
+    @Column(nullable = false, length = 3)
+    private String currency;
+
     @Column(nullable = false, length = 20, unique = true)
     private String code;
 
@@ -57,10 +60,11 @@ public class GiftCard {
     @Column(nullable = false)
     private Instant createdAt;
 
-    public GiftCard(UUID providerId, UUID buyerId, BigDecimal amount, String code) {
+    public GiftCard(UUID providerId, UUID buyerId, BigDecimal amount, String currency, String code) {
         this.providerId = providerId;
         this.buyerId = buyerId;
         this.amount = amount;
+        this.currency = currency;
         this.code = code;
         this.redeemed = false;
         this.createdAt = Instant.now();

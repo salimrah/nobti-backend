@@ -33,7 +33,8 @@ public class StripeWebhookHandler implements PaymentWebhookReplayPort {
             case "payment_intent.succeeded" -> {
                 PaymentIntent intent = object(event, PaymentIntent.class);
                 if (intent != null) {
-                    payments.handlePaymentSuccess(intent.getId(), intent.getLatestCharge());
+                    payments.handlePaymentSuccess(intent.getId(), intent.getLatestCharge(),
+                            StripePaymentAdapter.fromMinorUnits(intent.getAmountReceived()), intent.getCurrency());
                     log.info("Payment succeeded: PI={}, Charge={}", intent.getId(), intent.getLatestCharge());
                 }
             }

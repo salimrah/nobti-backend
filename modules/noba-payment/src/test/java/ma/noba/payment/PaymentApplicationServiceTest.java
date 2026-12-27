@@ -76,7 +76,7 @@ class PaymentApplicationServiceTest {
         tx.markSucceeded("pi_1", "ch_1", new BigDecimal("5.00"));
         when(transactionRepository.findByStripePaymentIntentIdForUpdate("pi_1")).thenReturn(Optional.of(tx));
 
-        service.handlePaymentSuccess("pi_1", "ch_1");
+        service.handlePaymentSuccess("pi_1", "ch_1", new BigDecimal("100.00"), "usd");
 
         verify(transactionRepository, never()).save(any());
         verify(paymentGateway, never()).transferToProvider(anyString(), anyString(), any(), anyString());
@@ -90,7 +90,7 @@ class PaymentApplicationServiceTest {
         tx.markRefunded();
         when(transactionRepository.findByStripePaymentIntentIdForUpdate("pi_1")).thenReturn(Optional.of(tx));
 
-        service.handlePaymentSuccess("pi_1", "ch_2");
+        service.handlePaymentSuccess("pi_1", "ch_2", new BigDecimal("100.00"), "usd");
 
         assertThat(tx.getStatus()).isEqualTo(PaymentStatus.REFUNDED);
         verify(transactionRepository, never()).save(any());
@@ -109,7 +109,7 @@ class PaymentApplicationServiceTest {
         when(paymentGateway.transferToProvider("ch_1", "acct_1", new BigDecimal("95.00"), "USD"))
                 .thenReturn("tr_1");
 
-        service.handlePaymentSuccess("pi_1", "ch_1");
+        service.handlePaymentSuccess("pi_1", "ch_1", new BigDecimal("100.00"), "usd");
 
         assertThat(tx.getStatus()).isEqualTo(PaymentStatus.SUCCEEDED);
         assertThat(tx.getFee()).isEqualByComparingTo("5.00");
@@ -302,14 +302,16 @@ class PaymentApplicationServiceTest {
         UUID providerId = UUID.randomUUID();
         UUID serviceId = UUID.randomUUID();
         CreateCheckoutRequest request = new CreateCheckoutRequest(
-                providerId.toString(), serviceId.toString(), "USD", new BigDecimal("1.00"), null);
+                providerId.toString(), serviceId.toString(), new BigDecimal("1.00"), null);
         stubCheckoutPersistence();
         when(providerServicePricePort.findActiveServicePrice(providerId, serviceId))
                 .thenReturn(Optional.of(new BigDecimal("500.00")));
 
         service.createCheckout(UUID.randomUUID(), request);
 
-        assertThat(captureSavedTransaction().getAmount()).isEqualByComparingTo("500.00");
+        PaymentTransaction saved = captureSavedTransaction();
+        assertThat(saved.getAmount()).isEqualByComparingTo("500.00");
+        assertThat(saved.getCurrency()).isEqualTo("MAD");
     }
 
     @Test
@@ -317,7 +319,7 @@ class PaymentApplicationServiceTest {
     void checkoutWithoutServiceUsesClientAmount() {
         UUID providerId = UUID.randomUUID();
         CreateCheckoutRequest request = new CreateCheckoutRequest(
-                providerId.toString(), null, "USD", new BigDecimal("100.00"), null);
+                providerId.toString(), null, new BigDecimal("100.00"), null);
         stubCheckoutPersistence();
 
         service.createCheckout(UUID.randomUUID(), request);
@@ -331,12 +333,30 @@ class PaymentApplicationServiceTest {
         UUID providerId = UUID.randomUUID();
         UUID serviceId = UUID.randomUUID();
         CreateCheckoutRequest request = new CreateCheckoutRequest(
-                providerId.toString(), serviceId.toString(), "USD", new BigDecimal("1.00"), null);
+                providerId.toString(), serviceId.toString(), new BigDecimal("1.00"), null);
         when(providerServicePricePort.findActiveServicePrice(providerId, serviceId)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.createCheckout(UUID.randomUUID(), request))
                 .isInstanceOf(NotFoundException.class);
 
         verify(transactionRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("A payment of another amount or currency is not accepted")
+    void successWithAnotherSumIsRejected() {
+        PaymentTransaction tx = new PaymentTransaction(
+                UUID.randomUUID(), UUID.randomUUID(), null, "MAD", new BigDecimal("200.00"));
+        when(transactionRepository.findByStripePaymentIntentIdForUpdate("pi_1")).thenReturn(Optional.of(tx));
+
+        assertThatThrownBy(() -> service.handlePaymentSuccess("pi_1", "ch_1", new BigDecimal("2.00"), "mad"))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> service.handlePaymentSuccess("pi_1", "ch_1", new BigDecimal("200.00"), "idr"))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> service.handlePaymentSuccess("pi_1", "ch_1", null, null))
+                .isInstanceOf(IllegalStateException.class);
+
+        assertThat(tx.getStatus()).isEqualTo(PaymentStatus.PENDING);
+        verify(paymentGateway, never()).transferToProvider(any(), any(), any(), any());
     }
 }

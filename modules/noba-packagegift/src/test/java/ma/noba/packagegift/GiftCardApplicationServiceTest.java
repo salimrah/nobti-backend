@@ -45,7 +45,7 @@ class GiftCardApplicationServiceTest {
 
     private GiftCardPaymentPort.VerifiedPayment payment(
             UUID txId, UUID owner, UUID provider, BigDecimal amount, boolean succeeded) {
-        return new GiftCardPaymentPort.VerifiedPayment(txId, owner, provider, amount, succeeded);
+        return new GiftCardPaymentPort.VerifiedPayment(txId, owner, provider, null, amount, "MAD", succeeded);
     }
 
     private PurchaseGiftCardRequest request(BigDecimal amount, UUID txId) {
@@ -144,5 +144,24 @@ class GiftCardApplicationServiceTest {
         assertThat(response.getCode()).startsWith("NOBA-");
         assertThat(response.getBuyerId()).isEqualTo(buyerId.toString());
         assertThat(response.getAmount()).isEqualByComparingTo("100.00");
+        assertThat(response.getCurrency()).isEqualTo("MAD");
+    }
+
+    @Test
+    @DisplayName("A payment for a service, or in another currency, cannot fund a gift card")
+    void purchaseWithServicePaymentOrOtherCurrencyIsRejected() {
+        UUID txId = UUID.randomUUID();
+        BigDecimal amount = new BigDecimal("100.00");
+        when(paymentPort.findVerifiedPayment(txId)).thenReturn(
+                Optional.of(new GiftCardPaymentPort.VerifiedPayment(
+                        txId, buyerId, providerId, UUID.randomUUID(), amount, "MAD", true)),
+                Optional.of(new GiftCardPaymentPort.VerifiedPayment(
+                        txId, buyerId, providerId, null, amount, "IDR", true)));
+
+        for (String expected : new String[]{"made for a service", "currency is not supported"}) {
+            assertThatThrownBy(() -> service.purchaseGiftCard(buyerId, request(amount, txId)))
+                    .isInstanceOf(ValidationException.class).hasMessageContaining(expected);
+        }
+        verify(giftCardRepository, never()).save(any());
     }
 }

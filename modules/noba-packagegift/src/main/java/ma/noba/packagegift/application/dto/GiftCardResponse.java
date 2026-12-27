@@ -14,6 +14,7 @@ public class GiftCardResponse {
     private String redeemerId;
     private String recipientName;
     private BigDecimal amount;
+    private String currency;
     private String code;
     private String message;
     private boolean redeemed;

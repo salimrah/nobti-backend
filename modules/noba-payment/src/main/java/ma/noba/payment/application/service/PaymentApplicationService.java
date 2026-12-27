@@ -1,5 +1,6 @@
 package ma.noba.payment.application.service;
 
+import ma.noba.shared.domain.PlatformCurrency;
 import lombok.RequiredArgsConstructor;
 import ma.noba.payment.application.dto.*;
 import ma.noba.payment.domain.model.*;
@@ -54,7 +55,7 @@ public class PaymentApplicationService {
             userId,
             providerId,
             serviceId,
-            request.getCurrency(),
+            PlatformCurrency.CODE,
             amount
         );
         transaction = transactionRepository.save(transaction);
@@ -74,7 +75,8 @@ public class PaymentApplicationService {
     }
 
     @Transactional
-    public void handlePaymentSuccess(String stripePaymentIntentId, String stripeChargeId) {
+    public void handlePaymentSuccess(String stripePaymentIntentId, String stripeChargeId,
+                                     BigDecimal receivedAmount, String receivedCurrency) {
         // Pessimistic lock + terminal-status guard make this idempotent under concurrent or
         // replayed Stripe deliveries (previously a replay after a refund triggered a second transfer).
         PaymentTransaction transaction = transactionRepository
@@ -84,6 +86,15 @@ public class PaymentApplicationService {
         if (isTerminal(transaction.getStatus())) {
             log.warn("Ignoring duplicate payment success webhook: PI={}, status={}", stripePaymentIntentId, transaction.getStatus());
             return;
+        }
+
+        // Do not hand out goods or pay the provider for a different sum. The failed webhook stays visible
+        // in the console, where an operator can refund or replay it.
+        if (receivedAmount == null || receivedAmount.compareTo(transaction.getAmount()) != 0
+                || !transaction.getCurrency().equalsIgnoreCase(receivedCurrency)) {
+            throw new IllegalStateException("Payment %s received %s %s, but %s %s was expected".formatted(
+                stripePaymentIntentId, receivedAmount, receivedCurrency,
+                transaction.getAmount(), transaction.getCurrency()));
         }
 
         BigDecimal fee = transaction.getAmount().multiply(NOBA_FEE_PERCENTAGE)

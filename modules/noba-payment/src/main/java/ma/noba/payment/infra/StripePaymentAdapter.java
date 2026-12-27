@@ -29,6 +29,10 @@ public class StripePaymentAdapter implements PaymentGatewayPort {
         return amount.setScale(2, RoundingMode.HALF_UP).movePointRight(2).longValueExact();
     }
 
+    static BigDecimal fromMinorUnits(Long amount) {
+        return amount == null ? null : BigDecimal.valueOf(amount, 2);
+    }
+
     @Override
     public String createPaymentIntent(PaymentTransaction transaction, String customerEmail, String returnUrl) {
         try {
