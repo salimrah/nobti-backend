@@ -1,5 +1,9 @@
 package ma.noba.identity.domain.service;
 
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.ParameterizedTest;
+import ma.noba.shared.domain.model.UserStatus;
+import ma.noba.shared.domain.exception.ValidationException;
 import ma.noba.identity.application.AuthToken;
 import ma.noba.identity.domain.model.User;
 import org.junit.jupiter.api.Test;
@@ -14,6 +18,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -28,7 +34,7 @@ class LoginCompletionServiceTest {
     @Mock UserRolePort userRolePort;
     @InjectMocks LoginCompletionService service;
 
-    private final User user = User.builder().id(UUID.randomUUID()).build();
+    private final User user = User.builder().id(UUID.randomUUID()).status(UserStatus.ACTIVE).build();
 
     @Test
     void adminWithTotpGetsAChallengeInsteadOfTokens() {
@@ -60,5 +66,14 @@ class LoginCompletionServiceTest {
                     .contains(LoginCompletionService.class)
                     .doesNotContain(TokenPort.class);
         }
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = UserStatus.class, names = "ACTIVE", mode = EnumSource.Mode.EXCLUDE)
+    void inactiveAccountsGetNoTokens(UserStatus status) {
+        User inactive = User.builder().id(UUID.randomUUID()).status(status).build();
+
+        assertThatThrownBy(() -> service.complete(inactive, null)).isInstanceOf(ValidationException.class);
+        verifyNoInteractions(tokens);
     }
 }

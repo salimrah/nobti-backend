@@ -112,7 +112,10 @@ public class SignupService {
         verificationChallenges.save(challenge);
 
         user.setEmailVerified(true);
-        user.setStatus(UserStatus.ACTIVE);
+        // Must not bring a suspended account back.
+        if (user.getStatus() == UserStatus.PENDING) {
+            user.setStatus(UserStatus.ACTIVE);
+        }
         users.save(user);
 
         auditService.record(user.getId(), "EMAIL_VERIFIED", null, null);

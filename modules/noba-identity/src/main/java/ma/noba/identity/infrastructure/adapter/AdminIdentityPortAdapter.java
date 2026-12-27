@@ -114,6 +114,7 @@ public class AdminIdentityPortAdapter implements AdminIdentityPort {
     public void suspendUser(UUID userId) {
         userRepository.findById(userId).ifPresent(user -> {
             var oldStatus = user.getStatus();
+            requireNotDeleted(oldStatus);
             user.setStatus(UserStatus.DISABLED);
             userRepository.save(user);
             // A suspended account must not keep browsing with a still-valid access token.
@@ -126,9 +127,16 @@ public class AdminIdentityPortAdapter implements AdminIdentityPort {
     public void activateUser(UUID userId) {
         userRepository.findById(userId).ifPresent(user -> {
             var oldStatus = user.getStatus();
+            requireNotDeleted(oldStatus);
             user.setStatus(UserStatus.ACTIVE);
             userRepository.save(user);
             eventBus.publish(new UserStatusChangedEvent(userId, oldStatus, UserStatus.ACTIVE));
         });
+    }
+
+    private static void requireNotDeleted(UserStatus status) {
+        if (status == UserStatus.DELETED) {
+            throw new IllegalStateException("A deleted account cannot be changed");
+        }
     }
 }

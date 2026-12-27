@@ -1,35 +1,53 @@
 package ma.noba.identity.infrastructure.listener;
 
-import ma.noba.identity.domain.model.User;
-import ma.noba.shared.domain.model.UserStatus;
+import lombok.RequiredArgsConstructor;
+import ma.noba.identity.domain.service.TokenPort;
+import ma.noba.identity.domain.repository.CredentialPasswordRepository;
+import ma.noba.identity.domain.repository.UserIdentityRepository;
 import ma.noba.identity.domain.repository.UserRepository;
+import ma.noba.identity.domain.service.AuditService;
 import ma.noba.shared.domain.event.AccountDeletionRequested;
-import ma.noba.shared.domain.event.EventBus;
 import ma.noba.shared.domain.event.UserStatusChangedEvent;
+import ma.noba.shared.domain.model.UserStatus;
+import ma.noba.shared.domain.event.EventBus;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 
+/** Closes the login. Runs in the transaction of the request, so the account is deleted completely or not at all. */
 @Component
+@RequiredArgsConstructor
 public class AccountDeletionListener {
 
-    private final UserRepository userRepository;
+    private final UserRepository users;
+    private final UserIdentityRepository identities;
+    private final CredentialPasswordRepository passwords;
+    private final TokenPort tokens;
+    private final AuditService auditService;
     private final EventBus eventBus;
 
-    public AccountDeletionListener(UserRepository userRepository, EventBus eventBus) {
-        this.userRepository = userRepository;
-        this.eventBus = eventBus;
-    }
-
-    @TransactionalEventListener
+    @EventListener
+    @Transactional
     public void onAccountDeletionRequested(AccountDeletionRequested event) {
-        userRepository.findById(event.getUserId()).ifPresent(user -> {
-            UserStatus oldStatus = user.getStatus();
-            user.setStatus(UserStatus.DELETED);
-            user.setDeletedAt(Instant.now());
-            userRepository.save(user);
-            eventBus.publish(new UserStatusChangedEvent(event.getUserId(), oldStatus, UserStatus.DELETED));
-        });
+        var user = users.findById(event.getUserId()).orElse(null);
+        if (user == null || user.getStatus() == UserStatus.DELETED) {
+            return;
+        }
+        tokens.revokeAllUserTokens(user.getId());
+        identities.deleteAll(identities.findByUserId(user.getId()));
+        passwords.findByUserId(user.getId()).ifPresent(passwords::delete);
+
+        UserStatus oldStatus = user.getStatus();
+        user.setStatus(UserStatus.DELETED);
+        user.setDeletedAt(Instant.now());
+        // Logins look accounts up by these hashes. Clearing them also lets the person sign up again.
+        user.setEmailHash(null);
+        user.setPhoneHash(null);
+        users.save(user);
+
+        auditService.record(user.getId(), "ACCOUNT_DELETED", null, null);
+        eventBus.publish(new UserStatusChangedEvent(user.getId(), oldStatus, UserStatus.DELETED));
     }
 }
