@@ -24,7 +24,8 @@ class AccountDeletionRegressionTest extends RegressionTestSupport {
 
     @BeforeEach
     void releaseJobLock() {
-        jdbc.update("delete from shedlock where name = 'user-purge'");
+        // Expire the lock: ShedLock remembers the row, and never takes a lock whose row was deleted.
+        jdbc.update("update shedlock set lock_until = now() - interval '1 hour' where name = 'user-purge'");
     }
 
     @Test
