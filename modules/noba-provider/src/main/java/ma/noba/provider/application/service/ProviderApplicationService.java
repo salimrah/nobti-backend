@@ -308,7 +308,7 @@ public class ProviderApplicationService {
     }
 
     @Transactional
-    @CacheEvict(value = "providerDetails", key = "#providerId")
+    @CacheEvict(value = "providerDetails", allEntries = true)
     public void togglePriorityQueue(UUID userId, boolean enabled) {
         log.info("Toggling priority queue for user {}: {}", userId, enabled);
         Provider provider = providerRepository.findByUserId(userId)
