@@ -70,9 +70,9 @@ public class PaymentWebhookLogService {
 
     /**
      * Applies a stored event through the provider handler. Used both for live deliveries and for
-     * manual replays; the outcome is recorded on the event row.
+     * manual replays; the outcome is recorded on the event row. Not transactional: the handler
+     * calls the payment provider, and its failure must not undo the recorded outcome.
      */
-    @Transactional
     public PaymentWebhookEvent process(UUID id) {
         PaymentWebhookEvent event = webhooks.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Webhook event not found"));
@@ -92,7 +92,6 @@ public class PaymentWebhookLogService {
         return webhooks.save(event);
     }
 
-    @Transactional
     public PaymentWebhookEvent replay(UUID id) {
         PaymentWebhookEvent event = webhooks.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Webhook event not found"));

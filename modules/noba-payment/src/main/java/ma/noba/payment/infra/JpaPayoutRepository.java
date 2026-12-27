@@ -3,9 +3,13 @@ package ma.noba.payment.infra;
 import ma.noba.payment.domain.model.Payout;
 import ma.noba.payment.domain.model.PayoutStatus;
 import ma.noba.payment.domain.port.PayoutRepository;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
@@ -15,6 +19,11 @@ public interface JpaPayoutRepository extends JpaRepository<Payout, UUID>, Payout
 
     Page<Payout> findByProviderId(UUID providerId, Pageable pageable);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM Payout p WHERE p.id = :id")
+    Optional<Payout> findByIdForUpdate(@Param("id") UUID id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Payout> findByStripeTransferId(String stripeTransferId);
 
     List<Payout> findByProviderIdAndStatus(UUID providerId, PayoutStatus status);

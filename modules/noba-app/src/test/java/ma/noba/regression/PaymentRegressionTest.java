@@ -3,7 +3,9 @@ package ma.noba.regression;
 import ma.noba.admin.application.service.AdminService;
 import ma.noba.packagegift.application.service.GiftCardApplicationService;
 import ma.noba.payment.application.service.PaymentApplicationService;
+import ma.noba.payment.application.service.PaymentOperationExecutor;
 import ma.noba.payment.application.service.PaymentWebhookLogService;
+import ma.noba.payment.domain.model.PaymentOperation;
 import ma.noba.payment.domain.model.PaymentTransaction;
 import ma.noba.payment.domain.model.PaymentWebhookEvent;
 import ma.noba.payment.domain.model.Payout;
@@ -26,7 +28,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -37,7 +41,21 @@ class PaymentRegressionTest extends RegressionTestSupport {
 
     static final List<String> CALLS = new CopyOnWriteArrayList<>();
     static final BigDecimal PRICE = new BigDecimal("200.00");
+    static final Map<String, String> RESULTS = new ConcurrentHashMap<>();
     static volatile boolean refundFails;
+    static volatile boolean answerLost;
+
+    /** Like Stripe: a repeated key returns the first result and moves no money. */
+    static String moveOnce(String key, String call) {
+        String result = RESULTS.computeIfAbsent(key, k -> {
+            CALLS.add(call);
+            return call + "_" + UUID.randomUUID();
+        });
+        if (answerLost) {
+            throw new IllegalStateException("timeout");
+        }
+        return result;
+    }
 
     @TestConfiguration
     static class FakeGateway {
@@ -53,11 +71,11 @@ class PaymentRegressionTest extends RegressionTestSupport {
                 }
 
                 @Override
-                public void processRefund(String paymentIntentId, BigDecimal amount) {
+                public String processRefund(String key, String paymentIntentId, BigDecimal amount) {
                     if (refundFails) {
                         throw new IllegalStateException("gateway unavailable");
                     }
-                    CALLS.add("refund");
+                    return moveOnce(key, "refund");
                 }
 
                 @Override
@@ -72,14 +90,19 @@ class PaymentRegressionTest extends RegressionTestSupport {
                 }
 
                 @Override
-                public String transferToProvider(String chargeId, String accountId, BigDecimal amount, String currency) {
-                    CALLS.add("transfer");
-                    return "tr_" + UUID.randomUUID();
+                public String transferToProvider(String key, String chargeId, String accountId,
+                                                 BigDecimal amount, String currency) {
+                    return moveOnce(key, "transfer");
                 }
 
                 @Override
-                public void reverseProviderTransfer(String transferId, BigDecimal amount) {
-                    CALLS.add("reverse");
+                public String reverseProviderTransfer(String key, String transferId, BigDecimal amount) {
+                    return moveOnce(key, "reverse");
+                }
+
+                @Override
+                public Optional<String> findResult(PaymentOperation operation) {
+                    return Optional.ofNullable(RESULTS.get(operation.getId().toString()));
                 }
             };
         }
@@ -99,6 +122,7 @@ class PaymentRegressionTest extends RegressionTestSupport {
     @Autowired TransactionTemplate transactionTemplate;
     @Autowired GiftCardApplicationService giftCards;
     @Autowired AdminService adminService;
+    @Autowired PaymentOperationExecutor operationExecutor;
 
     private TestProvider provider;
     private TestUser client;
@@ -110,6 +134,7 @@ class PaymentRegressionTest extends RegressionTestSupport {
         payments.getOrCreatePayoutSettings(provider.id());
         payments.updateStripeAccount(provider.id(), "acct_test");
         refundFails = false;
+        answerLost = false;
         CALLS.clear();
     }
 
@@ -163,7 +188,6 @@ class PaymentRegressionTest extends RegressionTestSupport {
     }
 
     @Test
-    @Disabled("Enabled in PR 1.12 — P0-10")
     void redeliveredSuccessWebhookTransfersOnce() {
         String intent = pendingPayment().getStripePaymentIntentId();
         transactionTemplate.executeWithoutResult(status -> {
@@ -177,7 +201,6 @@ class PaymentRegressionTest extends RegressionTestSupport {
     }
 
     @Test
-    @Disabled("Enabled in PR 1.12 — P0-10")
     void retriedRefundReversesTheTransferOnce() {
         PaymentTransaction transaction = paidPayment();
         refundFails = true;
@@ -190,7 +213,6 @@ class PaymentRegressionTest extends RegressionTestSupport {
     }
 
     @Test
-    @Disabled("Enabled in PR 1.12 — P0-10")
     void reversedPayoutCannotBePaidAgain() {
         paidPayment();
         Payout payout = payouts.findByProviderIdAndStatus(provider.id(), PayoutStatus.PAID).get(0);
@@ -202,7 +224,91 @@ class PaymentRegressionTest extends RegressionTestSupport {
     }
 
     @Test
-    @Disabled("Enabled in PR 2.8 — P1-14")
+    void lostAnswerOfATransferIsRecoveredWithoutPayingAgain() {
+        PaymentTransaction transaction = pendingPayment();
+        answerLost = true;
+        payments.handlePaymentSuccess(transaction.getStripePaymentIntentId(), "ch_1", PRICE, "mad");
+        assertThat(paymentStatus(transaction)).isEqualTo("SUCCEEDED");
+        assertThat(payoutStatus(transaction)).isEqualTo("PENDING");
+        assertThat(catchThrowable(() -> payments.processRefund(transaction.getId())))
+                .hasMessageContaining("still being paid");
+
+        answerLost = false;
+        retryNow(transaction);
+
+        assertThat(payoutStatus(transaction)).isEqualTo("PAID");
+        assertThat(CALLS).containsExactly("transfer");
+    }
+
+    @Test
+    void anOldOperationIsLookedUpBeforeAnythingIsSentAgain() {
+        PaymentTransaction carriedOut = pendingPayment();
+        answerLost = true;
+        payments.handlePaymentSuccess(carriedOut.getStripePaymentIntentId(), "ch_1", PRICE, "mad");
+        PaymentTransaction neverArrived = pendingPayment();
+        payments.handlePaymentSuccess(neverArrived.getStripePaymentIntentId(), "ch_2", PRICE, "mad");
+        RESULTS.remove(jdbc.queryForObject("select id::text from payment_operation where transaction_id = ?",
+                String.class, neverArrived.getId()));
+        jdbc.update("update payment_operation set first_attempt_at = now() - interval '25 hours' "
+                + "where transaction_id in (?, ?)", carriedOut.getId(), neverArrived.getId());
+        answerLost = false;
+        CALLS.clear();
+
+        retryNow(carriedOut);
+        retryNow(neverArrived);
+
+        assertThat(CALLS).isEmpty();
+        assertThat(payoutStatus(carriedOut)).isEqualTo("PAID");
+        assertThat(payoutStatus(neverArrived)).isEqualTo("FAILED");
+
+        payments.retryPayout(jdbc.queryForObject("select id from payout where transaction_id = ?",
+                UUID.class, neverArrived.getId()));
+        assertThat(CALLS).containsExactly("transfer");
+        assertThat(payoutStatus(neverArrived)).isEqualTo("PAID");
+    }
+
+    @Test
+    void parallelRefundsMoveMoneyOnce() {
+        PaymentTransaction transaction = paidPayment();
+
+        inParallel(8, i -> catchThrowable(() -> payments.processRefund(transaction.getId())) == null);
+
+        assertThat(CALLS).containsExactly("reverse", "refund");
+        assertThat(paymentStatus(transaction)).isEqualTo("REFUNDED");
+    }
+
+    @Test
+    void anInterruptedRefundIsFinishedByTheJobAndAudited() {
+        PaymentTransaction transaction = paidPayment();
+        refundFails = true;
+        assertThat(catchThrowable(() -> adminService.refundTransaction(
+                client.id(), "admin", transaction.getId(), new BigDecimal("40.00"), "late"))).isNotNull();
+        assertThat(count("select count(*) from admin_audit_event where target_id = ? "
+                + "and action = 'PAYMENT_REFUND_ATTEMPTED'", transaction.getId())).isOne();
+        assertThat(paymentStatus(transaction)).isEqualTo("SUCCEEDED");
+        refundFails = false;
+
+        retryNow(transaction);
+
+        assertThat(CALLS).containsExactly("reverse", "refund");
+        assertThat(paymentStatus(transaction)).isEqualTo("PARTIALLY_REFUNDED");
+    }
+
+    private void retryNow(PaymentTransaction transaction) {
+        jdbc.update("update payment_operation set created_at = created_at - interval '2 minutes' "
+                + "where transaction_id = ?", transaction.getId());
+        operationExecutor.retryPending();
+    }
+
+    private String paymentStatus(PaymentTransaction transaction) {
+        return jdbc.queryForObject("select status from payment_transaction where id = ?", String.class, transaction.getId());
+    }
+
+    private String payoutStatus(PaymentTransaction transaction) {
+        return jdbc.queryForObject("select status from payout where transaction_id = ?", String.class, transaction.getId());
+    }
+
+    @Test
     void failedWebhookIsRecordedAsFailed() {
         var event = new PaymentWebhookEvent();
         event.setProvider("stripe");

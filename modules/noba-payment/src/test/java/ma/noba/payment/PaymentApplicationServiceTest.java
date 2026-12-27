@@ -21,7 +21,19 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import ma.noba.payment.application.service.PaymentOperationExecutor;
+import ma.noba.payment.domain.model.PaymentOperation;
+import ma.noba.payment.domain.port.PaymentOperationRepository;
+import ma.noba.payment.domain.port.PaymentRejectedException;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import ma.noba.payment.infra.DisabledPaymentGateway;
 import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -29,7 +41,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -42,12 +58,31 @@ class PaymentApplicationServiceTest {
     @Mock PaymentGatewayPort paymentGateway;
     @Mock ProviderServicePricePort providerServicePricePort;
 
+    @Mock PaymentOperationRepository operationRepository;
+    @Mock PlatformTransactionManager transactionManager;
+
+    private final Map<UUID, PaymentOperation> operations = new LinkedHashMap<>();
     private PaymentApplicationService service;
 
     @BeforeEach
     void setUp() {
+        TransactionTemplate dbTransaction = new TransactionTemplate(transactionManager);
         service = new PaymentApplicationService(transactionRepository, payoutRepository, payoutSettingsRepository,
-                paymentGateway, providerServicePricePort);
+                paymentGateway, providerServicePricePort, operationRepository,
+                new PaymentOperationExecutor(operationRepository, transactionRepository, payoutRepository,
+                        paymentGateway, dbTransaction), dbTransaction);
+        lenient().when(operationRepository.save(any())).thenAnswer(invocation -> {
+            PaymentOperation operation = invocation.getArgument(0);
+            if (operation.getId() == null) operation.setId(UUID.randomUUID());
+            operations.put(operation.getId(), operation);
+            return operation;
+        });
+        lenient().when(operationRepository.findById(any()))
+                .thenAnswer(invocation -> Optional.ofNullable(operations.get(invocation.<UUID>getArgument(0))));
+        lenient().when(operationRepository.findByTransactionId(any()))
+                .thenAnswer(invocation -> List.copyOf(operations.values()));
+        lenient().when(operationRepository.findByDependsOn(any())).thenAnswer(invocation -> operations.values().stream()
+                .filter(operation -> invocation.getArgument(0).equals(operation.getDependsOn())).toList());
     }
 
     private void stubCheckoutPersistence() {
@@ -61,12 +96,15 @@ class PaymentApplicationServiceTest {
 
     private PaymentTransaction captureSavedTransaction() {
         ArgumentCaptor<PaymentTransaction> captor = ArgumentCaptor.forClass(PaymentTransaction.class);
-        verify(transactionRepository).save(captor.capture());
+        verify(transactionRepository, atLeastOnce()).save(captor.capture());
         return captor.getValue();
     }
 
     private PaymentTransaction pendingTransaction() {
-        return new PaymentTransaction(UUID.randomUUID(), UUID.randomUUID(), null, "USD", new BigDecimal("100.00"));
+        PaymentTransaction tx = new PaymentTransaction(
+                UUID.randomUUID(), UUID.randomUUID(), null, "USD", new BigDecimal("100.00"));
+        tx.setId(UUID.randomUUID());
+        return tx;
     }
 
     @Test
@@ -79,7 +117,7 @@ class PaymentApplicationServiceTest {
         service.handlePaymentSuccess("pi_1", "ch_1", new BigDecimal("100.00"), "usd");
 
         verify(transactionRepository, never()).save(any());
-        verify(paymentGateway, never()).transferToProvider(anyString(), anyString(), any(), anyString());
+        verify(paymentGateway, never()).transferToProvider(any(), any(), any(), any(), any());
     }
 
     @Test
@@ -94,7 +132,7 @@ class PaymentApplicationServiceTest {
 
         assertThat(tx.getStatus()).isEqualTo(PaymentStatus.REFUNDED);
         verify(transactionRepository, never()).save(any());
-        verify(paymentGateway, never()).transferToProvider(anyString(), anyString(), any(), anyString());
+        verify(paymentGateway, never()).transferToProvider(any(), any(), any(), any(), any());
     }
 
     @Test
@@ -106,7 +144,15 @@ class PaymentApplicationServiceTest {
         when(transactionRepository.findByStripePaymentIntentIdForUpdate("pi_1")).thenReturn(Optional.of(tx));
         when(payoutSettingsRepository.findByProviderId(tx.getProviderId())).thenReturn(Optional.of(settings));
         when(transactionRepository.save(any())).thenReturn(tx);
-        when(paymentGateway.transferToProvider("ch_1", "acct_1", new BigDecimal("95.00"), "USD"))
+        when(transactionRepository.findByIdForUpdate(tx.getId())).thenReturn(Optional.of(tx));
+        when(payoutRepository.save(any())).thenAnswer(invocation -> {
+            Payout payout = invocation.getArgument(0);
+            payout.setId(UUID.randomUUID());
+            when(payoutRepository.findByIdForUpdate(payout.getId())).thenReturn(Optional.of(payout));
+            return payout;
+        }).thenAnswer(invocation -> invocation.getArgument(0));
+        when(paymentGateway.transferToProvider(anyString(), eq("ch_1"), eq("acct_1"),
+                eq(new BigDecimal("95.00")), eq("USD")))
                 .thenReturn("tr_1");
 
         service.handlePaymentSuccess("pi_1", "ch_1", new BigDecimal("100.00"), "usd");
@@ -115,12 +161,14 @@ class PaymentApplicationServiceTest {
         assertThat(tx.getFee()).isEqualByComparingTo("5.00");
         assertThat(tx.getNetAmount()).isEqualByComparingTo("95.00");
         // Transfer uses the charge id + transaction currency (not the PaymentIntent id / hardcoded usd).
-        verify(paymentGateway).transferToProvider("ch_1", "acct_1", new BigDecimal("95.00"), "USD");
+        verify(paymentGateway).transferToProvider(anyString(), eq("ch_1"), eq("acct_1"),
+                eq(new BigDecimal("95.00")), eq("USD"));
         assertThat(tx.getStripeTransferId()).isEqualTo("tr_1");
 
         ArgumentCaptor<Payout> payoutCaptor = ArgumentCaptor.forClass(Payout.class);
-        verify(payoutRepository).save(payoutCaptor.capture());
+        verify(payoutRepository, atLeastOnce()).save(payoutCaptor.capture());
         assertThat(payoutCaptor.getValue().getStripeTransferId()).isEqualTo("tr_1");
+        assertThat(payoutCaptor.getValue().getStatus()).isEqualTo(PayoutStatus.PAID);
     }
 
     @Test
@@ -141,14 +189,14 @@ class PaymentApplicationServiceTest {
     void refundWithoutRecordedTransferDoesNotReverse() {
         PaymentTransaction tx = pendingTransaction();
         tx.markSucceeded("pi_1", "ch_1", new BigDecimal("5.00"));
-        UUID id = UUID.randomUUID();
+        UUID id = tx.getId();
         when(transactionRepository.findByIdForUpdate(id)).thenReturn(Optional.of(tx));
         when(transactionRepository.save(any())).thenReturn(tx);
 
         service.processRefund(id);
 
-        verify(paymentGateway, never()).reverseProviderTransfer(anyString(), any());
-        verify(paymentGateway).processRefund("pi_1", new BigDecimal("100.00"));
+        verify(paymentGateway, never()).reverseProviderTransfer(any(), any(), any());
+        verify(paymentGateway).processRefund(anyString(), eq("pi_1"), eq(new BigDecimal("100.00")));
     }
 
     @Test
@@ -157,27 +205,27 @@ class PaymentApplicationServiceTest {
         PaymentTransaction tx = pendingTransaction();
         tx.markSucceeded("pi_1", "ch_1", new BigDecimal("5.00"));
         tx.markTransferred("tr_1");
-        UUID id = UUID.randomUUID();
+        UUID id = tx.getId();
         when(transactionRepository.findByIdForUpdate(id)).thenReturn(Optional.of(tx));
         when(transactionRepository.save(any())).thenReturn(tx);
 
         service.processRefund(id);
 
         assertThat(tx.getStatus()).isEqualTo(PaymentStatus.REFUNDED);
-        verify(paymentGateway).reverseProviderTransfer("tr_1", new BigDecimal("95.00"));
-        verify(paymentGateway).processRefund("pi_1", new BigDecimal("100.00"));
+        verify(paymentGateway).reverseProviderTransfer(anyString(), eq("tr_1"), eq(new BigDecimal("95.00")));
+        verify(paymentGateway).processRefund(anyString(), eq("pi_1"), eq(new BigDecimal("100.00")));
     }
 
     @Test
     @DisplayName("Refund is rejected for a transaction that is not SUCCEEDED")
     void refundRejectsNonSucceeded() {
         PaymentTransaction tx = pendingTransaction();
-        UUID id = UUID.randomUUID();
+        UUID id = tx.getId();
         when(transactionRepository.findByIdForUpdate(id)).thenReturn(Optional.of(tx));
 
         assertThatThrownBy(() -> service.processRefund(id)).isInstanceOf(IllegalStateException.class);
 
-        verify(paymentGateway, never()).processRefund(anyString(), any());
+        verify(paymentGateway, never()).processRefund(any(), any(), any());
     }
 
     @Test
@@ -185,14 +233,14 @@ class PaymentApplicationServiceTest {
     void refundCannotBeAppliedTwice() {
         PaymentTransaction tx = pendingTransaction();
         tx.markSucceeded("pi_1", "ch_1", new BigDecimal("5.00"));
-        UUID id = UUID.randomUUID();
+        UUID id = tx.getId();
         when(transactionRepository.findByIdForUpdate(id)).thenReturn(Optional.of(tx));
         when(transactionRepository.save(any())).thenReturn(tx);
 
         service.processRefund(id);
 
         assertThatThrownBy(() -> service.processRefund(id)).isInstanceOf(IllegalStateException.class);
-        verify(paymentGateway).processRefund("pi_1", new BigDecimal("100.00"));
+        verify(paymentGateway).processRefund(anyString(), eq("pi_1"), eq(new BigDecimal("100.00")));
     }
 
     @Test
@@ -201,7 +249,7 @@ class PaymentApplicationServiceTest {
         PaymentTransaction tx = pendingTransaction();
         tx.markSucceeded("pi_1", "ch_1", new BigDecimal("5.00"));
         tx.markTransferred("tr_1");
-        UUID id = UUID.randomUUID();
+        UUID id = tx.getId();
         when(transactionRepository.findByIdForUpdate(id)).thenReturn(Optional.of(tx));
         when(transactionRepository.save(any())).thenReturn(tx);
 
@@ -211,9 +259,9 @@ class PaymentApplicationServiceTest {
         assertThat(tx.getRefundedAmount()).isEqualByComparingTo("40.00");
         assertThat(tx.getRefundReason()).isEqualTo("damaged item");
         assertThat(tx.refundable()).isEqualByComparingTo("60.00");
-        verify(paymentGateway).processRefund("pi_1", new BigDecimal("40.00"));
+        verify(paymentGateway).processRefund(anyString(), eq("pi_1"), eq(new BigDecimal("40.00")));
         // 40 - (5 fee * 40/100) = 38 returned from the provider's share
-        verify(paymentGateway).reverseProviderTransfer("tr_1", new BigDecimal("38.00"));
+        verify(paymentGateway).reverseProviderTransfer(anyString(), eq("tr_1"), eq(new BigDecimal("38.00")));
     }
 
     @Test
@@ -221,18 +269,18 @@ class PaymentApplicationServiceTest {
     void refundAboveBalanceIsRejected() {
         PaymentTransaction tx = pendingTransaction();
         tx.markSucceeded("pi_1", "ch_1", new BigDecimal("5.00"));
-        UUID id = UUID.randomUUID();
+        UUID id = tx.getId();
         when(transactionRepository.findByIdForUpdate(id)).thenReturn(Optional.of(tx));
 
         assertThatThrownBy(() -> service.processRefund(id, new BigDecimal("120.00"), null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("exceeds");
 
-        verify(paymentGateway, never()).processRefund(anyString(), any());
+        verify(paymentGateway, never()).processRefund(any(), any(), any());
     }
 
     @Test
-    @DisplayName("Transfer events settle or fail the matching payout")
+    @DisplayName("Transfer events settle or reverse the matching payout")
     void transferEventsUpdatePayouts() {
         UUID providerId = UUID.randomUUID();
         Payout paid = new Payout(providerId, new BigDecimal("95.00"), "MAD");
@@ -250,7 +298,10 @@ class PaymentApplicationServiceTest {
         when(payoutRepository.save(any())).thenReturn(failed);
 
         assertThat(service.handleTransferEvent("tr_10", true)).isTrue();
-        assertThat(failed.getStatus()).isEqualTo(PayoutStatus.FAILED);
+        assertThat(failed.getStatus()).isEqualTo(PayoutStatus.REVERSED);
+        // A late event must not turn it back into a paid payout.
+        assertThat(service.handleTransferEvent("tr_10", false)).isTrue();
+        assertThat(failed.getStatus()).isEqualTo(PayoutStatus.REVERSED);
         assertThat(service.handleTransferEvent("tr_missing", false)).isFalse();
     }
 
@@ -357,6 +408,63 @@ class PaymentApplicationServiceTest {
                 .isInstanceOf(IllegalStateException.class);
 
         assertThat(tx.getStatus()).isEqualTo(PaymentStatus.PENDING);
-        verify(paymentGateway, never()).transferToProvider(any(), any(), any(), any());
+        verify(paymentGateway, never()).transferToProvider(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("After a refused refund, the provider's share is not taken back again")
+    void refusedRefundDoesNotReverseTwice() {
+        PaymentTransaction tx = pendingTransaction();
+        tx.markSucceeded("pi_1", "ch_1", new BigDecimal("5.00"));
+        tx.markTransferred("tr_1");
+        when(transactionRepository.findByIdForUpdate(tx.getId())).thenReturn(Optional.of(tx));
+        when(paymentGateway.processRefund(any(), any(), any()))
+                .thenThrow(new PaymentRejectedException("no balance")).thenReturn("re_1");
+
+        assertThatThrownBy(() -> service.processRefund(tx.getId())).isInstanceOf(PaymentRejectedException.class);
+        assertThat(tx.getStatus()).isEqualTo(PaymentStatus.SUCCEEDED);
+        service.processRefund(tx.getId());
+
+        assertThat(tx.getStatus()).isEqualTo(PaymentStatus.REFUNDED);
+        verify(paymentGateway).reverseProviderTransfer(any(), any(), any());
+        ArgumentCaptor<String> keys = ArgumentCaptor.forClass(String.class);
+        verify(paymentGateway, times(2)).processRefund(keys.capture(), any(), any());
+        // A refusal is final for its key, so a new attempt needs a new one.
+        assertThat(keys.getAllValues()).doesNotHaveDuplicates();
+    }
+
+    @Test
+    @DisplayName("If the provider's share cannot be taken back, the client is not refunded")
+    void refusedReversalStopsTheRefund() {
+        PaymentTransaction tx = pendingTransaction();
+        tx.markSucceeded("pi_1", "ch_1", new BigDecimal("5.00"));
+        tx.markTransferred("tr_1");
+        when(transactionRepository.findByIdForUpdate(tx.getId())).thenReturn(Optional.of(tx));
+        when(paymentGateway.reverseProviderTransfer(any(), any(), any()))
+                .thenThrow(new PaymentRejectedException("insufficient balance"));
+
+        assertThatThrownBy(() -> service.processRefund(tx.getId())).isInstanceOf(PaymentRejectedException.class);
+
+        verify(paymentGateway, never()).processRefund(any(), any(), any());
+        assertThat(operations.values()).hasSize(2)
+                .allMatch(operation -> operation.getStatus() == PaymentOperation.Status.FAILED);
+    }
+
+    @Test
+    @DisplayName("Switching payments off does not decide the outcome of an open operation")
+    void disabledGatewayLeavesTheOperationOpen() {
+        PaymentTransaction tx = pendingTransaction();
+        tx.markSucceeded("pi_1", "ch_1", new BigDecimal("5.00"));
+        when(transactionRepository.findByIdForUpdate(tx.getId())).thenReturn(Optional.of(tx));
+        PaymentOperation refund = operationRepository.save(new PaymentOperation(
+                PaymentOperation.Type.REFUND, tx.getId(), new BigDecimal("100.00"), "MAD", "pi_1"));
+        var executor = new PaymentOperationExecutor(operationRepository, transactionRepository, payoutRepository,
+                new DisabledPaymentGateway(), new TransactionTemplate(transactionManager));
+
+        for (Instant firstAttempt : new Instant[]{Instant.now(), Instant.now().minus(Duration.ofDays(2))}) {
+            refund.setFirstAttemptAt(firstAttempt);
+            assertThatThrownBy(() -> executor.execute(refund.getId())).isInstanceOf(IllegalStateException.class);
+            assertThat(refund.getStatus()).isEqualTo(PaymentOperation.Status.PENDING);
+        }
     }
 }

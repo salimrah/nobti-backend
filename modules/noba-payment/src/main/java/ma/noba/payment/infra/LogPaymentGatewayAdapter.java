@@ -1,12 +1,14 @@
 package ma.noba.payment.infra;
 
 import lombok.extern.slf4j.Slf4j;
+import ma.noba.payment.domain.model.PaymentOperation;
 import ma.noba.payment.domain.model.PaymentTransaction;
 import ma.noba.payment.domain.port.PaymentGatewayPort;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -27,8 +29,9 @@ public class LogPaymentGatewayAdapter implements PaymentGatewayPort {
     }
 
     @Override
-    public void processRefund(String gatewayPaymentIntentId, BigDecimal amount) {
+    public String processRefund(String idempotencyKey, String gatewayPaymentIntentId, BigDecimal amount) {
         log.warn("Payment gateway not configured — would refund {} amount {}", gatewayPaymentIntentId, amount);
+        return "re_mock_" + idempotencyKey;
     }
 
     @Override
@@ -38,20 +41,27 @@ public class LogPaymentGatewayAdapter implements PaymentGatewayPort {
     }
 
     @Override
-    public String transferToProvider(String sourceChargeId, String gatewayAccountId, BigDecimal amount, String currency) {
+    public String transferToProvider(String idempotencyKey, String sourceChargeId, String gatewayAccountId,
+                                     BigDecimal amount, String currency) {
         log.warn("Payment gateway not configured — would transfer {} {} to {} from charge {}",
             amount, currency, gatewayAccountId, sourceChargeId);
-        return "tr_mock_" + UUID.randomUUID();
+        return "tr_mock_" + idempotencyKey;
     }
 
     @Override
-    public void reverseProviderTransfer(String gatewayTransferId, BigDecimal amount) {
+    public String reverseProviderTransfer(String idempotencyKey, String gatewayTransferId, BigDecimal amount) {
         log.warn("Payment gateway not configured — would reverse transfer {} amount {}", gatewayTransferId, amount);
+        return "trr_mock_" + idempotencyKey;
     }
 
     @Override
     public boolean accountPayoutsEnabled(String gatewayAccountId) {
         log.warn("Payment gateway not configured — treating account {} as payouts-enabled for local dev", gatewayAccountId);
         return true;
+    }
+
+    @Override
+    public Optional<String> findResult(PaymentOperation operation) {
+        return Optional.empty();
     }
 }
