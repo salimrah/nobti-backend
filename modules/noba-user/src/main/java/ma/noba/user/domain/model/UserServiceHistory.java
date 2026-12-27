@@ -29,13 +29,11 @@ public class UserServiceHistory {
     @Column(nullable = false)
     private UUID providerId;
 
-    @Column(length = 200)
     private String providerName;
 
     @Column(name = "service_id")
     private String serviceId;
 
-    @Column(length = 200)
     private String serviceName;
 
     @Column(nullable = false)

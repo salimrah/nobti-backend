@@ -43,26 +43,20 @@ public class WaitInsightsService {
         LocalDate thirtyDaysAgo = today.minusDays(30);
 
         List<QueueAnalyticsSnapshot> snapshots = snapshotRepository
-                .findByProviderIdAndDateBetween(providerId, thirtyDaysAgo, today);
+                .findByProviderIdAndDateBetweenOrderByDate(providerId, thirtyDaysAgo, today);
 
-        int totalDataPoints = snapshots.size();
+        int totalDataPoints = 0;
 
         Map<DayOfWeek, List<Double>> waitByDay = new HashMap<>();
         Map<String, List<Double>> waitByHour = new HashMap<>();
         double totalWaitSum = 0;
         int totalWaitCount = 0;
 
-        for (QueueAnalyticsSnapshot snap : snapshots) {
-            DayOfWeek day = snap.getDate().getDayOfWeek();
-            waitByDay.computeIfAbsent(day, k -> new ArrayList<>()).add(snap.getAvgWaitTimeMinutes());
-            totalWaitSum += snap.getAvgWaitTimeMinutes();
-            totalWaitCount++;
-        }
-
+        // The snapshots hold the same visits per day, so they only serve for the trend.
         if (queue != null) {
             List<QueueMember> completed = memberRepository.findByQueueIdAndCreatedAtAfter(queue.getId(),
                             thirtyDaysAgo.atStartOfDay(ZoneId.systemDefault()).toInstant()).stream()
-                    .filter(m -> m.getStatus() == QueueMemberStatus.COMPLETED && m.getEstimatedStartTime() != null)
+                    .filter(m -> m.getStatus() == QueueMemberStatus.COMPLETED && m.waitedMinutes() != null)
                     .toList();
 
             for (QueueMember m : completed) {
@@ -71,7 +65,7 @@ public class WaitInsightsService {
                         .toLocalTime()
                         .truncatedTo(ChronoUnit.HOURS)
                         .toString();
-                double wait = ChronoUnit.MINUTES.between(m.getCreatedAt(), m.getEstimatedStartTime());
+                double wait = m.waitedMinutes();
                 waitByHour.computeIfAbsent(hour, k -> new ArrayList<>()).add((double) wait);
                 DayOfWeek day = m.getCreatedAt().atZone(ZoneId.systemDefault()).getDayOfWeek();
                 waitByDay.computeIfAbsent(day, k -> new ArrayList<>()).add((double) wait);

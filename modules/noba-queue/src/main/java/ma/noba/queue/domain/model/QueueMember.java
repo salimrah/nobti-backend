@@ -134,6 +134,11 @@ public class QueueMember {
         return true;
     }
 
+    /** Minutes from joining until being served, or null if that has not happened. */
+    public Long waitedMinutes() {
+        return actualStartTime == null ? null : Duration.between(createdAt, actualStartTime).toMinutes();
+    }
+
     public boolean isActive() {
         return status == QueueMemberStatus.WAITING
                 || status == QueueMemberStatus.NOTIFIED
