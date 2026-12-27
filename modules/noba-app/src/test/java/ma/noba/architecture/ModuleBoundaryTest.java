@@ -1,5 +1,12 @@
 package ma.noba.architecture;
 
+import java.util.List;
+import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.jdbc.core.JdbcTemplate;
+import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
@@ -109,6 +116,46 @@ class ModuleBoundaryTest {
     @Test
     void kernelHasNoFeatureDependencies() {
         KERNEL_HAS_NO_FEATURE_DEPENDENCIES.check(CLASSES);
+    }
+
+    /**
+     * After a commit the old transaction still looks open, so a write that joins it is lost without an
+     * error. Such listeners need REQUIRES_NEW, or another thread.
+     */
+    @Test
+    void afterCommitListenersWriteInTheirOwnTransaction() {
+        assertThat(lostWrites(CLASSES)).isEmpty();
+    }
+
+    @Test
+    void lostWritesAreFound() {
+        assertThat(lostWrites(new ClassFileImporter().importClasses(LosesItsWrite.class))).hasSize(1);
+    }
+
+    private static List<String> lostWrites(JavaClasses classes) {
+        return classes.stream()
+                .filter(c -> c.getMethods().stream().anyMatch(ModuleBoundaryTest::joinsTheFinishedTransaction))
+                .flatMap(c -> c.getMethodCallsFromSelf().stream())
+                .filter(call -> call.getTargetOwner().getSimpleName().matches(".*Repository|JdbcTemplate|EntityManager")
+                        && call.getName().matches("(save|delete|insert|update|upsert|add|persist|merge|remove).*"))
+                .map(Object::toString)
+                .toList();
+    }
+
+    private static boolean joinsTheFinishedTransaction(JavaMethod method) {
+        return method.isAnnotatedWith(TransactionalEventListener.class)
+                && !method.isAnnotatedWith(Async.class)
+                && method.tryGetAnnotationOfType(Transactional.class)
+                        .filter(t -> t.propagation() == Propagation.REQUIRES_NEW).isEmpty();
+    }
+
+    static class LosesItsWrite {
+        private JdbcTemplate jdbc;
+
+        @TransactionalEventListener
+        void on(String event) {
+            jdbc.update(event);
+        }
     }
 
     /**

@@ -2,7 +2,6 @@ package ma.noba.regression;
 
 import ma.noba.queue.domain.model.QueueMemberStatus;
 import ma.noba.queue.domain.port.service.QueueMemberRepository;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,7 +12,6 @@ import java.util.List;
 import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.awaitility.Awaitility.await;
 
 class QueueRegressionTest extends RegressionTestSupport {
 
@@ -112,20 +110,27 @@ class QueueRegressionTest extends RegressionTestSupport {
     }
 
     @Test
-    @Disabled("Enabled in PR 2.3 — P1-04")
     void completedVisitIsRecordedInHistoryAndAnalytics() {
         TestProvider provider = newProvider();
+        TestUser first = newUser();
+        // The service id comes from the client, so it can be anything.
+        created(call("POST", "/api/v1/queues/providers/" + provider.id() + "/join?serviceId=unknown", first.token(), null));
         created(join(provider, newUser()));
-        created(join(provider, newUser()));
-        // The first call starts serving client 1, the second completes that visit.
-        created(call("POST", "/api/v1/queues/providers/self/next", provider.token(), null));
-        created(call("POST", "/api/v1/queues/providers/self/next", provider.token(), null));
+        jdbc.update("update provider set name = ? where id = ?", "x".repeat(255), provider.id());
 
-        await().atMost(Duration.ofSeconds(3)).untilAsserted(() -> {
+        for (int visits = 0; visits <= 2; visits++) {
+            // The first call starts serving client 1, the next ones each complete a visit.
+            created(call("POST", "/api/v1/queues/providers/self/next", provider.token(), null));
+
             assertThat(count("select count(*) from user_service_history where provider_id = ?", provider.id()))
-                    .isPositive();
-            assertThat(count("select count(*) from queue_analytics_snapshot where provider_id = ?", provider.id()))
-                    .isPositive();
-        });
+                    .isEqualTo(visits);
+            assertThat(count("select coalesce(sum(total_served), 0) from queue_analytics_snapshot where provider_id = ?",
+                    provider.id())).isEqualTo(visits);
+        }
+
+        jdbc.update("update queue_member set created_at = created_at - interval '20 minutes' where client_id = ?", first.id());
+        String insights = created(call("GET", "/api/v1/providers/" + provider.id() + "/wait-insights",
+                provider.token(), null)).body();
+        assertThat(insights).contains("\"totalDataPoints\":2", "\"averageWaitMinutes\":10.0");
     }
 }

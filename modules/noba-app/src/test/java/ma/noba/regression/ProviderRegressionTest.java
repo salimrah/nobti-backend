@@ -1,5 +1,11 @@
 package ma.noba.regression;
 
+import java.nio.charset.StandardCharsets;
+import java.io.UncheckedIOException;
+import java.io.IOException;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.core.io.ClassPathResource;
 import com.jayway.jsonpath.JsonPath;
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.SessionFactory;
@@ -16,8 +22,11 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ProviderRegressionTest extends RegressionTestSupport {
+
+    @Autowired PlatformTransactionManager transactions;
 
     @Autowired EntityManagerFactory entityManagerFactory;
 
@@ -105,14 +114,50 @@ class ProviderRegressionTest extends RegressionTestSupport {
     }
 
     @Test
-    @Disabled("Enabled in PR 2.3 — P1-05")
     void aUserGetsOnlyOneProviderProfile() {
         TestUser user = newUser();
 
-        inParallel(6, i -> call("POST", "/api/v1/providers/self", user.token(),
+        var results = inParallel(6, i -> call("POST", "/api/v1/providers/self", user.token(),
                 Map.of("name", "Duplicate", "category", "Hair")));
 
+        assertThat(results).extracting(Response::status).containsOnlyOnce(201).containsOnly(201, 409);
         assertThat(count("select count(*) from provider where user_id = ?", user.id())).isOne();
+        assertThat(call("POST", "/api/v1/providers/self", user.token(), Map.of("name", "Again", "category", "Hair")).status())
+                .isEqualTo(409);
+    }
+
+    /** Runs the migration again on a database with duplicates, and rolls everything back. */
+    @Test
+    void migrationKeepsTheActiveProfileAndNeverDeletesUsedOnes() {
+        TestProvider active = newProvider();
+        UUID user = jdbc.queryForObject("select user_id from provider where id = ?", UUID.class, active.id());
+        UUID duplicate = UUID.randomUUID();
+        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
+            tx.setRollbackOnly();
+            jdbc.execute("drop index uq_provider_user");
+            jdbc.update("insert into provider (id, user_id, name, status, created_at, updated_at) "
+                    + "values (?, ?, 'Older', 'PENDING', now() - interval '1 day', now())", duplicate, user);
+            jdbc.update("insert into business_hours (provider_id, day_of_week, created_at, updated_at) "
+                    + "values (?, 1, now(), now())", duplicate);
+            Object beforeMigration = tx.createSavepoint();
+
+            jdbc.update("insert into provider_rating (provider_id, customer_id, value, created_at, updated_at) "
+                    + "values (?, ?, 5, now(), now())", duplicate, user);
+            assertThatThrownBy(() -> jdbc.execute(oneProviderPerUser())).hasMessageContaining("provider_rating");
+            tx.rollbackToSavepoint(beforeMigration);
+
+            jdbc.execute(oneProviderPerUser());
+            assertThat(jdbc.queryForList("select id from provider where user_id = ?", UUID.class, user))
+                    .containsExactly(active.id());
+        });
+    }
+
+    private static String oneProviderPerUser() {
+        try (var in = new ClassPathResource("db/migration/V20261227_1500__one_provider_per_user.sql").getInputStream()) {
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     @Test

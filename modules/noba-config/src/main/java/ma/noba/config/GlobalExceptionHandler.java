@@ -1,5 +1,6 @@
 package ma.noba.config;
 
+import ma.noba.shared.domain.exception.ErrorCode;
 import io.sentry.Sentry;
 import io.sentry.SentryLevel;
 import ma.noba.shared.domain.exception.DomainException;
@@ -91,7 +92,8 @@ public class GlobalExceptionHandler {
                 ex.getMessage(),
                 null
         );
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
+        HttpStatus status = ex.getErrorCode() == ErrorCode.PROVIDER_ALREADY_EXISTS ? HttpStatus.CONFLICT : HttpStatus.BAD_REQUEST;
+        return ResponseEntity.status(status).body(response);
     }
 
     @ExceptionHandler(IllegalStateException.class)

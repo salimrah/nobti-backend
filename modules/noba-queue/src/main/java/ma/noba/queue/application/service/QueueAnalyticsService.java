@@ -1,5 +1,8 @@
 package ma.noba.queue.application.service;
 
+import java.time.LocalTime;
+import java.time.LocalDate;
+import ma.noba.queue.domain.port.service.QueueAnalyticsSnapshotRepository;
 import ma.noba.queue.domain.port.service.QueueMemberRepository;
 import ma.noba.queue.application.dto.QueueAnalyticsResponse;
 import ma.noba.queue.domain.model.Queue;
@@ -25,8 +28,11 @@ public class QueueAnalyticsService {
 
     private final QueueRepository queueRepository;
     private final QueueMemberRepository memberRepository;
+    private final QueueAnalyticsSnapshotRepository snapshotRepository;
 
-    public QueueAnalyticsService(QueueRepository queueRepository, QueueMemberRepository memberRepository) {
+    public QueueAnalyticsService(QueueRepository queueRepository, QueueMemberRepository memberRepository,
+                                 QueueAnalyticsSnapshotRepository snapshotRepository) {
+        this.snapshotRepository = snapshotRepository;
         this.memberRepository = memberRepository;
         this.queueRepository = queueRepository;
     }
@@ -39,6 +45,14 @@ public class QueueAnalyticsService {
     @Transactional(readOnly = true)
     public QueueAnalyticsResponse getWeekAnalytics(UUID providerId) {
         return computeAnalytics(providerId, Instant.now().minus(7, ChronoUnit.DAYS));
+    }
+
+    @Transactional
+    public void saveTodaySnapshot(UUID providerId) {
+        QueueAnalyticsResponse today = getTodayAnalytics(providerId);
+        int peakHour = today.hourlyDistribution().isEmpty() ? 0 : LocalTime.parse(today.peakHour()).getHour();
+        snapshotRepository.saveTotals(providerId, LocalDate.now(), today.customersServedToday(),
+                today.avgWaitMinutes(), today.avgServiceDurationMinutes(), peakHour);
     }
 
     private QueueAnalyticsResponse computeAnalytics(UUID providerId, Instant since) {
@@ -54,8 +68,8 @@ public class QueueAnalyticsService {
         int customersServed = completed.size();
 
         double avgWait = completed.stream()
-                .filter(m -> m.getEstimatedStartTime() != null)
-                .mapToLong(m -> ChronoUnit.MINUTES.between(m.getCreatedAt(), m.getEstimatedStartTime()))
+                .filter(m -> m.waitedMinutes() != null)
+                .mapToLong(QueueMember::waitedMinutes)
                 .average()
                 .orElse(0.0);
 

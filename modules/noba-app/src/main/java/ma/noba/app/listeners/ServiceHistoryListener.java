@@ -8,10 +8,10 @@ import ma.noba.user.domain.port.UserServiceHistoryRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
-
-import java.util.UUID;
 
 @Component
 public class ServiceHistoryListener {
@@ -26,6 +26,7 @@ public class ServiceHistoryListener {
         this.providerRepository = providerRepository;
     }
 
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onServiceCompleted(ClientServiceCompletedEvent event) {
         log.info("Service completed for client {} at provider {} - saving to history",
@@ -37,7 +38,7 @@ public class ServiceHistoryListener {
         String serviceName = null;
         if (event.serviceId() != null && provider.isPresent()) {
             serviceName = provider.get().getServices().stream()
-                    .filter(s -> s.getId().equals(UUID.fromString(event.serviceId())))
+                    .filter(s -> s.getId().toString().equals(event.serviceId()))
                     .findFirst()
                     .map(ProviderService::getName)
                     .orElse(null);
