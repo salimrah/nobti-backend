@@ -1,81 +1,69 @@
 #!/usr/bin/env bash
-set -euo pipefail
-
-# ── noba-backend Restore Script ──
-# Usage: ./scripts/restore.sh <backup-file>
+# Runs on the server, next to docker-compose.prod.yml. Afterwards start the application with
+# "scripts/release.sh deploy <tag>".
 #
-# Examples:
-#   ./scripts/restore.sh backups/noba-db-20260511_030000.sql.gz   # restore PostgreSQL
-#   ./scripts/restore.sh backups/noba-redis-20260511_030000.rdb   # restore Redis
-#   ./scripts/restore.sh --latest                                  # restore latest of each
+#   scripts/restore.sh files <file.tar.age> <private-key-file>     .env (if there is none), uploads, keys
+#   scripts/restore.sh db <file.dump.age> <private-key-file>       the database
+#   scripts/restore.sh db backups/before-<tag>.dump                a copy made by release.sh
+#
+# On a new server restore the files first: the database needs the passwords in .env.
+# The replaced database is kept as noba_replaced; drop it when all is well.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+umask 077
 
-MODE="${1:---help}"
-BACKUP_DIR="${2:-./backups}"
-
-DB_CONTAINER="${COMPOSE_PROJECT_NAME:-noba}-postgres-1"
-REDIS_CONTAINER="${COMPOSE_PROJECT_NAME:-noba}-redis-1"
-DB_USER="${PGUSER:-postgres}"
-DB_NAME="${PGDATABASE:-noba}"
-
-log() { echo "[$(date +%H:%M:%S)] $*"; }
 die() { echo "ERROR: $*" >&2; exit 1; }
+setting() { sed -n "s/^$1=//p" .env | tail -1; }
+sql() { docker exec -i noba-postgres psql -qAt -v ON_ERROR_STOP=1 -U "$(setting DB_USER)" -d "$1" -c "$2"; }
 
-restore_postgres() {
-    local file="$1"
-    log "Restoring PostgreSQL from: $file"
-    [ -f "$file" ] || die "Backup file not found: $file"
+kind=${1:-} file=${2:-} key=${3:-}
+[ -f "$file" ] || { sed -n '5,8s/^# \{0,1\}//p' "$0"; exit 1; }
+content() {
+    case "$file" in
+        *.age) age -d -i "$key" "$file" ;;
+        *) cat "$file" ;;
+    esac
+}
+case "$file" in *.age) [ -f "$key" ] || die "name the private key file" ;; esac
+export COMPOSE_FILE=docker-compose.prod.yml
+SECONDS=0
 
-    if ! docker ps --format '{{.Names}}' | grep -q "$DB_CONTAINER"; then
-        die "PostgreSQL container $DB_CONTAINER not running"
+stop_application() { docker stop -t 60 noba-backend >/dev/null 2>&1 || true; }
+
+restore_files() {
+    if [ ! -f .env ]; then
+        content | tar -xO env > .env.restored || die "could not read .env from $file"
+        mv .env.restored .env
+        echo "==> .env restored"
     fi
-
-    # Drop and recreate the database
-    docker exec "$DB_CONTAINER" psql -U "$DB_USER" -c "DROP DATABASE IF EXISTS ${DB_NAME}_restore;" 2>/dev/null || true
-    docker exec "$DB_CONTAINER" psql -U "$DB_USER" -c "CREATE DATABASE ${DB_NAME}_restore;" 2>/dev/null || true
-
-    gunzip -c "$file" | docker exec -i "$DB_CONTAINER" psql -U "$DB_USER" "${DB_NAME}_restore" && {
-        docker exec "$DB_CONTAINER" psql -U "$DB_USER" -c "DROP DATABASE IF EXISTS $DB_NAME;"
-        docker exec "$DB_CONTAINER" psql -U "$DB_USER" -c "ALTER DATABASE ${DB_NAME}_restore RENAME TO $DB_NAME;"
-        log "PostgreSQL restore complete"
-    } || die "PostgreSQL restore failed"
+    stop_application
+    content | docker compose run --rm -T files tar -x -C /backup keys media || die "the files were not restored"
 }
 
-restore_redis() {
-    local file="$1"
-    log "Restoring Redis from: $file"
-    [ -f "$file" ] || die "Backup file not found: $file"
+restore_db() {
+    [ -f .env ] || die "restore the files first: there is no .env"
+    docker compose up -d --wait postgres
+    [ -z "$(sql postgres "select 1 from pg_database where datname = 'noba_replaced'")" ] \
+        || die "noba_replaced still exists from an earlier restore; drop it first"
 
-    if ! docker ps --format '{{.Names}}' | grep -q "$REDIS_CONTAINER"; then
-        die "Redis container $REDIS_CONTAINER not running"
-    fi
+    # The current database stays as it is until the backup has been read completely.
+    sql postgres "drop database if exists noba_restoring"
+    sql postgres "create database noba_restoring"
+    content | docker exec -i noba-postgres \
+        pg_restore -U "$(setting DB_USER)" -d noba_restoring --exit-on-error --no-owner \
+        || die "the backup could not be read completely; nothing was replaced"
 
-    docker cp "$file" "$REDIS_CONTAINER:/data/dump.rdb"
-    docker exec "$REDIS_CONTAINER" redis-cli SLAVEOF NO ONE 2>/dev/null || true
-    docker exec "$REDIS_CONTAINER" redis-cli CONFIG SET dir /data
-    docker exec "$REDIS_CONTAINER" redis-cli CONFIG SET dbfilename dump.rdb
-    docker exec "$REDIS_CONTAINER" redis-cli SAVE
-    docker restart "$REDIS_CONTAINER"
-    log "Redis restore complete — container restarted"
+    stop_application
+    sql postgres "select pg_terminate_backend(pid) from pg_stat_activity where datname = 'noba'" >/dev/null
+    sql postgres "alter database noba rename to noba_replaced"
+    sql postgres "alter database noba_restoring rename to noba"
+    echo "==> $(sql noba "select count(*) from users") users, schema $(sql noba \
+        "select version from flyway_schema_history where success order by installed_rank desc limit 1")"
 }
 
-case "$MODE" in
-    *.sql.gz)  restore_postgres "$MODE" ;;
-    *.rdb)     restore_redis "$MODE" ;;
-    --latest)
-        restore_postgres "$(ls -t "$BACKUP_DIR"/noba-db-*.sql.gz 2>/dev/null | head -1)"
-        restore_redis "$(ls -t "$BACKUP_DIR"/noba-redis-*.rdb 2>/dev/null | head -1)"
-        ;;
-    --help|*)
-        echo "Usage: $0 <backup-file> | --latest [backup-dir]"
-        echo ""
-        echo "  Restore PostgreSQL:  $0 backups/noba-db-20260511_030000.sql.gz"
-        echo "  Restore Redis:       $0 backups/noba-redis-20260511_030000.rdb"
-        echo "  Restore latest:      $0 --latest"
-        echo ""
-        echo "Requirements:"
-        echo "  - Docker containers must be running"
-        echo "  - PostgreSQL container accessible as: $DB_CONTAINER"
-        echo "  - Redis container accessible as: $REDIS_CONTAINER"
-        exit 0
-        ;;
+case "$kind" in
+    files) restore_files ;;
+    db) restore_db ;;
+    *) die "say what to restore: files or db" ;;
 esac
+echo "==> $kind restored in ${SECONDS} s. Start the application with: scripts/release.sh deploy <tag>"

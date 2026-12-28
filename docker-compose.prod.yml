@@ -208,6 +208,18 @@ services:
     networks:
       - noba-network
 
+  # Gives scripts/backup.sh and scripts/restore.sh access to the files; never keeps running.
+  files:
+    image: postgres:16-alpine
+    profiles: [backup]
+    entrypoint: []
+    user: root
+    network_mode: none
+    volumes:
+      - ./.env:/backup/env:ro
+      - jwtdata:/backup/keys
+      - mediadata:/backup/media
+
 volumes:
   pgdata:
     driver: local
