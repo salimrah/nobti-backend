@@ -85,6 +85,9 @@ class AccountDeletionRegressionTest extends RegressionTestSupport {
         created(call("POST", "/api/v1/providers/self/employees", user.token(), Map.of("name", "Sam", "role", "Barber")));
         created(call("DELETE", "/api/v1/users/me", user.token(), null));
         UUID id = user.owner().id();
+        // The purge comes 30 days after the deletion, when the follow-up work is long done.
+        eventually(() -> assertThat(count("select count(*) from event_task where payload like ?", "%" + id + "%"))
+                .isZero());
         jdbc.update("update users set deleted_at = now() - interval '40 days' where id = ?", id);
 
         purgeJob.purgeDeletedUsers();
