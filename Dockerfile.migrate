@@ -1,7 +1,7 @@
 # Pinned by digest, like the application image.
 FROM flyway/flyway:10-alpine@sha256:94a81ca7db9a9f24fd8acd7463fa4560cb8f66aae2aa64485c27eb296f5851cf
 
-COPY modules/noba-app/src/main/resources/db/migration /flyway/sql
+COPY modules/server-app/src/main/resources/db/migration /flyway/sql
 
 ENV FLYWAY_BASELINE_ON_MIGRATE=true
 

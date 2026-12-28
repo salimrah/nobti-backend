@@ -73,11 +73,11 @@ switch -regex ($launchMode) {
     '^(terminal|mvn|spring)$' {
         Write-Host ""
         Write-Host "  Starting Spring Boot from terminal..."
-        ./mvnw.cmd -q -DskipTests -Dspotbugs.skip=true -Djacoco.skip=true -pl modules/noba-app -am install; ./mvnw.cmd -pl modules/noba-app spring-boot:run
+        ./mvnw.cmd -q -DskipTests -Dspotbugs.skip=true -Djacoco.skip=true -pl modules/server-app -am install; ./mvnw.cmd -pl modules/server-app spring-boot:run
     }
     default {
         Write-Host ""
         Write-Host "  Skipping terminal start. Run the app from your IDE (IntelliJ, VS Code, etc.)."
-        Write-Host "  Entry point: src/main/java/ma/noba/NobaBackendApplication.java"
+        Write-Host "  Entry point: src/main/java/ma/nobti/NobtiBackendApplication.java"
     }
 }

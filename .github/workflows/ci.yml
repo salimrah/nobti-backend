@@ -130,7 +130,7 @@ jobs:
           scripts/release.sh deploy "$TAG"
           [ "$(docker inspect -f '{{.RestartCount}}' noba-backend)" = 0 ]
           [ "$(docker exec noba-backend id -u)" = 100 ]
-          docker exec noba-backend sh -c 'touch /app/data/media/written && test ! -w /app/noba-backend.jar'
+          docker exec noba-backend sh -c 'touch /app/data/media/written && test ! -w /app/nobti-backend.jar'
           docker exec noba-backend sha256sum /var/lib/noba/jwt-keys.json > keys
           docker stats --no-stream
 

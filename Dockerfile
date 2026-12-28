@@ -3,8 +3,8 @@ FROM eclipse-temurin:21-jre-alpine-3.24@sha256:5d7689f47d670aca766b9503a70bccc2d
 
 FROM base AS layers
 WORKDIR /build
-COPY modules/noba-app/target/noba-backend.jar noba-backend.jar
-RUN java -Djarmode=tools -jar noba-backend.jar extract --layers --destination out
+COPY modules/server-app/target/nobti-backend.jar nobti-backend.jar
+RUN java -Djarmode=tools -jar nobti-backend.jar extract --layers --destination out
 
 FROM base
 
@@ -33,4 +33,4 @@ EXPOSE 8080
 # G1 is named because Java picks a collector with long pauses in small containers.
 ENV JAVA_OPTS="-XX:MaxRAMPercentage=55.0 -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError"
 
-ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar noba-backend.jar"]
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar nobti-backend.jar"]

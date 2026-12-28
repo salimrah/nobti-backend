@@ -43,7 +43,7 @@
 
     <!-- Spring Boot main class -->
     <Match>
-        <Class name="ma.noba.NobaBackendApplication" />
+        <Class name="ma.nobti.NobtiBackendApplication" />
         <Bug pattern="DM_EXIT" />
     </Match>
 </FindBugsFilter>
