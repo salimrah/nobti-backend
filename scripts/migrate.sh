@@ -48,12 +48,7 @@ fi
 echo "==> Target: $SPRING_DATASOURCE_URL"
 echo "==> Running Flyway migrations..."
 
-./mvnw -pl modules/server-app flyway:migrate \
-    -Dflyway.url="$SPRING_DATASOURCE_URL" \
-    -Dflyway.user="$SPRING_DATASOURCE_USERNAME" \
-    -Dflyway.password="$SPRING_DATASOURCE_PASSWORD" \
-    -Dflyway.locations="filesystem:modules/server-app/src/main/resources/db/migration" \
-    -Dflyway.baselineOnMigrate=true \
-    -q
+export SPRING_DATASOURCE_URL SPRING_DATASOURCE_USERNAME SPRING_DATASOURCE_PASSWORD
+./gradlew :server-app:flywayMigrate
 
 echo "==> Migrations complete!"

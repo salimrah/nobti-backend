@@ -39,7 +39,7 @@ services:
       - redisdata-dev:/data
 
   # Optional: Run app in container for dev testing
-  # Usually you run `./mvnw spring-boot:run` directly on your machine instead
+  # Usually you run `./gradlew :server-app:bootRun` directly on your machine instead
   # Uncomment below if you want to run the app in Docker for dev
   # noba-backend:
   #   build:

@@ -69,8 +69,7 @@ case "${LAUNCH_MODE:-}" in
   terminal|mvn|spring)
     echo ""
     echo "  Starting Spring Boot from terminal..."
-    ./mvnw -q -DskipTests -Dspotbugs.skip=true -Djacoco.skip=true -pl modules/server-app -am install && \
-      ./mvnw -pl modules/server-app spring-boot:run
+    ./gradlew :server-app:bootRun
     ;;
   *)
     echo ""
