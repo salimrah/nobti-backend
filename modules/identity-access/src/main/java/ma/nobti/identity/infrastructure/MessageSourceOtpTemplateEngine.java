@@ -1,5 +1,6 @@
 package ma.nobti.identity.infrastructure;
 
+import ma.nobti.shared.domain.Brand;
 import ma.nobti.identity.domain.service.OtpTemplateEngine;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,11 +17,13 @@ import java.util.Map;
 public class MessageSourceOtpTemplateEngine implements OtpTemplateEngine {
 
     private static final Logger log = LoggerFactory.getLogger(MessageSourceOtpTemplateEngine.class);
-    private static final String FALLBACK_EN = "Your Nob\u00e1 verification code: {code}";
+    private static final String FALLBACK_EN = "Your {app} verification code: {code}";
 
     private final MessageSourceAccessor messages;
+    private final Brand brand;
 
-    public MessageSourceOtpTemplateEngine(MessageSource messageSource) {
+    public MessageSourceOtpTemplateEngine(MessageSource messageSource, Brand brand) {
+        this.brand = brand;
         this.messages = new MessageSourceAccessor(messageSource);
     }
 
@@ -34,11 +37,13 @@ public class MessageSourceOtpTemplateEngine implements OtpTemplateEngine {
             log.warn("No message found for key '{}' in locale '{}', using fallback", key, locale);
             template = FALLBACK_EN;
         }
-        return apply(template, variables);
+        return apply(template, variables, brand);
     }
 
-    static String apply(String template, Map<String, Object> variables) {
-        if (template == null || variables == null || variables.isEmpty()) return template;
+    static String apply(String template, Map<String, Object> variables, Brand brand) {
+        if (template == null) return null;
+        template = template.replace("{app}", brand.name());
+        if (variables == null) return template;
         for (Map.Entry<String, Object> entry : variables.entrySet()) {
             template = template.replace("{" + entry.getKey() + "}", String.valueOf(entry.getValue()));
         }

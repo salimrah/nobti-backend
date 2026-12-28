@@ -1,5 +1,6 @@
 package ma.nobti.identity.domain.service;
 
+import ma.nobti.shared.domain.Brand;
 import lombok.RequiredArgsConstructor;
 import ma.nobti.identity.domain.model.*;
 import ma.nobti.identity.domain.port.UserProfileProvisioningPort;
@@ -39,6 +40,7 @@ public class SignupService {
     private final HashService hashService;
     private final UserRolePort userRolePort;
     private final EmailOwnershipService emailOwnership;
+    private final Brand brand;
 
     @Transactional
     public SignupResult signup(SignupData data) {
@@ -153,7 +155,7 @@ public class SignupService {
 
     private void sendVerificationEmail(String email, String firstName, String code) {
         String name = firstName != null ? firstName : "User";
-        String subject = "Verify your Nobti account";
+        String subject = "Verify your " + brand.name() + " account";
         String body = """
                 Hi %s,
 
@@ -161,22 +163,22 @@ public class SignupService {
 
                 This code expires in 24 hours.
 
-                If you didn't create a Nobti account, please ignore this email.
-                """.formatted(name, code);
+                If you didn't create a %s account, please ignore this email.
+                """.formatted(name, code, brand.name());
 
         emails.add(email, subject, body);
     }
 
     private void sendAccountExistsEmail(String email) {
-        emails.add(email, "You already have a Nobti account", """
+        emails.add(email, "You already have a " + brand.name() + " account", """
                 Hi,
 
-                Someone tried to create a Nobti account with this email address, but there already is one.
+                Someone tried to create a %s account with this email address, but there already is one.
 
                 If it was you, log in instead. You can choose a new password with "Forgot password".
 
                 If it was not you, you can ignore this email.
-                """);
+                """.formatted(brand.name()));
     }
 
     public record SignupData(String email, String password, String firstName, String lastName) {}

@@ -1,5 +1,6 @@
 package ma.nobti.identity.domain.service;
 
+import ma.nobti.shared.domain.Brand;
 import ma.nobti.shared.domain.model.UserStatus;
 import lombok.RequiredArgsConstructor;
 import ma.nobti.identity.domain.model.User;
@@ -32,6 +33,7 @@ public class PasswordResetService {
     private final HashService hashService;
     private final TokenPort tokens;
     private final EmailOwnershipService emailOwnership;
+    private final Brand brand;
 
     @Transactional
     public void requestReset(String email) {
@@ -97,7 +99,7 @@ public class PasswordResetService {
     }
 
     private void sendResetEmail(String email, String token) {
-        String subject = "Reset your Nobti password";
+        String subject = "Reset your " + brand.name() + " password";
         String body = """
                 You requested a password reset.
 

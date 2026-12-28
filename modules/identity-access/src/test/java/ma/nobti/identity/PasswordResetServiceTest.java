@@ -1,5 +1,6 @@
 package ma.nobti.identity;
 
+import ma.nobti.shared.domain.Brand;
 import ma.nobti.shared.domain.event.EventBus;
 import ma.nobti.identity.domain.service.EmailOwnershipService;
 import ma.nobti.identity.domain.model.CredentialPassword;
@@ -46,7 +47,7 @@ class PasswordResetServiceTest {
     void setUp() {
         service = new PasswordResetService(users, credentialPasswords, verificationChallenges,
                 passwordHasher, passwordPolicy, emails, auditService, hashService, tokens,
-                new EmailOwnershipService(users, credentialPasswords, eventBus));
+                new EmailOwnershipService(users, credentialPasswords, eventBus), new Brand("TestName"));
     }
 
     @Test

@@ -1,5 +1,6 @@
 package ma.nobti.packagegift;
 
+import ma.nobti.shared.domain.Brand;
 import ma.nobti.packagegift.application.dto.PurchaseGiftCardRequest;
 import ma.nobti.packagegift.application.service.GiftCardApplicationService;
 import ma.nobti.packagegift.domain.model.GiftCard;
@@ -40,7 +41,7 @@ class GiftCardApplicationServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new GiftCardApplicationService(giftCardRepository, paymentPort);
+        service = new GiftCardApplicationService(giftCardRepository, paymentPort, new Brand("TestName"));
     }
 
     private GiftCardPaymentPort.VerifiedPayment payment(
@@ -141,7 +142,7 @@ class GiftCardApplicationServiceTest {
 
         var response = service.purchaseGiftCard(buyerId, request(new BigDecimal("100.00"), txId));
 
-        assertThat(response.getCode()).startsWith("NOBTI-");
+        assertThat(response.getCode()).startsWith("TESTNAME-");
         assertThat(response.getBuyerId()).isEqualTo(buyerId.toString());
         assertThat(response.getAmount()).isEqualByComparingTo("100.00");
         assertThat(response.getCurrency()).isEqualTo("MAD");

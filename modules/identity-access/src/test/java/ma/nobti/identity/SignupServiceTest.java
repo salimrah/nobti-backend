@@ -1,5 +1,6 @@
 package ma.nobti.identity;
 
+import ma.nobti.shared.domain.Brand;
 import ma.nobti.identity.domain.service.EmailOwnershipService;
 import ma.nobti.identity.domain.model.User;
 import ma.nobti.identity.domain.model.CredentialPassword;
@@ -55,7 +56,7 @@ class SignupServiceTest {
         service = new SignupService(users, credentialPasswords, passwordHasher, passwordPolicy,
                 verificationChallenges, emails, auditService, eventBus,
                 userProfileProvisioning, hashService, userRolePort,
-                new EmailOwnershipService(users, credentialPasswords, eventBus));
+                new EmailOwnershipService(users, credentialPasswords, eventBus), new Brand("TestName"));
     }
 
     @Test
@@ -96,7 +97,7 @@ class SignupServiceTest {
         assertThat(result.email()).isEqualTo("taken@example.com");
         assertThat(result.emailVerified()).isFalse();
         verify(passwordHasher).hash("Str0ng!Pass");
-        verify(emails).add(eq("taken@example.com"), eq("You already have a Nobti account"), anyString());
+        verify(emails).add(eq("taken@example.com"), eq("You already have a TestName account"), anyString());
         verify(users, never()).save(any());
     }
 

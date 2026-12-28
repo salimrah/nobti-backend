@@ -1,5 +1,6 @@
 package ma.nobti.admin.application.service;
 
+import ma.nobti.shared.domain.Brand;
 import ma.nobti.admin.application.dto.AdminAccountView;
 import ma.nobti.admin.application.dto.AdminApiKeyView;
 import ma.nobti.admin.application.dto.BulkActionResult;
@@ -53,6 +54,7 @@ public class AdminService {
     private final AdminInsightsPort adminInsightsPort;
     private final ProviderDocumentPort providerDocuments;
     private final ApiKeyRepository apiKeys;
+    private final Brand brand;
     private static final java.security.SecureRandom RANDOM = new java.security.SecureRandom();
 
     public AdminService(AdminIdentityPort adminIdentityPort, AdminQueuePort adminQueuePort,
@@ -61,7 +63,8 @@ public class AdminService {
                         AdminPaymentPort adminPaymentPort, AdminRolePort adminRolePort,
                         AdminInsightsPort adminInsightsPort,
                         ProviderDocumentPort providerDocuments,
-                        ApiKeyRepository apiKeys) {
+                        ApiKeyRepository apiKeys, Brand brand) {
+        this.brand = brand;
         this.adminIdentityPort = adminIdentityPort;
         this.adminQueuePort = adminQueuePort;
         this.adminUserPort = adminUserPort;
@@ -525,7 +528,8 @@ public class AdminService {
         }
         byte[] raw = new byte[32];
         RANDOM.nextBytes(raw);
-        String plaintext = "nobti_" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
+        String plaintext = brand.codePrefix().toLowerCase(java.util.Locale.ROOT) + "_"
+                + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
         ApiKey key = new ApiKey();
         key.setKeyHash(org.apache.commons.codec.digest.DigestUtils.sha256Hex(plaintext));
         key.setOwner(owner);

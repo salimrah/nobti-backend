@@ -1,5 +1,6 @@
 package ma.nobti.identity.domain.service;
 
+import ma.nobti.shared.domain.Brand;
 import ma.nobti.identity.domain.model.UserTotpSecret;
 import ma.nobti.identity.domain.repository.UserTotpSecretRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,7 +33,7 @@ class TotpServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new TotpService(secrets);
+        service = new TotpService(secrets, new Brand("TestName"));
         lenient().when(secrets.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
     }
 
@@ -47,7 +48,7 @@ class TotpServiceTest {
         assertThat(setup.otpauthUri())
                 .startsWith("otpauth://totp/")
                 .contains("secret=" + setup.secret())
-                .contains("issuer=");
+                .contains("issuer=TestName");
     }
 
     @Test

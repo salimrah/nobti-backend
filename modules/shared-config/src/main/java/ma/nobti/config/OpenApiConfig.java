@@ -1,5 +1,6 @@
 package ma.nobti.config;
 
+import ma.nobti.shared.domain.Brand;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Contact;
 import io.swagger.v3.oas.models.info.Info;
@@ -13,15 +14,15 @@ import org.springframework.context.annotation.Configuration;
 public class OpenApiConfig {
 
     @Bean
-    public OpenAPI nobaOpenAPI() {
+    public OpenAPI openApi(Brand brand) {
         String securitySchemeName = "BearerAuth";
 
         return new OpenAPI()
                 .info(new Info()
-                        .title("Nobti API")
+                        .title(brand.name() + " API")
                         .description("Queue management and provider discovery API")
                         .version("1.0.0")
-                        .contact(new Contact().name("Nobti Team"))
+                        .contact(new Contact().name(brand.name() + " Team"))
                         .license(new License().name("MIT").url("https://opensource.org/licenses/MIT")))
                 .addSecurityItem(new SecurityRequirement().addList(securitySchemeName))
                 .components(new io.swagger.v3.oas.models.Components()

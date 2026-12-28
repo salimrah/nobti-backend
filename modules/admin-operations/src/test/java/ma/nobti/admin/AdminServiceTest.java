@@ -1,5 +1,6 @@
 package ma.nobti.admin;
 
+import ma.nobti.shared.domain.Brand;
 import ma.nobti.admin.application.dto.BulkUserActionRequest;
 import ma.nobti.admin.application.dto.CreateAdminRequest;
 import ma.nobti.admin.application.service.AdminAuditService;
@@ -61,7 +62,7 @@ class AdminServiceTest {
     @BeforeEach
     void setUp() {
         service = new AdminService(identity, queues, users, providers, directory, audit, payments, roles,
-                insights, providerDocuments, apiKeys);
+                insights, providerDocuments, apiKeys, new Brand("TestName"));
     }
 
     @Test
