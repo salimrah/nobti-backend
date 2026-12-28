@@ -36,7 +36,7 @@ class LoyaltyAwardIntegrationTest extends AbstractIntegrationTest {
         eventBus.publish(new ClientServiceCompletedEvent(providerId, userId, UUID.randomUUID(), null));
 
         await().atMost(Duration.ofSeconds(20)).until(() -> jdbc.queryForObject(
-                "select count(*) from event_task where payload like ?", Long.class, "%" + userId + "%") == 0);
+                "select count(*) from event_task where handler = 'loyalty-points' and payload like ?", Long.class, "%" + userId + "%") == 0);
         assertThat(points.findByUserIdAndProviderId(userId, providerId))
                 .hasValueSatisfying(p -> assertThat(p.getTotalPoints()).isEqualTo(perVisit));
     }
