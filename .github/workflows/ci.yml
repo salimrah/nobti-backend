@@ -79,8 +79,82 @@ jobs:
         env:
           TESTCONTAINERS_RYUK_DISABLED: "true"
 
+  image:
+    name: Image starts on empty volumes
+    needs: secret-scan
+    runs-on: ubuntu-latest
+    env:
+      COMPOSE_FILE: docker-compose.prod.yml
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Build JAR
+        run: ./mvnw -B -ntp clean package -DskipTests
+
+      - name: Build images
+        run: |
+          docker build -t noba-backend:latest .
+          docker compose build migration
+        env:
+          DB_USER: noba
+          DB_PASSWORD: ci-only
+          REDIS_PASSWORD: ci-only
+
+      - name: Settings that only exist for this run
+        run: |
+          {
+            echo "DB_USER=noba"
+            echo "DB_PASSWORD=$(openssl rand -hex 16)"
+            echo "REDIS_PASSWORD=$(openssl rand -hex 16)"
+            echo "SECURITY_PII_SECRET_B64=$(openssl rand -base64 32)"
+            echo "JWT_ISSUER=https://ci.example.com"
+          } > .env
+
+      - name: Migrate and start
+        run: |
+          docker compose run --rm migration
+          docker compose up -d noba-backend
+
+      - name: Check the running application
+        run: |
+          set -euo pipefail
+          healthy() {
+            for _ in $(seq 60); do
+              [ "$(docker inspect -f '{{.State.Health.Status}}' noba-backend)" = healthy ] && return
+              sleep 5
+            done
+            echo "not healthy in time"; return 1
+          }
+          healthy
+          [ "$(docker inspect -f '{{.RestartCount}}' noba-backend)" = 0 ]
+          [ "$(docker exec noba-backend id -u)" = 100 ]
+          ./scripts/smoke-test.sh http://localhost:8080 10
+          docker exec noba-backend sh -c 'touch /app/data/media/written && test ! -w /app/noba-backend.jar'
+          keys=$(docker exec noba-backend sha256sum /var/lib/noba/jwt-keys.json)
+          docker stats --no-stream
+
+          # Stops in time by itself (143), without being killed (137), and keeps its data.
+          docker compose stop noba-backend
+          [ "$(docker inspect -f '{{.State.ExitCode}}' noba-backend)" = 143 ]
+          docker compose up -d --force-recreate noba-backend
+          healthy
+          [ "$(docker exec noba-backend sha256sum /var/lib/noba/jwt-keys.json)" = "$keys" ]
+          docker exec noba-backend test -f /app/data/media/written
+          docker history noba-backend:latest --format '{{.Size}}  {{.CreatedBy}}' | head -8
+
+      - name: Logs
+        if: failure()
+        run: docker compose logs --tail 200
+
   docker:
-    needs: build
+    needs: [build, image]
     runs-on: ubuntu-latest
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
     

@@ -15,6 +15,9 @@ services:
     image: ${DOCKER_IMAGE:-noba-backend}:latest
     container_name: noba-backend
     restart: unless-stopped
+    mem_limit: 1792m
+    # Lets running requests and background work finish; Docker kills after 10 seconds by default.
+    stop_grace_period: 60s
     ports:
       - "${APP_PORT:-8080}:8080"
     environment:
@@ -84,6 +87,8 @@ services:
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-}
     volumes:
       - jwtdata:/var/lib/noba
+      # User uploads (avatars, portfolio, verification documents).
+      - mediadata:/app/data/media
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health/readiness || exit 1"]
       interval: 30s
@@ -93,4 +98,6 @@ services:
 
 volumes:
   jwtdata:
+    driver: local
+  mediadata:
     driver: local
