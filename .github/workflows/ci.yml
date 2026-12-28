@@ -109,6 +109,10 @@ jobs:
           docker rmi "noba-backend:$tag" "noba-backend-migration:$tag"
           mkdir "$RUNNER_TEMP/server"
           tar xzf "$archive" -C "$RUNNER_TEMP/server"
+          # Some GitHub machines have a program of their own on 127.0.0.2:443, so Caddy cannot have the
+          # port on all addresses here. Only the drill needs this; a server publishes it for everyone.
+          sed -i 's/"443:443"/"127.0.0.1:443:443"/' "$RUNNER_TEMP/server/docker-compose.prod.yml"
+          grep -q '"127.0.0.1:443:443"' "$RUNNER_TEMP/server/docker-compose.prod.yml"
           echo "TAG=$tag" >> "$GITHUB_ENV"
           echo "ARCHIVE=$archive" >> "$GITHUB_ENV"
           echo "SERVER=$RUNNER_TEMP/server" >> "$GITHUB_ENV"
@@ -226,6 +230,7 @@ jobs:
           start=$SECONDS
           mkdir new-server && cd new-server
           tar xzf "$ARCHIVE"
+          sed -i 's/"443:443"/"127.0.0.1:443:443"/' docker-compose.prod.yml
           scripts/restore.sh files "$RUNNER_TEMP"/elsewhere/files/*.age "$RUNNER_TEMP/private-key"
           scripts/restore.sh db "$RUNNER_TEMP"/elsewhere/db/*.age "$RUNNER_TEMP/private-key"
           scripts/release.sh deploy "$TAG"
