@@ -1,28 +1,18 @@
-#!/usr/bin/env zsh
+#!/usr/bin/env bash
 set -euo pipefail
+cd "$(dirname "$0")/../.."
 
 echo "=== 1. Starting Docker services (PostgreSQL + Redis) ==="
 if ! docker ps >/dev/null 2>&1; then
-  open -a Docker
+  echo "   Starting Docker daemon..."
+  sudo systemctl start docker
   echo "   Waiting for Docker to be ready..."
   until docker ps >/dev/null 2>&1; do
     sleep 2
   done
 fi
-# The local stack is broker-less: modules use the in-process event bus.
-# Pass --broker (or set EVENT_BUS_RABBITMQ_ENABLED=true) when testing the
-# RabbitMQ transport or running more than one app instance.
-LAUNCH_MODE="${1:-}"
-if [[ "$LAUNCH_MODE" == "--broker" ]]; then
-  docker compose -f docker-compose.dev.yml -f docker-compose.broker.yml --profile broker up -d
-  export EVENT_BUS_RABBITMQ_ENABLED="${EVENT_BUS_RABBITMQ_ENABLED:-true}"
-  echo "   PostgreSQL + Redis + RabbitMQ started (EVENT_BUS_RABBITMQ_ENABLED=$EVENT_BUS_RABBITMQ_ENABLED)."
-  shift
-else
-  docker compose -f docker-compose.dev.yml up -d
-  export EVENT_BUS_RABBITMQ_ENABLED="${EVENT_BUS_RABBITMQ_ENABLED:-false}"
-  echo "   PostgreSQL + Redis started (in-process events, no broker)."
-fi
+docker compose -f docker/docker-compose.dev.yml up -d
+echo "   PostgreSQL + Redis started."
 
 echo "=== 2. Waiting for Postgres health check ==="
 until docker exec noba-postgres-dev pg_isready -U postgres >/dev/null 2>&1; do
@@ -44,19 +34,20 @@ elif [[ -s "$HOME/.sdkman/bin/sdkman-init.sh" ]]; then
     sdk use java 21-tem
   fi
   set -u
-elif [[ -d "/opt/homebrew/Cellar/openjdk@21" ]]; then
-  export JAVA_HOME=$(ls -d /opt/homebrew/Cellar/openjdk@21/*/libexec/openjdk.jdk/Contents/Home | tail -1)
-  export PATH="$JAVA_HOME/bin:$PATH"
+elif command -v update-java-alternatives &>/dev/null; then
+  JAVA_HOME=$(update-java-alternatives -l | grep "21" | awk '{print $3}')
+  if [[ -n "$JAVA_HOME" ]]; then
+    export JAVA_HOME
+    export PATH="$JAVA_HOME/bin:$PATH"
+  fi
 fi
 echo "   Java: $(java -version 2>&1 | head -1)"
 echo "   JAVA_HOME: $JAVA_HOME"
 
-# Show login codes from the test SMS/email providers in the local log.
-export LOG_MESSAGE_BODIES="${LOG_MESSAGE_BODIES:-true}"
-
 echo "=== 4. Starting Spring Boot ==="
 echo ""
-if [[ -z "${LAUNCH_MODE:-}" ]]; then
+LAUNCH_MODE="${1:-}"
+if [[ -z "$LAUNCH_MODE" ]]; then
   echo -n "  Do you want to run the app from your IDE or from the terminal? [y/N]: "
   read -r response
   case "$response" in
@@ -64,7 +55,7 @@ if [[ -z "${LAUNCH_MODE:-}" ]]; then
     *) LAUNCH_MODE="ide" ;;
   esac
 fi
-case "${LAUNCH_MODE:-}" in
+case "$LAUNCH_MODE" in
   terminal|mvn|spring)
     echo ""
     echo "  Starting Spring Boot from terminal..."
@@ -74,6 +65,6 @@ case "${LAUNCH_MODE:-}" in
   *)
     echo ""
     echo "  Skipping terminal start. Run the app from your IDE (IntelliJ, VS Code, etc.)."
-    echo "  Entry point: src/main/java/ma/nobti/NobtiBackendApplication.java"
+    echo "  Entry point: modules/server-app/src/main/java/ma/nobti/NobtiBackendApplication.java"
     ;;
 esac

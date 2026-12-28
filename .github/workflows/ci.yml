@@ -341,6 +341,7 @@ jobs:
         uses: docker/build-push-action@v5
         with:
           context: .
+          file: docker/Dockerfile
           push: true
           tags: ${{ secrets.DOCKERHUB_USERNAME }}/noba-backend:${{ github.sha }}
           cache-from: type=gha
@@ -350,6 +351,6 @@ jobs:
         uses: docker/build-push-action@v5
         with:
           context: .
-          file: Dockerfile.migrate
+          file: docker/Dockerfile.migrate
           push: true
           tags: ${{ secrets.DOCKERHUB_USERNAME }}/noba-backend-migration:${{ github.sha }}

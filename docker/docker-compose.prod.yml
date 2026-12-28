@@ -1,6 +1,9 @@
 # Production — Full Stack
 # Use when: Fresh VPS with no existing PostgreSQL or Redis
 #
+# On the server this file is next to .env, not in docker/ (see scripts/package-release.sh).
+# Paths start at the project directory; in the repository add "--project-directory .".
+#
 # Release:  scripts/release.sh deploy <tag>   (build it with scripts/package-release.sh)
 # Return:   scripts/release.sh rollback
 # Stop:   docker compose -f docker-compose.prod.yml down
@@ -211,7 +214,7 @@ services:
     mem_limit: 512m
     build:
       context: .
-      dockerfile: Dockerfile.migrate
+      dockerfile: docker/Dockerfile.migrate
     environment:
       # The migration image is Flyway, not Spring: it reads FLYWAY_*.
       FLYWAY_URL: jdbc:postgresql://postgres:5432/noba

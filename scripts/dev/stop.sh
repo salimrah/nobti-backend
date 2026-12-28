@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
+cd "$(dirname "$0")/../.."
 
-COMPOSE_FILE="docker-compose.dev.yml"
+COMPOSE_FILE="docker/docker-compose.dev.yml"
 
 if [ ! -f "$COMPOSE_FILE" ]; then
   echo "Error: $COMPOSE_FILE not found in $(pwd)"
