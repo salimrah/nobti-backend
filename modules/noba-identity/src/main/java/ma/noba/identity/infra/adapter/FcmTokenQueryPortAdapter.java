@@ -1,5 +1,6 @@
 package ma.noba.identity.infra.adapter;
 
+import org.springframework.transaction.annotation.Transactional;
 import ma.noba.identity.domain.repository.DeviceRepository;
 import ma.noba.shared.domain.port.FcmTokenQueryPort;
 import org.springframework.stereotype.Component;
@@ -24,6 +25,7 @@ public class FcmTokenQueryPortAdapter implements FcmTokenQueryPort {
     }
 
     @Override
+    @Transactional
     public void invalidateToken(String fcmToken) {
         deviceRepository.findByFcmToken(fcmToken)
                 .ifPresent(d -> deviceRepository.deleteByUserIdAndFcmToken(d.getUser().getId(), fcmToken));

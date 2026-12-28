@@ -1,5 +1,6 @@
 package ma.noba.config;
 
+import ma.noba.shared.domain.exception.MessageNotSentException;
 import ma.noba.shared.domain.exception.ErrorCode;
 import io.sentry.Sentry;
 import io.sentry.SentryLevel;
@@ -94,6 +95,14 @@ public class GlobalExceptionHandler {
         );
         HttpStatus status = ex.getErrorCode() == ErrorCode.PROVIDER_ALREADY_EXISTS ? HttpStatus.CONFLICT : HttpStatus.BAD_REQUEST;
         return ResponseEntity.status(status).body(response);
+    }
+
+    @ExceptionHandler(MessageNotSentException.class)
+    public ResponseEntity<ErrorResponse> handleMessageNotSent(MessageNotSentException ex) {
+        log.error("Message provider failed", ex.getCause());
+        captureSentry(ex, SentryLevel.ERROR);
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(ErrorResponse.of("MESSAGE_NOT_SENT", ex.getMessage(), null));
     }
 
     @ExceptionHandler(IllegalStateException.class)

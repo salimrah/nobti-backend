@@ -1,5 +1,7 @@
 package ma.noba.queue.infra;
 
+import java.time.ZoneOffset;
+import java.time.LocalDate;
 import ma.noba.queue.domain.port.service.QueueNotificationPort;
 import org.quartz.Job;
 import org.quartz.JobDataMap;
@@ -31,9 +33,14 @@ public class TurnReminderJob implements Job {
         log.info("Firing turn reminder for client {} at provider {}, position {}", clientId, providerId, position);
 
         try {
-            notificationPort.notifyEstimatedWait(clientId, providerId, position);
+            notificationPort.notifyEstimatedWait(clientId, providerId, position, reference(providerId));
         } catch (Exception e) {
             log.error("Failed to send turn reminder for client {}", clientId, e);
         }
+    }
+
+    /** Shared with {@link ReminderSafetyNet}: only one of them reminds a client, once a day per provider. */
+    static String reference(UUID providerId) {
+        return "reminder:" + providerId + ":" + LocalDate.now(ZoneOffset.UTC);
     }
 }

@@ -68,7 +68,8 @@ public class ReminderSafetyNet {
                     if (!queueService.markNotified(member.getQueue().getProviderId(), member.getId())) {
                         continue;
                     }
-                    notificationPort.notifyEstimatedWait(member.getClientId(), member.getQueue().getProviderId(), member.getPosition());
+                    notificationPort.notifyEstimatedWait(member.getClientId(), member.getQueue().getProviderId(), member.getPosition(),
+                            TurnReminderJob.reference(member.getQueue().getProviderId()));
                     log.info("Safety net: sent reminder to client {} (position {}, estimated start {})",
                             member.getClientId(), member.getPosition(), member.getEstimatedStartTime());
                 } catch (Exception e) {

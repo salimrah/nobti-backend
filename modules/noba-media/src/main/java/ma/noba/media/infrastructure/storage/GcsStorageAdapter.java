@@ -1,5 +1,6 @@
 package ma.noba.media.infrastructure.storage;
 
+import com.google.cloud.http.HttpTransportOptions;
 import ma.noba.media.application.storage.StorageProperties;
 
 import com.google.cloud.storage.Acl;
@@ -33,7 +34,9 @@ public class GcsStorageAdapter implements StoragePort {
         if (bucket == null || bucket.isBlank()) {
             throw new IllegalStateException("storage.gcs.bucket must be set when storage.provider=gcs");
         }
-        this.storage = StorageOptions.getDefaultInstance().getService();
+        this.storage = StorageOptions.newBuilder()
+                .setTransportOptions(HttpTransportOptions.newBuilder().setConnectTimeout(5_000).setReadTimeout(15_000).build())
+                .build().getService();
         log.info("GCS media storage bucket {}", bucket);
     }
 

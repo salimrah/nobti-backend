@@ -32,7 +32,7 @@ public class SmtpEmailSender implements EmailSender {
             helper.setText(body, body.trim().startsWith("<"));
             mailSender.send(message);
         } catch (Exception e) {
-            throw new RuntimeException("Failed to send email to " + to, e);
+            throw new RuntimeException("Failed to send the email", e);
         }
     }
 }

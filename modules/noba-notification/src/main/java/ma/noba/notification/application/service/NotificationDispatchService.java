@@ -1,5 +1,6 @@
 package ma.noba.notification.application.service;
 
+import org.springframework.transaction.support.TransactionTemplate;
 import lombok.RequiredArgsConstructor;
 import ma.noba.notification.domain.model.Notification;
 import ma.noba.notification.domain.model.NotificationDelivery;
@@ -12,12 +13,8 @@ import ma.noba.notification.domain.port.NotificationDeliveryRepository;
 import ma.noba.notification.domain.port.NotificationEventRepository;
 import ma.noba.notification.domain.port.NotificationRepository;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -32,61 +29,78 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class NotificationDispatchService {
 
-    private static final Logger log = LoggerFactory.getLogger(NotificationDispatchService.class);
     private static final int MAX_ATTEMPTS = 3;
-    private static final int BATCH_SIZE = 50;
+    /** Shorter than the scheduler lock. */
+    private static final Duration MAX_RUN = Duration.ofMinutes(1);
+    /** Longer than any single send takes. */
+    private static final Duration LEASE = Duration.ofMinutes(2);
 
     private final NotificationRepository notifications;
     private final NotificationDeliveryRepository deliveries;
     private final NotificationEventRepository events;
     private final List<NotificationChannelPort> channels;
+    private final TransactionTemplate transaction;
 
     @Scheduled(fixedDelayString = "${notification.dispatch.poll-interval-ms:5000}")
     @SchedulerLock(name = "notification-dispatch", lockAtMostFor = "2m", lockAtLeastFor = "1s")
-    @Transactional
     public void dispatchDue() {
-        List<NotificationDelivery> due = deliveries.findDue(Instant.now(), PageRequest.of(0, BATCH_SIZE));
-        if (due.isEmpty()) {
+        Instant end = Instant.now().plus(MAX_RUN);
+        while (Instant.now().isBefore(end)) {
+            NotificationDelivery delivery = transaction.execute(status -> claimNext());
+            if (delivery == null) {
+                return;
+            }
+            dispatch(delivery);
+        }
+    }
+
+    private NotificationDelivery claimNext() {
+        return deliveries.lockNextDue(Instant.now()).map(delivery -> {
+            delivery.markSending(Instant.now().plus(LEASE));
+            return deliveries.saveDelivery(delivery);
+        }).orElse(null);
+    }
+
+    /** Sends without a transaction, then saves the result at once: a crash can repeat this message only. */
+    private void dispatch(NotificationDelivery delivery) {
+        Notification notification = notifications.findById(delivery.getNotificationId()).orElse(null);
+        if (notification == null) {
+            delivery.markSuppressed("NOTIFICATION_MISSING", "notification not found");
+            transaction.executeWithoutResult(status -> deliveries.saveDelivery(delivery));
             return;
         }
-        log.debug("Dispatching {} notifications", due.size());
-
-        for (NotificationDelivery delivery : due) {
-            Notification notification = notifications.findById(delivery.getNotificationId()).orElse(null);
-            if (notification == null) {
-                delivery.markSuppressed("NOTIFICATION_MISSING", "notification not found");
-                deliveries.saveDelivery(delivery);
-                continue;
-            }
-
-            NotificationChannelPort adapter = channels.stream()
-                    .filter(c -> c.channel() == delivery.getChannel())
-                    .findFirst()
-                    .orElse(null);
-            if (adapter == null) {
-                delivery.markFailed("NO_ADAPTER", "no adapter for channel " + delivery.getChannel(), null);
-                deliveries.saveDelivery(delivery);
-                events.record(NotificationEvent.of(delivery.getNotificationId(), delivery.getId(),
-                        NotificationEventType.FAILED, Map.of("reason", "NO_ADAPTER")));
-                refreshStatus(notification);
-                continue;
-            }
-
-            delivery.markSending();
-            long startedAt = System.nanoTime();
+        NotificationChannelPort adapter = channels.stream()
+                .filter(c -> c.channel() == delivery.getChannel())
+                .findFirst()
+                .orElse(null);
+        NotificationDeliveryException failure = null;
+        long startedAt = System.nanoTime();
+        if (adapter != null) {
             try {
                 adapter.send(notification, delivery);
-                delivery.markSent(null, elapsedMs(startedAt));
+            } catch (NotificationDeliveryException e) {
+                failure = e;
+            } catch (Exception e) {
+                failure = new NotificationDeliveryException(false, true, e.getMessage(), e);
+            }
+        }
+        int elapsedMs = elapsedMs(startedAt);
+        NotificationDeliveryException result = failure;
+        transaction.executeWithoutResult(status -> {
+            if (adapter == null) {
+                delivery.markFailed("NO_ADAPTER", "no adapter for channel " + delivery.getChannel(), null);
+                events.record(NotificationEvent.of(delivery.getNotificationId(), delivery.getId(),
+                        NotificationEventType.FAILED, Map.of("reason", "NO_ADAPTER")));
+            } else if (result != null) {
+                handleFailure(delivery, result);
+            } else {
+                delivery.markSent(null, elapsedMs);
                 events.record(NotificationEvent.of(delivery.getNotificationId(), delivery.getId(),
                         NotificationEventType.SENT, Map.of("channel", delivery.getChannel().name())));
-            } catch (NotificationDeliveryException e) {
-                handleFailure(delivery, e);
-            } catch (Exception e) {
-                handleFailure(delivery, new NotificationDeliveryException(false, true, e.getMessage(), e));
             }
             deliveries.saveDelivery(delivery);
-            refreshStatus(notification);
-        }
+            notifications.findById(notification.getId()).ifPresent(this::refreshStatus);
+        });
     }
 
     private void handleFailure(NotificationDelivery delivery, NotificationDeliveryException e) {

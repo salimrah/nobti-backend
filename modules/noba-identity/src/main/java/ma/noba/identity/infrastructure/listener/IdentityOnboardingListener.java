@@ -1,5 +1,6 @@
 package ma.noba.identity.infrastructure.listener;
 
+import org.springframework.transaction.event.TransactionPhase;
 import ma.noba.identity.domain.model.User;
 import ma.noba.identity.domain.repository.UserRepository;
 import ma.noba.shared.domain.event.UserOnboardingCompletedEvent;
@@ -7,10 +8,9 @@ import ma.noba.shared.domain.model.OnboardingStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionalEventListener;
 
+/** Writes in the transaction of the event, so both are saved or neither. */
 @Component
 public class IdentityOnboardingListener {
 
@@ -22,8 +22,7 @@ public class IdentityOnboardingListener {
         this.userRepository = userRepository;
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    @TransactionalEventListener
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void onUserOnboardingCompleted(UserOnboardingCompletedEvent event) {
         userRepository.findById(event.getUserId()).ifPresentOrElse(user -> {
             user.setOnboardingStatus(OnboardingStatus.COMPLETED);

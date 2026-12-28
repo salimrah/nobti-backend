@@ -11,7 +11,6 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
-import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -48,15 +47,10 @@ public interface JpaNotificationDeliveryRepository
             "group by d.channel, d.status")
     List<Object[]> statsForDedupePrefix(@Param("prefix") String prefix);
 
-    @Query("select d from NotificationDelivery d " +
-            "where d.status in :statuses and d.nextAttemptAt is not null and d.nextAttemptAt <= :now " +
-            "order by d.nextAttemptAt asc")
-    List<NotificationDelivery> findDueByStatuses(@Param("statuses") Collection<DeliveryStatus> statuses,
-                                                 @Param("now") Instant now,
-                                                 Pageable pageable);
-
+    /** A delivery is SENDING and due again when the server stopped before its result was saved. */
     @Override
-    default List<NotificationDelivery> findDue(Instant now, Pageable pageable) {
-        return findDueByStatuses(List.of(DeliveryStatus.QUEUED, DeliveryStatus.FAILED), now, pageable);
-    }
+    @Query(value = "select * from notification_delivery " +
+            "where status in ('QUEUED', 'FAILED', 'SENDING') and next_attempt_at <= :now " +
+            "order by next_attempt_at limit 1 for update skip locked", nativeQuery = true)
+    java.util.Optional<NotificationDelivery> lockNextDue(@Param("now") Instant now);
 }

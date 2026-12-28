@@ -22,6 +22,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+import static org.mockito.ArgumentMatchers.eq;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -111,8 +112,8 @@ class QueueWaitlistApplicationServiceTest {
         assertThat(first.getStatus()).isEqualTo(QueueWaitlistStatus.NOTIFIED);
         assertThat(first.getNotifiedAt()).isNotNull();
         assertThat(second.getStatus()).isEqualTo(QueueWaitlistStatus.WAITING);
-        verify(notificationPort).notifyWaitlistOpen(first.getClientId(), providerId);
-        verify(notificationPort, never()).notifyWaitlistOpen(second.getClientId(), providerId);
+        verify(notificationPort).notifyWaitlistOpen(eq(first.getClientId()), eq(providerId), any());
+        verify(notificationPort, never()).notifyWaitlistOpen(eq(second.getClientId()), eq(providerId), any());
     }
 
     @Test

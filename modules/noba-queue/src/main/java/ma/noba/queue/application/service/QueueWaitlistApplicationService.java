@@ -106,7 +106,7 @@ public class QueueWaitlistApplicationService {
             entry.markNotified();
             waitlistRepository.save(entry);
             try {
-                notificationPort.notifyWaitlistOpen(entry.getClientId(), providerId);
+                notificationPort.notifyWaitlistOpen(entry.getClientId(), providerId, String.valueOf(entry.getId()));
             } catch (Exception e) {
                 log.warn("Waitlist notification failed for client {} at provider {}: {}",
                         entry.getClientId(), providerId, e.getMessage());

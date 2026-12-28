@@ -122,15 +122,36 @@ class QueueRegressionTest extends RegressionTestSupport {
             // The first call starts serving client 1, the next ones each complete a visit.
             created(call("POST", "/api/v1/queues/providers/self/next", provider.token(), null));
 
-            assertThat(count("select count(*) from user_service_history where provider_id = ?", provider.id()))
-                    .isEqualTo(visits);
-            assertThat(count("select coalesce(sum(total_served), 0) from queue_analytics_snapshot where provider_id = ?",
-                    provider.id())).isEqualTo(visits);
+            int expected = visits;
+            eventually(() -> {
+                assertThat(count("select count(*) from user_service_history where provider_id = ?", provider.id()))
+                        .isEqualTo(expected);
+                assertThat(count("select coalesce(sum(total_served), 0) from queue_analytics_snapshot "
+                        + "where provider_id = ?", provider.id())).isEqualTo(expected);
+            });
         }
 
         jdbc.update("update queue_member set created_at = created_at - interval '20 minutes' where client_id = ?", first.id());
         String insights = created(call("GET", "/api/v1/providers/" + provider.id() + "/wait-insights",
                 provider.token(), null)).body();
         assertThat(insights).contains("\"totalDataPoints\":2", "\"averageWaitMinutes\":10.0");
+    }
+
+    @Test
+    void everyVisitGetsItsOwnTurnNotice() {
+        TestProvider provider = newProvider();
+        TestUser client = newUser();
+
+        for (int visit = 0; visit < 2; visit++) {
+            created(join(provider, client));
+            // Starts the visit, then completes it.
+            created(call("POST", "/api/v1/queues/providers/self/next", provider.token(), null));
+            created(call("POST", "/api/v1/queues/providers/self/next", provider.token(), null));
+        }
+
+        // The client has no device, so the push ends as suppressed.
+        eventually(() -> assertThat(count("select count(*) from notification n join notification_delivery d "
+                + "on d.notification_id = n.id where n.user_id = ? and n.type = 'queue.turn_start' "
+                + "and d.channel = 'PUSH' and d.status = 'SUPPRESSED'", client.id())).isEqualTo(2));
     }
 }

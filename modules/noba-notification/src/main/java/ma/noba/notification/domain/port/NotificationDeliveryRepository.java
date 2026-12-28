@@ -16,7 +16,8 @@ public interface NotificationDeliveryRepository {
 
     List<NotificationDelivery> findByNotificationId(UUID notificationId);
 
-    List<NotificationDelivery> findDue(Instant now, Pageable pageable);
+    /** Locks the next due delivery, skipping those another instance has locked. Needs a transaction. */
+    java.util.Optional<NotificationDelivery> lockNextDue(Instant now);
 
     java.util.Optional<NotificationDelivery> findById(UUID id);
 

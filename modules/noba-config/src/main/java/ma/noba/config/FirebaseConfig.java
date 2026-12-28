@@ -31,6 +31,8 @@ public class FirebaseConfig {
         try (InputStream key = serviceAccountKey(credentialsB64)) {
             return FirebaseApp.initializeApp(FirebaseOptions.builder()
                     .setCredentials(GoogleCredentials.fromStream(key))
+                    .setConnectTimeout(5_000)
+                    .setReadTimeout(10_000)
                     .build());
         }
     }

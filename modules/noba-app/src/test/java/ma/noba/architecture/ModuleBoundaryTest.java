@@ -1,5 +1,6 @@
 package ma.noba.architecture;
 
+import org.springframework.transaction.event.TransactionPhase;
 import java.util.List;
 import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.annotation.Transactional;
@@ -143,7 +144,8 @@ class ModuleBoundaryTest {
     }
 
     private static boolean joinsTheFinishedTransaction(JavaMethod method) {
-        return method.isAnnotatedWith(TransactionalEventListener.class)
+        return method.tryGetAnnotationOfType(TransactionalEventListener.class)
+                        .filter(listener -> listener.phase() != TransactionPhase.BEFORE_COMMIT).isPresent()
                 && !method.isAnnotatedWith(Async.class)
                 && method.tryGetAnnotationOfType(Transactional.class)
                         .filter(t -> t.propagation() == Propagation.REQUIRES_NEW).isEmpty();

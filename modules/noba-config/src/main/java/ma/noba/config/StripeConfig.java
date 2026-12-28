@@ -31,6 +31,8 @@ public class StripeConfig {
     @PostConstruct
     public void init() {
         Stripe.apiKey = secretKey;
+        Stripe.setConnectTimeout(5_000);
+        Stripe.setReadTimeout(30_000);
         log.info("Stripe initialized with publishable key: {}...", publishableKey.substring(0, Math.min(8, publishableKey.length())));
     }
 }

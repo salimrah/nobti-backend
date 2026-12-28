@@ -34,7 +34,7 @@ class PasswordResetServiceTest {
     @Mock VerificationChallengeRepository verificationChallenges;
     @Mock PasswordHasher passwordHasher;
     @Mock PasswordPolicy passwordPolicy;
-    @Mock EmailSender emailSender;
+    @Mock EmailQueue emails;
     @Mock AuditService auditService;
     @Mock HashService hashService;
     @Mock TokenPort tokens;
@@ -45,7 +45,7 @@ class PasswordResetServiceTest {
     @BeforeEach
     void setUp() {
         service = new PasswordResetService(users, credentialPasswords, verificationChallenges,
-                passwordHasher, passwordPolicy, emailSender, auditService, hashService, tokens,
+                passwordHasher, passwordPolicy, emails, auditService, hashService, tokens,
                 new EmailOwnershipService(users, credentialPasswords, eventBus));
     }
 
@@ -61,20 +61,8 @@ class PasswordResetServiceTest {
         service.requestReset(email);
 
         verify(verificationChallenges).save(any(VerificationChallenge.class));
-        verify(emailSender).send(eq(email), anyString(), anyString());
+        verify(emails).add(eq(email), anyString(), anyString());
         verify(auditService).record(user.getId(), "PASSWORD_RESET_REQUESTED", null, null);
-    }
-
-    @Test
-    @DisplayName("A failed email does not reveal that the account exists")
-    void requestReset_emailFails() {
-        var user = User.builder().id(UUID.randomUUID()).build();
-        when(hashService.hash("user@example.com")).thenReturn("hash");
-        when(users.findByEmailHash("hash")).thenReturn(Optional.of(user));
-        org.mockito.Mockito.doThrow(new IllegalStateException("off")).when(emailSender)
-                .send(anyString(), anyString(), anyString());
-
-        service.requestReset("user@example.com");
     }
 
     @Test
@@ -87,7 +75,7 @@ class PasswordResetServiceTest {
         service.requestReset(email);
 
         verify(verificationChallenges, never()).save(any());
-        verify(emailSender, never()).send(anyString(), anyString(), anyString());
+        verify(emails, never()).add(anyString(), anyString(), anyString());
     }
 
     @Test
