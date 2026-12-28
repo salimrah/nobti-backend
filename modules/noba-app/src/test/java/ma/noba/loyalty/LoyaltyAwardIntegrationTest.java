@@ -1,49 +1,43 @@
 package ma.noba.loyalty;
 
-import ma.noba.loyalty.application.service.LoyaltyApplicationService;
 import ma.noba.loyalty.domain.port.LoyaltyPointsRepository;
+import ma.noba.loyalty.domain.port.service.ProviderLoyaltyPolicyPort;
 import ma.noba.provider.domain.model.Provider;
 import ma.noba.provider.domain.port.service.ProviderRepository;
+import ma.noba.queue.domain.event.ClientServiceCompletedEvent;
 import ma.noba.shared.AbstractIntegrationTest;
+import ma.noba.shared.domain.event.EventBus;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
-import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.Duration;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
-/**
- * Loyalty is awarded from an {@code AFTER_COMMIT} listener, so the award must run in its own
- * transaction. Without that the repository write throws and Spring swallows the exception inside
- * {@code afterCompletion}, silently losing the user's points.
- */
+/** Points are awarded in the transaction that removes the task, so a visit counts exactly once. */
 class LoyaltyAwardIntegrationTest extends AbstractIntegrationTest {
 
-    @Autowired LoyaltyApplicationService loyalty;
+    @Autowired EventBus eventBus;
     @Autowired LoyaltyPointsRepository points;
+    @Autowired ProviderLoyaltyPolicyPort policy;
     @Autowired ProviderRepository providers;
-    @Autowired PlatformTransactionManager transactions;
 
     @Test
-    @DisplayName("Points awarded from an after-commit listener are persisted")
-    void awardFromAfterCommitListener() {
+    @DisplayName("A completed visit gives its points exactly once")
+    void completedVisitGivesPoints() {
         UUID userId = existingUserId();
         UUID providerId = providers.save(Provider.create(existingUserId(), "Loyalty shop", "Haircut")).getId();
+        int perVisit = policy.pointsPerVisit(providerId);
+        assertThat(perVisit).isPositive();
 
-        new TransactionTemplate(transactions).executeWithoutResult(status ->
-                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                    @Override
-                    public void afterCompletion(int status) {
-                        loyalty.awardPoints(userId, providerId, 10, "SERVICE_COMPLETED", UUID.randomUUID());
-                    }
-                }));
+        eventBus.publish(new ClientServiceCompletedEvent(providerId, userId, UUID.randomUUID(), null));
 
+        await().atMost(Duration.ofSeconds(20)).until(() -> jdbc.queryForObject(
+                "select count(*) from event_task where payload like ?", Long.class, "%" + userId + "%") == 0);
         assertThat(points.findByUserIdAndProviderId(userId, providerId))
-                .hasValueSatisfying(p -> assertThat(p.getTotalPoints()).isEqualTo(10));
+                .hasValueSatisfying(p -> assertThat(p.getTotalPoints()).isEqualTo(perVisit));
     }
 }
