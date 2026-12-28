@@ -54,4 +54,5 @@ case "$target" in
     *) mkdir -p "$target/$kind" && cp "$file" "$target/$name.part" && mv "$target/$name.part" "$target/$name" \
            || die "could not store $name" ;;
 esac
+touch "backups/.$kind.stored" # scripts/check.sh looks at its age
 echo "$(date -u +%FT%TZ) stored $target/$name ($(wc -c < "$file" | tr -d ' ') bytes)"

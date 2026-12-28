@@ -133,6 +133,16 @@ jobs:
           docker exec noba-backend sha256sum /var/lib/noba/jwt-keys.json > keys
           docker stats --no-stream
 
+          # Monitoring data is only for the server itself.
+          curl -fsS https://localhost/readyz | grep UP
+          for address in https://localhost http://127.0.0.1:8080; do
+            for path in health info metrics prometheus; do
+              status=$(curl -s -o /dev/null -w '%{http_code}' "$address/actuator/$path")
+              case "$status" in 401|403|404) ;; *) echo "$address/actuator/$path: $status"; exit 1 ;; esac
+            done
+          done
+          docker exec noba-backend wget -qO- http://localhost:8081/actuator/health | grep UP
+
           # Stops in time by itself (143), without being killed (137).
           docker stop -t 60 noba-backend
           [ "$(docker inspect -f '{{.State.ExitCode}}' noba-backend)" = 143 ]
@@ -225,6 +235,72 @@ jobs:
             echo "- Encrypted database: $(du -h "$RUNNER_TEMP"/elsewhere/db/*.age | cut -f1)"
             echo "- Empty server to tested application: $took s"
           } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Cause problems and receive the alerts
+        env:
+          CHECK_CERTIFICATE_DAYS: 0 # Caddy's own certificates last for hours
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/new-server"
+          received="$RUNNER_TEMP/received"
+          cat > "$RUNNER_TEMP/receiver.py" <<'PY'
+          import http.server, sys
+          class Receiver(http.server.BaseHTTPRequestHandler):
+              def do_GET(self):
+                  body = self.rfile.read(int(self.headers.get("Content-Length", 0))).decode()
+                  with open(sys.argv[1], "w") as file:
+                      file.write(f"{self.command} {self.path}\n{body}\n")
+                  self.send_response(200)
+                  self.end_headers()
+              do_POST = do_GET
+          http.server.HTTPServer(("127.0.0.1", 9999), Receiver).serve_forever()
+          PY
+          python3 "$RUNNER_TEMP/receiver.py" "$received" 2>/dev/null &
+          echo "ALERT_URL=http://127.0.0.1:9999/ping" >> .env
+          sleep 1
+
+          expect() { # number of problems, then the text of each
+            local count=$1 text; shift
+            cat "$received"
+            grep -qx 'POST /ping/fail' "$received"
+            [ "$(grep -c '^- ' "$received")" = "$count" ]
+            for text in "$@"; do grep -qF -- "$text" "$received"; done
+            rm "$received"
+          }
+          all_well() { cat "$received"; grep -qx 'GET /ping' "$received"; rm "$received"; }
+
+          scripts/check.sh test
+          expect 1 "test alert"
+          scripts/check.sh
+          expect 2 "No backup of the database" "No backup of the uploads"
+          scripts/backup.sh db && scripts/backup.sh files
+          scripts/check.sh
+          all_well
+
+          # A release is not an outage.
+          flock .release.lock scripts/check.sh
+          [ ! -e "$received" ]
+
+          touch -d '3 hours ago' backups/.db.stored
+          docker exec noba-postgres psql -qU noba -d noba -c "insert into event_task
+            (handler, type, payload, next_attempt_at) values ('drill', 'Drill', '{}', null),
+            ('drill', 'Drill', '{}', now() - interval '1 hour')"
+          docker pause noba-redis
+          scripts/check.sh
+          docker unpause noba-redis
+          expect 5 "No backup of the database" "noba-redis is not running" "Redis does not answer" \
+            "1 background tasks (emails" "1 background tasks have been waiting"
+          docker exec noba-postgres psql -qU noba -d noba -c "delete from event_task where handler = 'drill'"
+          touch backups/.db.stored
+
+          docker exec noba-backend kill 1
+          scripts/check.sh
+          expect 1 "stopped and was started again"
+
+          docker stop noba-caddy
+          CHECK_PATIENCE=5 scripts/check.sh
+          grep -qF "The API does not answer" "$received"
+          expect 4 "noba-caddy is not running" "stopped and was started again" "certificate"
 
       - name: Logs
         if: failure()

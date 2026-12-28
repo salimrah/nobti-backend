@@ -62,13 +62,6 @@ echo "  Smoke Tests — ${BASE_URL}"
 echo "=========================================="
 echo ""
 
-# ── Layer 1: Infrastructure Health ──
-echo "━━ Infrastructure ━━"
-
-run_test "App health endpoint" "GET" "/actuator/health" "200"
-run_test "App info endpoint" "GET" "/actuator/info" "200"
-
-echo ""
 echo "━━ Core API (Public Endpoints) ━━"
 
 # Public endpoints that should always work

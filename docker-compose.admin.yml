@@ -9,6 +9,11 @@ services:
     container_name: nobti-admin
     restart: unless-stopped
     mem_limit: 64m
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
     networks:
       - noba-network
 

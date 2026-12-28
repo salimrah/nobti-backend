@@ -72,8 +72,8 @@ public abstract class AbstractIntegrationTest {
                 () -> "redis://" + redis.getHost() + ":" + redis.getFirstMappedPort());
         // Keep uploads made by tests out of the working tree.
         registry.add("storage.local.directory", () -> System.getProperty("java.io.tmpdir") + "/noba-test-media");
-        // Serve Actuator on the application port, as in production; Spring Boot otherwise moves it to
-        // a random one in tests.
+        // Serve Actuator on the application port, so that its access rules can be tested; Spring Boot
+        // otherwise moves it to a random one in tests.
         registry.add("management.server.port", () -> "");
         // Use the in-memory "log" senders; "none" leaves no SmsGateway/WhatsAppGateway bean and
         // the OTP service fails to wire.

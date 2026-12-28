@@ -109,9 +109,10 @@ public class SecurityConfig {
                                 "/.well-known/**",
                                 "/actuator/health/**",
                                 "/actuator/info",
+                                "/readyz",
                                 "/error"
                         ).permitAll()
-                        .requestMatchers("/actuator/**").authenticated()
+                        .requestMatchers("/actuator/**").hasRole("ADMIN")
                         .requestMatchers("/api/v1/queues/**").permitAll()
                         .requestMatchers("/api/v1/users/me/**").authenticated()
                         .requestMatchers("/api/v1/users/{userId}").authenticated()
