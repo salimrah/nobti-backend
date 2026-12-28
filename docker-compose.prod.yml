@@ -1,7 +1,8 @@
 # Production — Full Stack
 # Use when: Fresh VPS with no existing PostgreSQL or Redis
 #
-# Start:  docker compose -f docker-compose.prod.yml up -d
+# Release:  scripts/release.sh deploy <tag>   (build it with scripts/package-release.sh)
+# Return:   scripts/release.sh rollback
 # Stop:   docker compose -f docker-compose.prod.yml down
 #
 # NOTE: .env file on server holds secrets (never committed):
@@ -13,7 +14,7 @@
 # Memory limits add up to about 3.2 GB, for a server with 4 GB.
 services:
   noba-backend:
-    image: ${DOCKER_IMAGE:-noba-backend}:latest
+    image: ${DOCKER_IMAGE:-noba-backend}:${DOCKER_TAG:?DOCKER_TAG must be set; scripts/release.sh does it}
     container_name: noba-backend
     restart: unless-stopped
     mem_limit: 1792m
@@ -182,16 +183,12 @@ services:
       - noba-network
 
   # ─────────────────────────────────────────────────────────────────────────────
-  # Migration Service — runs Flyway migrations manually BEFORE deploying
-  #
-  # Usage:
-  #   1. Build migration image:  docker compose build migration
-  #   2. Run migration:          docker compose -f docker-compose.prod.yml run --rm migration
-  #   3. Check logs for SUCCESS
-  #   4. Deploy new app:         docker compose -f docker-compose.prod.yml up -d noba-backend
+  # Database migration — scripts/release.sh runs it before it starts a new version.
   # ─────────────────────────────────────────────────────────────────────────────
   migration:
-    image: noba-backend-migration:latest
+    image: ${DOCKER_IMAGE:-noba-backend}-migration:${DOCKER_TAG:?}
+    # Not started by a plain "up".
+    profiles: [migration]
     container_name: noba-migration
     restart: "no"
     mem_limit: 512m

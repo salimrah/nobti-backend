@@ -12,7 +12,7 @@
 
 services:
   noba-backend:
-    image: ${DOCKER_IMAGE:-noba-backend}:latest
+    image: ${DOCKER_IMAGE:-noba-backend}:${DOCKER_TAG:?DOCKER_TAG must be set}
     container_name: noba-backend
     restart: unless-stopped
     mem_limit: 1792m

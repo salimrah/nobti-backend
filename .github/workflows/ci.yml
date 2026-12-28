@@ -2,9 +2,9 @@ name: CI/CD
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [ main ]
   pull_request:
-    branches: [ main, develop ]
+    branches: [ main ]
 
 env:
   REGISTRY: ${{ secrets.DOCKERHUB_USERNAME || 'docker.io' }}
@@ -80,11 +80,9 @@ jobs:
           TESTCONTAINERS_RYUK_DISABLED: "true"
 
   image:
-    name: Image starts on empty volumes
+    name: Release and rollback on a new server
     needs: secret-scan
     runs-on: ubuntu-latest
-    env:
-      COMPOSE_FILE: docker-compose.prod.yml
     steps:
       - uses: actions/checkout@v4
 
@@ -95,63 +93,82 @@ jobs:
           distribution: 'temurin'
           cache: maven
 
-      - name: Build JAR
-        run: ./mvnw -B -ntp clean package -DskipTests
-
-      - name: Build images
+      - name: Package the release
         run: |
-          docker build -t noba-backend:latest .
-          docker compose build migration
-        env:
-          DB_USER: noba
-          DB_PASSWORD: ci-only
-          REDIS_PASSWORD: ci-only
+          archive=$(scripts/package-release.sh)
+          tag=$(basename "$archive" .tar.gz); tag=${tag#noba-}
+          # The images must come from the archive, as on the server.
+          docker rmi "noba-backend:$tag" "noba-backend-migration:$tag"
+          mkdir "$RUNNER_TEMP/server"
+          tar xzf "$archive" -C "$RUNNER_TEMP/server"
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          echo "SERVER=$RUNNER_TEMP/server" >> "$GITHUB_ENV"
 
       - name: Settings that only exist for this run
         run: |
+          cd "$SERVER"
           {
             echo "DB_USER=noba"
             echo "DB_PASSWORD=$(openssl rand -hex 16)"
             echo "REDIS_PASSWORD=$(openssl rand -hex 16)"
             echo "SECURITY_PII_SECRET_B64=$(openssl rand -base64 32)"
-            echo "JWT_ISSUER=https://ci.example.com"
+            echo "JWT_ISSUER=https://localhost"
+            echo "API_DOMAIN=localhost"
+            echo "ADMIN_DOMAIN=admin.localhost"
+            echo "ADMIN_IMAGE=nginx:alpine"
           } > .env
+          chmod 600 .env
+          # Caddy signs certificates for localhost itself.
+          echo insecure > ~/.curlrc
 
-      - name: Migrate and start
-        run: |
-          docker compose run --rm migration
-          docker compose up -d noba-backend
-
-      - name: Check the running application
+      - name: Release on empty volumes
         run: |
           set -euo pipefail
-          healthy() {
-            for _ in $(seq 60); do
-              [ "$(docker inspect -f '{{.State.Health.Status}}' noba-backend)" = healthy ] && return
-              sleep 5
-            done
-            echo "not healthy in time"; return 1
-          }
-          healthy
+          cd "$SERVER"
+          scripts/release.sh deploy "$TAG"
           [ "$(docker inspect -f '{{.RestartCount}}' noba-backend)" = 0 ]
           [ "$(docker exec noba-backend id -u)" = 100 ]
-          ./scripts/smoke-test.sh http://localhost:8080 10
           docker exec noba-backend sh -c 'touch /app/data/media/written && test ! -w /app/noba-backend.jar'
-          keys=$(docker exec noba-backend sha256sum /var/lib/noba/jwt-keys.json)
+          docker exec noba-backend sha256sum /var/lib/noba/jwt-keys.json > keys
           docker stats --no-stream
 
-          # Stops in time by itself (143), without being killed (137), and keeps its data.
-          docker compose stop noba-backend
+          # Stops in time by itself (143), without being killed (137).
+          docker stop -t 60 noba-backend
           [ "$(docker inspect -f '{{.State.ExitCode}}' noba-backend)" = 143 ]
-          docker compose up -d --force-recreate noba-backend
-          healthy
-          [ "$(docker exec noba-backend sha256sum /var/lib/noba/jwt-keys.json)" = "$keys" ] || { echo "login keys were replaced"; exit 1; }
+
+      - name: Rehearse the next release, a rollback and a broken release
+        run: |
+          set -euo pipefail
+          cd "$SERVER"
+          running() {
+            [ "$(docker inspect -f '{{.Config.Image}} {{.State.Health.Status}}' noba-backend)" = "noba-backend:$1 healthy" ] \
+              && grep -qx "DOCKER_TAG=$1" .env && [ "$(stat -c %a .env)" = 600 ] \
+              || { echo "expected $1 to be running"; docker ps -a; exit 1; }
+          }
+          docker tag "noba-backend:$TAG" noba-backend:next
+          docker tag "noba-backend-migration:$TAG" noba-backend-migration:next
+          docker tag "noba-backend-migration:$TAG" noba-backend-migration:broken
+          printf 'FROM noba-backend:%s\nENTRYPOINT ["false"]\n' "$TAG" | docker build -t noba-backend:broken -
+
+          scripts/release.sh deploy next
+          running next
+          scripts/release.sh rollback
+          running "$TAG"
+          if scripts/release.sh deploy broken; then echo "a broken release was accepted"; exit 1; fi
+          running "$TAG"
+          SMOKE_RESOLVE=localhost:443:127.0.0.1 scripts/smoke-test.sh https://localhost 10
+
+          docker exec noba-backend sha256sum /var/lib/noba/jwt-keys.json | diff keys - || { echo "login keys were replaced"; exit 1; }
           docker exec noba-backend test -f /app/data/media/written
-          docker history noba-backend:latest --format '{{.Size}}  {{.CreatedBy}}' | head -8
+          docker exec -i noba-postgres pg_restore --list < backups/before-next.dump | grep -q flyway_schema_history
+          ls -l backups
 
       - name: Logs
         if: failure()
-        run: docker compose logs --tail 200
+        run: |
+          docker ps -a
+          docker logs --tail 100 noba-backend
+          docker logs --tail 40 noba-caddy
 
   docker:
     needs: [build, image]
@@ -185,247 +202,14 @@ jobs:
         with:
           context: .
           push: true
-          tags: ${{ secrets.DOCKERHUB_USERNAME }}/noba-backend:latest,${{ secrets.DOCKERHUB_USERNAME }}/noba-backend:${{ github.sha }}
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/noba-backend:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  deploy-staging:
-    needs: docker
-    runs-on: ubuntu-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
-    environment: staging
-    
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Deploy to staging
-        id: deploy-staging
-        uses: appleboy/ssh-action@v1
+      - name: Build and push the migration image
+        uses: docker/build-push-action@v5
         with:
-          host: ${{ secrets.STAGING_SERVER_HOST }}
-          username: ${{ secrets.STAGING_SERVER_USER }}
-          key: ${{ secrets.STAGING_SSH_PRIVATE_KEY }}
-          port: ${{ secrets.STAGING_SSH_PORT || 22 }}
-          script: |
-            set -e
-            echo "=== Pulling latest Docker image ==="
-            docker pull ${{ secrets.DOCKERHUB_USERNAME }}/noba-backend:latest
-
-            echo "=== Deploying to STAGING ==="
-            cd /opt/noba
-
-            if [ -f "docker-compose.staging.yml" ]; then
-              DOCKER_IMAGE=${{ secrets.DOCKERHUB_USERNAME }}/noba-backend \
-              SPRING_PROFILES_ACTIVE=staging \
-              docker compose -f docker-compose.staging.yml up -d --no-deps noba-backend
-            elif [ -f "docker-compose.app-only.yml" ]; then
-              DOCKER_IMAGE=${{ secrets.DOCKERHUB_USERNAME }}/noba-backend \
-              SPRING_PROFILES_ACTIVE=staging \
-              docker compose -f docker-compose.app-only.yml up -d --no-deps noba-backend
-            fi
-
-            echo "=== Waiting for health check ==="
-            for i in $(seq 1 30); do
-              if curl -sf http://localhost:8080/actuator/health > /dev/null 2>&1; then
-                echo "Staging health check passed after $i seconds"
-                break
-              fi
-              if [ "$i" -eq 30 ]; then exit 1; fi
-              sleep 2
-            done
-
-      - name: Run staging smoke tests
-        id: staging-smoke
-        continue-on-error: true
-        run: |
-          chmod +x ./scripts/smoke-test.sh
-          ./scripts/smoke-test.sh http://${{ secrets.STAGING_SERVER_HOST }}:8080 30
-
-      - name: Staging rollback
-        if: steps.staging-smoke.outcome == 'failure'
-        uses: appleboy/ssh-action@v1
-        with:
-          host: ${{ secrets.STAGING_SERVER_HOST }}
-          username: ${{ secrets.STAGING_SERVER_USER }}
-          key: ${{ secrets.STAGING_SSH_PRIVATE_KEY }}
-          port: ${{ secrets.STAGING_SSH_PORT || 22 }}
-          script: |
-            cd /opt/noba
-            PREV_IMAGE=$(docker images --format '{{.Repository}}:{{.Tag}}' \
-              | grep '${{ secrets.DOCKERHUB_USERNAME }}/noba-backend' \
-              | grep -v 'latest' | head -1)
-            if [ -n "$PREV_IMAGE" ]; then
-              docker pull "$PREV_IMAGE"
-              docker compose -f docker-compose.app-only.yml up -d --no-deps noba-backend
-            fi
-
-      - name: Staging load tests (optional)
-        continue-on-error: true
-        run: |
-          if command -v k6 &> /dev/null; then
-            BASE_URL="http://${{ secrets.STAGING_SERVER_HOST }}:8080"
-            ./scripts/run-load-tests.sh "$BASE_URL" smoke
-          else
-            echo "k6 not installed — skipping load tests"
-          fi
-
-      - name: Notify staging deploy
-        if: always()
-        run: |
-          STATUS="${{ steps.staging-smoke.outcome == 'success' && '✅ Staging deploy succeeded' || '⚠️ Staging deploy failed/rolled back' }}"
-          curl -sf -X POST -H "Content-type: application/json" \
-            --data "{\"text\":\"$STATUS for \`noba-backend\`\nCommit: <https://github.com/${{ github.repository }}/commit/${{ github.sha }}|${{ github.sha }}>\"}" \
-            "${{ secrets.SLACK_WEBHOOK_URL }}" || true
-
-  deploy-production:
-    needs: deploy-staging
-    runs-on: ubuntu-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
-    environment: production
-    concurrency: production
-    
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Capture current running image
-        id: capture
-        uses: appleboy/ssh-action@v1
-        with:
-          host: ${{ secrets.SERVER_HOST }}
-          username: ${{ secrets.SERVER_USER }}
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          port: ${{ secrets.SSH_PORT || 22 }}
-          script: |
-            IMAGE_ID=$(docker inspect --format='{{.Config.Image}}' noba-backend 2>/dev/null || echo "none")
-            echo "captured_image=$IMAGE_ID"
-          cmd_timeout: 30s
-
-      - name: Deploy to production
-        id: deploy
-        uses: appleboy/ssh-action@v1
-        with:
-          host: ${{ secrets.SERVER_HOST }}
-          username: ${{ secrets.SERVER_USER }}
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          port: ${{ secrets.SSH_PORT || 22 }}
-          script: |
-            set -e
-            echo "=== Pulling latest Docker image ==="
-            docker pull ${{ secrets.DOCKERHUB_USERNAME }}/noba-backend:latest
-
-            echo "=== Deploying with Docker Compose ==="
-            cd /opt/noba
-
-            if [ -f "docker-compose.app-only.yml" ]; then
-              echo "Using app-only compose (external DB/Redis)"
-              DOCKER_IMAGE=${{ secrets.DOCKERHUB_USERNAME }}/noba-backend \
-              docker compose -f docker-compose.app-only.yml up -d --no-deps noba-backend
-            elif [ -f "docker-compose.prod.yml" ]; then
-              echo "Using full-stack compose (app + DB + Redis)"
-              DOCKER_IMAGE=${{ secrets.DOCKERHUB_USERNAME }}/noba-backend \
-              docker compose -f docker-compose.prod.yml up -d --no-deps noba-backend
-            else
-              echo "ERROR: No docker-compose file found on server!"
-              exit 1
-            fi
-
-            echo "=== Waiting for health check ==="
-            for i in $(seq 1 30); do
-              if curl -sf http://localhost:8080/actuator/health > /dev/null 2>&1; then
-                echo "Health check passed after $i seconds"
-                break
-              fi
-              if [ "$i" -eq 30 ]; then
-                echo "ERROR: Health check failed after 60 seconds"
-                curl -v http://localhost:8080/actuator/health || true
-                exit 1
-              fi
-              echo "Waiting... ($i/30)"
-              sleep 2
-            done
-
-      - name: Run production smoke tests
-        id: smoke
-        continue-on-error: true
-        run: |
-          chmod +x ./scripts/smoke-test.sh
-          ./scripts/smoke-test.sh http://${{ secrets.SERVER_HOST }}:8080 30
-
-      - name: Auto-rollback
-        if: steps.smoke.outcome == 'failure'
-        uses: appleboy/ssh-action@v1
-        with:
-          host: ${{ secrets.SERVER_HOST }}
-          username: ${{ secrets.SERVER_USER }}
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          port: ${{ secrets.SSH_PORT || 22 }}
-          script: |
-            set -e
-            echo "========================================="
-            echo " SMOKE TESTS FAILED — AUTO-ROLLBACK"
-            echo "========================================="
-
-            cd /opt/noba
-
-            PREV_IMAGE=$(docker images --format '{{.Repository}}:{{.Tag}}' \
-              | grep '${{ secrets.DOCKERHUB_USERNAME }}/noba-backend' \
-              | grep -v 'latest' \
-              | head -1)
-
-            if [ -z "$PREV_IMAGE" ]; then
-              echo "ERROR: No previous image found to rollback to"
-              exit 1
-            fi
-
-            echo "Rolling back to: $PREV_IMAGE"
-            docker pull "$PREV_IMAGE"
-
-            if [ -f "docker-compose.app-only.yml" ]; then
-              DOCKER_IMAGE=$(echo "$PREV_IMAGE" | rev | cut -d: -f2- | rev) \
-              DOCKER_TAG=$(echo "$PREV_IMAGE" | rev | cut -d: -f1 | rev) \
-              docker compose -f docker-compose.app-only.yml up -d --no-deps noba-backend
-            elif [ -f "docker-compose.prod.yml" ]; then
-              DOCKER_IMAGE=$(echo "$PREV_IMAGE" | rev | cut -d: -f2- | rev) \
-              DOCKER_TAG=$(echo "$PREV_IMAGE" | rev | cut -d: -f1 | rev) \
-              docker compose -f docker-compose.prod.yml up -d --no-deps noba-backend
-            fi
-
-            echo "=== Waiting for health check after rollback ==="
-            for i in $(seq 1 30); do
-              if curl -sf http://localhost:8080/actuator/health > /dev/null 2>&1; then
-                echo "Rollback health check passed after $i seconds"
-                echo "========================================="
-                echo " ROLLBACK COMPLETE — previous version is running"
-                exit 0
-              fi
-              if [ "$i" -eq 30 ]; then
-                echo "ERROR: Rollback health check also failed!"
-                exit 1
-              fi
-              sleep 2
-            done
-
-      - name: Notify production result
-        if: always()
-        run: |
-          if [ "${{ steps.smoke.outcome }}" == "success" ]; then
-            MSG="✅ *Production deploy succeeded* for \`noba-backend\`"
-          elif [ "${{ steps.smoke.outcome }}" == "failure" ]; then
-            MSG="⚠️ *Production rollback triggered* for \`noba-backend\`"
-          else
-            MSG="❌ *Production deploy failed* for \`noba-backend\`"
-          fi
-          curl -sf -X POST -H "Content-type: application/json" \
-            --data "{\"text\":\"$MSG\nCommit: <https://github.com/${{ github.repository }}/commit/${{ github.sha }}|${{ github.sha }}>\"}" \
-            "${{ secrets.SLACK_WEBHOOK_URL }}" || true
-
-      - name: Production load tests (optional)
-        if: steps.smoke.outcome == 'success'
-        continue-on-error: true
-        run: |
-          if command -v k6 &> /dev/null; then
-            BASE_URL="http://${{ secrets.SERVER_HOST }}:8080"
-            ./scripts/run-load-tests.sh "$BASE_URL" smoke
-          else
-            echo "k6 not installed — skipping load tests"
-          fi
+          context: .
+          file: Dockerfile.migrate
+          push: true
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/noba-backend-migration:${{ github.sha }}
