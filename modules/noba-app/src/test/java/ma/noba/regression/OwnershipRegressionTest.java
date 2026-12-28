@@ -1,7 +1,6 @@
 package ma.noba.regression;
 
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
@@ -138,14 +137,38 @@ class OwnershipRegressionTest extends RegressionTestSupport {
     }
 
     @Test
-    @Disabled("Enabled in PR 2.6 — P1-09")
     void privateDocument() {
-        String boundary = "XX";
-        String body = "--XX\r\nContent-Disposition: form-data; name=\"file\"; filename=\"id.pdf\"\r\n"
-                + "Content-Type: application/pdf\r\n\r\n%PDF-1.4\n%%EOF\r\n--XX--\r\n";
-        String key = created(call("POST", "/api/v1/storage/uploads?kind=documents", owner.token(), body,
-                "Content-Type", "multipart/form-data; boundary=" + boundary)).text("key");
+        String key = created(upload("%PDF-1.4\n%%EOF")).text("key");
+        String id = created(submitDocument(owner.token(), key)).text("id");
 
         assertDenied(call("GET", "/api/v1/storage/objects/" + key, stranger.token(), null));
+        assertDenied(call("GET", "/api/v1/providers/documents/" + id + "/file", stranger.token(), null));
+        assertThat(submitDocument(stranger.token(), key).status()).as("claiming a leaked key").isEqualTo(409);
+
+        assertAllowed(call("GET", "/api/v1/providers/documents/" + id + "/file", owner.token(), null));
+        assertThat(jdbc.queryForObject("select content_type from provider_document where id = ?::uuid",
+                String.class, id)).as("read from the file, not from the request").isEqualTo("application/pdf");
+
+        assertAllowed(call("DELETE", "/api/v1/providers/self/documents/" + id, owner.token(), null));
+        assertThat(submitDocument(stranger.token(), key).status()).as("the file is gone too").isEqualTo(400);
+    }
+
+    @Test
+    void uploadsAreCheckedByContent() {
+        assertThat(upload("<script>alert(1)</script>").status()).isEqualTo(400);
+    }
+
+    /** Always declares a PDF. */
+    private Response upload(String content) {
+        String body = "--XX\r\nContent-Disposition: form-data; name=\"file\"; filename=\"id.pdf\"\r\n"
+                + "Content-Type: application/pdf\r\n\r\n" + content + "\r\n--XX--\r\n";
+        return call("POST", "/api/v1/storage/uploads?kind=documents", owner.token(), body,
+                "Content-Type", "multipart/form-data; boundary=XX");
+    }
+
+    private Response submitDocument(String token, String key) {
+        return call("POST", "/api/v1/providers/self/documents", token,
+                Map.of("type", "ID_CARD", "objectKey", key, "fileName", "id.pdf",
+                        "contentType", "text/html", "sizeBytes", 1));
     }
 }

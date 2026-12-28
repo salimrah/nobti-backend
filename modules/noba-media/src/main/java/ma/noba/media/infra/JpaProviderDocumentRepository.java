@@ -15,4 +15,7 @@ public interface JpaProviderDocumentRepository
 
     @Override
     List<ProviderDocument> findByStatusOrderByCreatedAtAsc(String status);
+
+    @Override
+    boolean existsByObjectKey(String objectKey);
 }

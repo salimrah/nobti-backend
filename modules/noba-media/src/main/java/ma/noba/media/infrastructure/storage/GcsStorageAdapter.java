@@ -41,7 +41,7 @@ public class GcsStorageAdapter implements StoragePort {
     public StoredObject store(String objectKey, byte[] content, String contentType, Visibility visibility) {
         BlobInfo.Builder builder = BlobInfo.newBuilder(BlobId.of(bucket, objectKey))
                 .setContentType(contentType)
-                .setCacheControl("public, max-age=31536000");
+                .setCacheControl(visibility == Visibility.PUBLIC ? "public, max-age=31536000" : "private, no-store");
         if (visibility == Visibility.PUBLIC) {
             builder.setAcl(List.of(Acl.of(Acl.User.ofAllUsers(), Acl.Role.READER)));
         }
@@ -51,7 +51,7 @@ public class GcsStorageAdapter implements StoragePort {
                 : "https://storage.googleapis.com/" + bucket;
         String url = visibility == Visibility.PUBLIC
                 ? base + "/" + objectKey
-                : "/api/v1/storage/objects/" + objectKey;
+                : null;
         return new StoredObject(objectKey, url);
     }
 

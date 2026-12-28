@@ -16,4 +16,6 @@ public interface ProviderDocumentRepository {
     List<ProviderDocument> findByProviderIdOrderByCreatedAtDesc(UUID providerId);
 
     List<ProviderDocument> findByStatusOrderByCreatedAtAsc(String status);
+
+    boolean existsByObjectKey(String objectKey);
 }

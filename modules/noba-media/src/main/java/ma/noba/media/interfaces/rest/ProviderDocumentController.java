@@ -1,5 +1,7 @@
 package ma.noba.media.interfaces.rest;
 
+import java.nio.charset.StandardCharsets;
+import org.springframework.http.ContentDisposition;
 import lombok.RequiredArgsConstructor;
 import ma.noba.media.domain.port.StoragePort;
 import ma.noba.payment.domain.port.ProviderLookupPort;
@@ -24,12 +26,13 @@ import java.util.regex.Pattern;
 public class ProviderDocumentController {
 
     private static final Pattern OBJECT_KEY = Pattern.compile(
-            "^(documents|general)/\\d{4}/\\d{2}/[0-9a-fA-F-]{36}\\.[a-z0-9]{2,5}$");
+            "^documents/\\d{4}/\\d{2}/[0-9a-fA-F-]{36}\\.[a-z0-9]{2,5}$");
 
     private final ProviderDocumentPort documents;
     private final ProviderLookupPort providerLookup;
     private final StoragePort storage;
 
+    /** The content type and size are accepted for older apps, but read from the stored file instead. */
     public record SubmitDocumentRequest(String type, String objectKey, String fileName,
                                         String contentType, long sizeBytes) {
     }
@@ -51,9 +54,15 @@ public class ProviderDocumentController {
         if (documents.list(providerId(userId)).size() >= 10) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Too many documents");
         }
+        // Otherwise anyone who learns the key of a document could submit it as their own, and then read it.
+        if (documents.isFileInUse(request.objectKey())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This file has already been submitted");
+        }
+        StoragePort.StoredContent file = storage.load(request.objectKey())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "The file was not uploaded"));
         return ResponseEntity.status(HttpStatus.CREATED).body(documents.submit(
                 providerId(userId), request.type(), request.objectKey(), request.fileName(),
-                request.contentType(), request.sizeBytes()));
+                file.contentType(), file.content().length));
     }
 
     @DeleteMapping("/self/documents/{documentId}")
@@ -64,7 +73,11 @@ public class ProviderDocumentController {
         if (!document.providerId().equals(providerId(userId)) || !"PENDING".equals(document.status())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only pending documents can be deleted");
         }
+        String objectKey = documents.file(documentId).map(ProviderDocumentPort.DocumentFile::objectKey).orElse(null);
         documents.delete(documentId);
+        if (objectKey != null && !documents.isFileInUse(objectKey)) {
+            storage.delete(objectKey);
+        }
         return ResponseEntity.noContent().build();
     }
 
@@ -89,7 +102,8 @@ public class ProviderDocumentController {
                 .map(content -> ResponseEntity.ok()
                         .contentType(MediaType.parseMediaType(content.contentType()))
                         .header(HttpHeaders.CONTENT_DISPOSITION,
-                                "inline; filename=\"" + file.fileName().replace("\"", "") + "\"")
+                                ContentDisposition.attachment()
+                                        .filename(file.fileName(), StandardCharsets.UTF_8).build().toString())
                         .body(content.content()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "File not found"));
     }

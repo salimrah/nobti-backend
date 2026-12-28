@@ -13,6 +13,7 @@ public interface StoragePort {
 
     void delete(String objectKey);
 
+    /** {@code url} is null for private objects. */
     record StoredObject(String key, String url) {
     }
 

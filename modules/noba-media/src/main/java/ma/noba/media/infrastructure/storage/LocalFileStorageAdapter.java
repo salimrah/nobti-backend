@@ -50,7 +50,7 @@ public class LocalFileStorageAdapter implements StoragePort {
         }
         String url = visibility == Visibility.PUBLIC
                 ? props.getPublicBaseUrl() + "/" + objectKey
-                : "/api/v1/storage/objects/" + objectKey;
+                : null;
         return new StoredObject(objectKey, url);
     }
 
@@ -80,9 +80,9 @@ public class LocalFileStorageAdapter implements StoragePort {
     }
 
     private Path pathFor(String objectKey, Visibility visibility) {
-        Path resolved = root.resolve(visibility == Visibility.PUBLIC ? "public" : "private")
-                .resolve(objectKey).normalize();
-        if (!resolved.startsWith(root)) {
+        Path base = root.resolve(visibility == Visibility.PUBLIC ? "public" : "private");
+        Path resolved = base.resolve(objectKey).normalize();
+        if (!resolved.startsWith(base)) {
             throw new IllegalArgumentException("Invalid object key");
         }
         return resolved;

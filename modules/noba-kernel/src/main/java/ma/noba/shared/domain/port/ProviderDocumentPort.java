@@ -23,6 +23,9 @@ public interface ProviderDocumentPort {
 
     Optional<DocumentFile> file(UUID documentId);
 
+    /** Whether any provider has a document with this file. */
+    boolean isFileInUse(String objectKey);
+
     record DocumentRow(
             UUID id,
             UUID providerId,
