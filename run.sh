@@ -68,12 +68,12 @@ case "${LAUNCH_MODE:-}" in
   terminal|mvn|spring)
     echo ""
     echo "  Starting Spring Boot from terminal..."
-    ./mvnw -q -DskipTests -Dspotbugs.skip=true -Djacoco.skip=true -pl modules/noba-app -am install && \
-      ./mvnw -pl modules/noba-app spring-boot:run
+    ./mvnw -q -DskipTests -Dspotbugs.skip=true -Djacoco.skip=true -pl modules/server-app -am install && \
+      ./mvnw -pl modules/server-app spring-boot:run
     ;;
   *)
     echo ""
     echo "  Skipping terminal start. Run the app from your IDE (IntelliJ, VS Code, etc.)."
-    echo "  Entry point: src/main/java/ma/noba/NobaBackendApplication.java"
+    echo "  Entry point: src/main/java/ma/nobti/NobtiBackendApplication.java"
     ;;
 esac
