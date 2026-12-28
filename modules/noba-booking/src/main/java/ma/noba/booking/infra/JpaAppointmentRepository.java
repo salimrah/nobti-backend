@@ -24,6 +24,6 @@ public interface JpaAppointmentRepository extends JpaRepository<Appointment, UUI
 
     List<Appointment> findByProviderIdOrderByStartTimeAsc(UUID providerId);
 
-    @Query("SELECT COUNT(a) > 0 FROM Appointment a WHERE a.providerId = :pid AND a.status <> 'CANCELLED' AND a.startTime < :endTime AND a.endTime > :startTime AND (:excludeId IS NULL OR a.id <> :excludeId)")
-    boolean existsOverlapping(@Param("pid") UUID providerId, @Param("startTime") Instant startTime, @Param("endTime") Instant endTime, @Param("excludeId") UUID excludeId);
+    @Query("SELECT a FROM Appointment a WHERE a.providerId = :pid AND a.status <> 'CANCELLED' AND a.startTime < :to AND a.endTime > :from")
+    List<Appointment> findOccupying(@Param("pid") UUID providerId, @Param("from") Instant from, @Param("to") Instant to);
 }

@@ -1,5 +1,7 @@
 package ma.noba.regression;
 
+import java.time.ZoneOffset;
+import java.time.LocalDate;
 import java.nio.charset.StandardCharsets;
 import java.io.UncheckedIOException;
 import java.io.IOException;
@@ -161,7 +163,6 @@ class ProviderRegressionTest extends RegressionTestSupport {
     }
 
     @Test
-    @Disabled("Enabled in PR 2.4 — P1-06")
     void bookingNeedsAnAvailableSlotAndTheProvidersOwnService() {
         TestProvider provider = newProvider();
         UUID foreignService = newService(newProvider(), 50);
@@ -171,6 +172,34 @@ class ProviderRegressionTest extends RegressionTestSupport {
                 .as("another provider's service").isBetween(400, 499);
         assertThat(book(provider, newService(provider, 50), start, Duration.ofDays(20)).status())
                 .as("20-day booking without availability").isBetween(400, 499);
+    }
+
+    @Test
+    void aFreeSlotIsBookedOnceForTheLengthOfTheService() {
+        TestProvider provider = newProvider();
+        UUID service = newService(provider, 50);
+        created(call("PUT", "/api/v1/providers/self", provider.token(),
+                Map.of("name", "Tokyo", "category", "Hair", "timeZone", "Asia/Tokyo")));
+        assertThat(call("PUT", "/api/v1/providers/self", provider.token(),
+                Map.of("name", "Nowhere", "category", "Hair", "timeZone", "+09:00")).status()).isEqualTo(400);
+        LocalDate date = LocalDate.now(ZoneOffset.UTC).plusDays(5);
+        created(call("POST", "/api/v1/providers/self/availability", provider.token(),
+                Map.of("specificDate", date.toString(), "startTime", "09:00", "endTime", "10:00")));
+        Instant start = date.atTime(0, 0).toInstant(ZoneOffset.UTC);
+
+        var results = inParallel(5, i -> book(provider, service, start, Duration.ofDays(20)));
+
+        assertThat(results).extracting(Response::status).containsOnlyOnce(201).containsOnly(201, 409);
+        assertThat(count("select count(*) from appointment where provider_id = ? "
+                + "and end_time - start_time = interval '30 minutes'", provider.id())).isOne();
+        String slots = created(call("GET", "/api/v1/providers/" + provider.id() + "/slots?date=" + date
+                + "&serviceId=" + service, newUser().token(), null)).body();
+        assertThat(JsonPath.<List<Boolean>>read(slots, "$.slots[*].available")).containsExactly(false, true);
+        assertThat(JsonPath.<String>read(slots, "$.slots[0].startsAt")).startsWith(date + "T00:00:00");
+
+        jdbc.update("update provider set status = 'INACTIVE' where id = ?", provider.id());
+        assertThat(book(provider, service, start.plus(30, ChronoUnit.MINUTES), Duration.ofMinutes(30)).status())
+                .as("provider is not active").isEqualTo(400);
     }
 
     private Response book(TestProvider provider, UUID service, Instant start, Duration length) {

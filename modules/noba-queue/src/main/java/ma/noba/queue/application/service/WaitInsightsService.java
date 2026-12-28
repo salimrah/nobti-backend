@@ -1,5 +1,7 @@
 package ma.noba.queue.application.service;
 
+import java.time.Clock;
+import ma.noba.queue.domain.port.service.BusinessHoursPort;
 import ma.noba.queue.domain.port.service.QueueMemberRepository;
 import ma.noba.queue.application.dto.WaitInsightsResponse;
 import ma.noba.queue.domain.model.Queue;
@@ -26,9 +28,14 @@ public class WaitInsightsService {
     private final QueueRepository queueRepository;
     private final QueueMemberRepository memberRepository;
     private final QueueAnalyticsSnapshotRepository snapshotRepository;
+    private final BusinessHoursPort businessHours;
+    private final Clock clock;
 
     public WaitInsightsService(QueueRepository queueRepository, QueueMemberRepository memberRepository,
-                               QueueAnalyticsSnapshotRepository snapshotRepository) {
+                               QueueAnalyticsSnapshotRepository snapshotRepository,
+                                 BusinessHoursPort businessHours, Clock clock) {
+        this.businessHours = businessHours;
+        this.clock = clock;
         this.memberRepository = memberRepository;
         this.queueRepository = queueRepository;
         this.snapshotRepository = snapshotRepository;
@@ -39,7 +46,8 @@ public class WaitInsightsService {
         Queue queue = queueRepository.findByProviderId(providerId)
                 .orElse(null);
 
-        LocalDate today = LocalDate.now();
+        ZoneId zone = businessHours.zoneOf(providerId);
+        LocalDate today = LocalDate.ofInstant(clock.instant(), zone);
         LocalDate thirtyDaysAgo = today.minusDays(30);
 
         List<QueueAnalyticsSnapshot> snapshots = snapshotRepository
@@ -55,19 +63,19 @@ public class WaitInsightsService {
         // The snapshots hold the same visits per day, so they only serve for the trend.
         if (queue != null) {
             List<QueueMember> completed = memberRepository.findByQueueIdAndCreatedAtAfter(queue.getId(),
-                            thirtyDaysAgo.atStartOfDay(ZoneId.systemDefault()).toInstant()).stream()
+                            thirtyDaysAgo.atStartOfDay(zone).toInstant()).stream()
                     .filter(m -> m.getStatus() == QueueMemberStatus.COMPLETED && m.waitedMinutes() != null)
                     .toList();
 
             for (QueueMember m : completed) {
                 String hour = m.getCreatedAt()
-                        .atZone(ZoneId.systemDefault())
+                        .atZone(zone)
                         .toLocalTime()
                         .truncatedTo(ChronoUnit.HOURS)
                         .toString();
                 double wait = m.waitedMinutes();
                 waitByHour.computeIfAbsent(hour, k -> new ArrayList<>()).add((double) wait);
-                DayOfWeek day = m.getCreatedAt().atZone(ZoneId.systemDefault()).getDayOfWeek();
+                DayOfWeek day = m.getCreatedAt().atZone(zone).getDayOfWeek();
                 waitByDay.computeIfAbsent(day, k -> new ArrayList<>()).add((double) wait);
                 totalWaitSum += wait;
                 totalWaitCount++;
@@ -125,7 +133,7 @@ public class WaitInsightsService {
                     .filter(m -> m.getStatus() == QueueMemberStatus.WAITING)
                     .toList();
             if (!waiting.isEmpty()) {
-                currentWaitMinutes = ChronoUnit.MINUTES.between(Instant.now(), waiting.getFirst().getEstimatedStartTime());
+                currentWaitMinutes = ChronoUnit.MINUTES.between(clock.instant(), waiting.getFirst().getEstimatedStartTime());
                 currentWaitMinutes = Math.max(0, currentWaitMinutes);
             }
         }

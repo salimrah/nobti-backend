@@ -16,5 +16,6 @@ public interface AppointmentRepository {
     List<Appointment> findByUserIdAndStatus(UUID userId, AppointmentStatus status);
     List<Appointment> findByProviderIdAndStatus(UUID providerId, AppointmentStatus status);
     List<Appointment> findByProviderId(UUID providerId);
-    boolean existsOverlapping(UUID providerId, Instant startTime, Instant endTime, UUID excludeId);
+    /** Appointments that take up time in the period, also when they began before it. */
+    List<Appointment> findOccupying(UUID providerId, Instant from, Instant to);
 }

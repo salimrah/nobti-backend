@@ -1,5 +1,6 @@
 package ma.noba.provider.domain.model;
 
+import java.time.ZoneId;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.EqualsAndHashCode;
@@ -19,6 +20,8 @@ import java.util.*;
 @NoArgsConstructor
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class Provider {
+
+    public static final String DEFAULT_TIME_ZONE = "Africa/Casablanca";
 
     @Id
     @GeneratedValue
@@ -43,6 +46,10 @@ public class Provider {
 
     @Column(length = 50)
     private String category;
+
+    /** Opening hours and bookable times are local times in this zone. */
+    @Column(name = "time_zone", nullable = false, length = 50)
+    private String timeZone = DEFAULT_TIME_ZONE;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -117,6 +124,15 @@ public class Provider {
     public void setLocation(Double latitude, Double longitude) {
         this.latitude = latitude;
         this.longitude = longitude;
+        this.updatedAt = Instant.now();
+    }
+
+    public void changeTimeZone(String timeZone) {
+        // Only named zones: an offset such as +01:00 would ignore changes of the clock.
+        if (!ZoneId.getAvailableZoneIds().contains(timeZone)) {
+            throw new IllegalArgumentException("Unknown time zone: " + timeZone);
+        }
+        this.timeZone = timeZone;
         this.updatedAt = Instant.now();
     }
 

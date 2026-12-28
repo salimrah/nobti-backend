@@ -1,5 +1,6 @@
 package ma.noba.booking.application.dto;
 
+import java.time.Instant;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 
@@ -12,6 +13,7 @@ import java.util.List;
 public class AvailableSlotsResponse {
     private LocalDate date;
     private int dayOfWeek;
+    private String timeZone;
     private List<TimeSlot> slots;
 
     @Data
@@ -20,5 +22,8 @@ public class AvailableSlotsResponse {
         private LocalTime startTime;
         private LocalTime endTime;
         private boolean available;
+        /** The exact moments; local times alone are ambiguous on a phone in another zone. */
+        private Instant startsAt;
+        private Instant endsAt;
     }
 }

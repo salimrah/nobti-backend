@@ -1,5 +1,12 @@
 package ma.noba.booking;
 
+import java.util.List;
+import java.time.ZoneId;
+import java.time.LocalDate;
+import java.time.Duration;
+import java.time.Clock;
+import ma.noba.booking.application.dto.CreateAppointmentRequest;
+import ma.noba.booking.application.dto.AvailableSlotsResponse;
 import ma.noba.booking.application.service.BookingApplicationService;
 import ma.noba.booking.domain.model.Appointment;
 import ma.noba.booking.domain.model.AppointmentStatus;
@@ -36,6 +43,8 @@ class BookingApplicationServiceTest {
     @Mock ProviderLookupPort providerLookupPort;
     @Mock ma.noba.booking.domain.port.service.ProviderBookingPolicyPort bookingPolicy;
 
+    private static final ZoneId PARIS = ZoneId.of("Europe/Paris");
+
     private BookingApplicationService service;
 
     private final UUID providerId = UUID.randomUUID();
@@ -46,8 +55,8 @@ class BookingApplicationServiceTest {
     @BeforeEach
     void setUp() {
         org.mockito.Mockito.lenient().when(bookingPolicy.policy(org.mockito.ArgumentMatchers.any()))
-                .thenReturn(new ma.noba.booking.domain.port.service.ProviderBookingPolicyPort.BookingPolicy(true, 0));
-        service = new BookingApplicationService(appointmentRepository, availabilitySlotRepository, providerLookupPort, bookingPolicy);
+                .thenReturn(new ma.noba.booking.domain.port.service.ProviderBookingPolicyPort.BookingPolicy(true, 0, PARIS));
+        service = new BookingApplicationService(appointmentRepository, availabilitySlotRepository, providerLookupPort, bookingPolicy, Clock.systemUTC());
     }
 
     private Appointment appointment() {
@@ -119,9 +128,102 @@ class BookingApplicationServiceTest {
         UUID id = UUID.randomUUID();
         when(appointmentRepository.findById(id)).thenReturn(Optional.of(appointment));
         when(bookingPolicy.policy(providerId))
-                .thenReturn(new ma.noba.booking.domain.port.service.ProviderBookingPolicyPort.BookingPolicy(true, 60));
+                .thenReturn(new ma.noba.booking.domain.port.service.ProviderBookingPolicyPort.BookingPolicy(true, 60, PARIS));
 
         assertThatThrownBy(() -> service.cancelAppointment(id, ownerUserId))
+                .isInstanceOf(ma.noba.shared.domain.exception.ValidationException.class);
+        verify(appointmentRepository, never()).save(any());
+    }
+
+    private void openOn(LocalDate date, String from, String to) {
+        when(availabilitySlotRepository.findByProviderIdAndSpecificDate(providerId, date)).thenReturn(List.of(
+                new AvailabilitySlot(providerId, date, LocalTime.parse(from), LocalTime.parse(to))));
+    }
+
+    /** The bookable start times, as moments. */
+    private List<String> starts(LocalDate date, UUID serviceId) {
+        return service.getAvailableSlots(providerId.toString(), date, serviceId).getSlots().stream()
+                .filter(AvailableSlotsResponse.TimeSlot::isAvailable)
+                .map(slot -> slot.getStartsAt().toString()).toList();
+    }
+
+    @Test
+    @DisplayName("Times are local to the provider and follow the change of the clock")
+    void slotsFollowTheClockChange() {
+        LocalDate winter = LocalDate.of(2099, 1, 12);
+        openOn(winter, "09:00", "10:00");
+        assertThat(starts(winter, null)).containsExactly("2099-01-12T08:00:00Z", "2099-01-12T08:30:00Z");
+
+        LocalDate summer = LocalDate.of(2099, 7, 13);
+        openOn(summer, "09:00", "10:00");
+        assertThat(starts(summer, null)).containsExactly("2099-07-13T07:00:00Z", "2099-07-13T07:30:00Z");
+
+        // The clock jumps from 02:00 to 03:00, so three hours on the clock are two real ones.
+        LocalDate springForward = LocalDate.of(2099, 3, 29);
+        openOn(springForward, "01:00", "04:00");
+        assertThat(starts(springForward, null)).hasSize(4);
+
+        // The hour from 02:00 to 03:00 happens twice.
+        LocalDate fallBack = LocalDate.of(2099, 10, 25);
+        openOn(fallBack, "01:00", "04:00");
+        assertThat(starts(fallBack, null)).hasSize(8).doesNotHaveDuplicates();
+    }
+
+    @Test
+    @DisplayName("A day until 23:59 can be booked until midnight, but not after")
+    void lastSlotEndsAtMidnight() {
+        LocalDate date = LocalDate.of(2099, 1, 12);
+        openOn(date, "23:00", "23:59");
+
+        assertThat(starts(date, null)).containsExactly("2099-01-12T22:00:00Z", "2099-01-12T22:30:00Z");
+    }
+
+    @Test
+    @DisplayName("A visit from the evening before still blocks the first times of the day")
+    void visitAcrossMidnightBlocksTheMorning() {
+        LocalDate date = LocalDate.of(2099, 1, 12);
+        openOn(date, "00:00", "01:00");
+        when(appointmentRepository.findOccupying(any(), any(), any())).thenReturn(List.of(new Appointment(ownerUserId,
+                providerId, null, Instant.parse("2099-01-11T22:00:00Z"), Instant.parse("2099-01-11T23:30:00Z"), null)));
+
+        assertThat(starts(date, null)).containsExactly("2099-01-11T23:30:00Z");
+    }
+
+    @Test
+    @DisplayName("The service sets the length, and it may run across adjoining periods")
+    void serviceSetsTheLength() {
+        LocalDate date = LocalDate.of(2099, 1, 12);
+        UUID haircut = UUID.randomUUID();
+        when(bookingPolicy.serviceDuration(providerId, haircut)).thenReturn(Optional.of(Duration.ofMinutes(75)));
+        when(availabilitySlotRepository.findByProviderIdAndSpecificDate(providerId, date)).thenReturn(List.of(
+                new AvailabilitySlot(providerId, date, LocalTime.of(10, 0), LocalTime.of(11, 0)),
+                new AvailabilitySlot(providerId, date, LocalTime.of(9, 0), LocalTime.of(10, 0))));
+        when(appointmentRepository.save(any())).thenAnswer(call -> {
+            Appointment saved = call.getArgument(0);
+            saved.setId(UUID.randomUUID());
+            return saved;
+        });
+
+        assertThat(starts(date, haircut)).containsExactly("2099-01-12T08:00:00Z", "2099-01-12T08:30:00Z");
+
+        Instant start = Instant.parse("2099-01-12T08:30:00Z");
+        var booked = service.bookAppointment(ownerUserId, new CreateAppointmentRequest(providerId.toString(),
+                haircut.toString(), start, start.plus(Duration.ofDays(20)), null));
+        assertThat(booked.getEndTime()).isEqualTo("2099-01-12T09:45:00Z");
+    }
+
+    @Test
+    @DisplayName("Times outside the availability and services of others cannot be booked")
+    void onlyOfferedTimesAndServices() {
+        LocalDate date = LocalDate.of(2099, 1, 12);
+        openOn(date, "09:00", "10:00");
+        for (String start : List.of("2099-01-12T07:30:00Z", "2099-01-12T08:10:00Z", "2099-01-12T09:00:00Z")) {
+            assertThatThrownBy(() -> service.bookAppointment(ownerUserId, new CreateAppointmentRequest(
+                    providerId.toString(), null, Instant.parse(start), null, null)))
+                    .as(start).isInstanceOf(ma.noba.shared.domain.exception.ValidationException.class);
+        }
+        assertThatThrownBy(() -> service.bookAppointment(ownerUserId, new CreateAppointmentRequest(
+                providerId.toString(), UUID.randomUUID().toString(), Instant.parse("2099-01-12T08:00:00Z"), null, null)))
                 .isInstanceOf(ma.noba.shared.domain.exception.ValidationException.class);
         verify(appointmentRepository, never()).save(any());
     }
