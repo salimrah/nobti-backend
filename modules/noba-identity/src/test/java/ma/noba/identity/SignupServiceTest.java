@@ -1,5 +1,6 @@
 package ma.noba.identity;
 
+import ma.noba.identity.domain.service.EmailOwnershipService;
 import ma.noba.identity.domain.model.User;
 import ma.noba.identity.domain.model.CredentialPassword;
 import ma.noba.identity.domain.model.VerificationChallenge;
@@ -53,7 +54,8 @@ class SignupServiceTest {
     void setUp() {
         service = new SignupService(users, credentialPasswords, passwordHasher, passwordPolicy,
                 verificationChallenges, emailSender, auditService, eventBus,
-                userProfileProvisioning, hashService, userRolePort);
+                userProfileProvisioning, hashService, userRolePort,
+                new EmailOwnershipService(users, credentialPasswords, eventBus));
     }
 
     @Test
@@ -171,7 +173,7 @@ class SignupServiceTest {
     void resendVerification_success() {
         var email = "test@example.com";
         var emailHash = "hash";
-        var user = User.builder().id(UUID.randomUUID()).email(email).emailHash(emailHash).build();
+        var user = User.builder().id(UUID.randomUUID()).email(email).emailHash(emailHash).status(UserStatus.PENDING).build();
         when(hashService.hash(email)).thenReturn(emailHash);
         when(users.findByEmailHash(emailHash)).thenReturn(Optional.of(user));
 
@@ -179,5 +181,18 @@ class SignupServiceTest {
 
         verify(verificationChallenges).save(any(VerificationChallenge.class));
         verify(emailSender).send(eq(email), anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("Resend verification — a suspended account gets no new code")
+    void resendVerification_suspended() {
+        var user = User.builder().id(UUID.randomUUID()).status(UserStatus.DISABLED).build();
+        when(hashService.hash("test@example.com")).thenReturn("hash");
+        when(users.findByEmailHash("hash")).thenReturn(Optional.of(user));
+
+        service.resendVerification("test@example.com");
+
+        verify(verificationChallenges, never()).save(any());
+        verify(emailSender, never()).send(anyString(), anyString(), anyString());
     }
 }

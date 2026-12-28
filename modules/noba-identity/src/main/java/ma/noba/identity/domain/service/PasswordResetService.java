@@ -1,5 +1,6 @@
 package ma.noba.identity.domain.service;
 
+import ma.noba.shared.domain.model.UserStatus;
 import lombok.RequiredArgsConstructor;
 import ma.noba.identity.domain.model.User;
 import ma.noba.identity.domain.model.CredentialPassword;
@@ -33,6 +34,7 @@ public class PasswordResetService {
     private final AuditService auditService;
     private final HashService hashService;
     private final TokenPort tokens;
+    private final EmailOwnershipService emailOwnership;
 
     @Transactional
     public void requestReset(String email) {
@@ -75,17 +77,24 @@ public class PasswordResetService {
             throw new ValidationException(ErrorCode.INVALID_RESET_TOKEN, "Reset token has expired or been used");
         }
 
-        credentialPasswords.findByUserId(challenge.getUser().getId())
-                .ifPresent(cred -> {
-                    cred.setPasswordHash(passwordHasher.hash(newPassword));
-                    credentialPasswords.save(cred);
-                });
+        User user = challenge.getUser();
+        if (user.getStatus() == UserStatus.DELETED) {
+            throw new ValidationException(ErrorCode.INVALID_RESET_TOKEN, "Invalid or expired reset token");
+        }
+        // Accounts that log in with a code or with Google have no password until now.
+        CredentialPassword credential = credentialPasswords.findByUserId(user.getId())
+                .orElseGet(() -> CredentialPassword.builder().user(user).build());
+        credential.setPasswordHash(passwordHasher.hash(newPassword));
+        credential.setPasswordUpdatedAt(Instant.now());
+        credentialPasswords.save(credential);
+        // The code was sent to this address.
+        emailOwnership.proven(user, true);
 
         challenge.consume();
         verificationChallenges.save(challenge);
-        tokens.revokeAllUserTokens(challenge.getUser().getId());
+        tokens.revokeAllUserTokens(user.getId());
 
-        auditService.record(challenge.getUser().getId(), "PASSWORD_RESET", null, null);
+        auditService.record(user.getId(), "PASSWORD_RESET", null, null);
     }
 
     private String generateToken() {

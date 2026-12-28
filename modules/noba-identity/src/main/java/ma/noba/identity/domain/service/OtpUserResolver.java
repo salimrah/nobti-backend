@@ -16,6 +16,7 @@ public class OtpUserResolver {
     private final UserRepository users;
     private final UserFactory userFactory;
     private final HashService hashService;
+    private final EmailOwnershipService emailOwnership;
 
     @Transactional
     public User resolve(OtpChannel channel, String target) {
@@ -31,8 +32,7 @@ public class OtpUserResolver {
         var user = users.findByEmailHash(hash)
                 .orElseGet(() -> userFactory.createWithEmail(email, hash));
         if (!user.isEmailVerified()) {
-            user.setEmailVerified(true);
-            users.save(user);
+            emailOwnership.proven(user, false);
         }
         return user;
     }

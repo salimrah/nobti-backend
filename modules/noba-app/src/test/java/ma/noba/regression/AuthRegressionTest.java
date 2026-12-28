@@ -1,5 +1,9 @@
 package ma.noba.regression;
 
+import ma.noba.shared.domain.port.AdminIdentityPort;
+import ma.noba.shared.domain.exception.ErrorCode;
+import ma.noba.identity.domain.service.OtpUserResolver;
+import ma.noba.identity.domain.model.OtpChannel;
 import ma.noba.identity.domain.model.VerificationChallenge;
 import ma.noba.identity.domain.repository.VerificationChallengeRepository;
 import ma.noba.identity.domain.service.HashService;
@@ -23,6 +27,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @ExtendWith(OutputCaptureExtension.class)
 class AuthRegressionTest extends RegressionTestSupport {
+
+    @Autowired OtpUserResolver otpUsers;
+    @Autowired AdminIdentityPort adminIdentity;
 
     @Autowired TokenService tokens;
     @Autowired VerificationChallengeRepository challenges;
@@ -216,7 +223,6 @@ class AuthRegressionTest extends RegressionTestSupport {
     }
 
     @Test
-    @Disabled("Enabled in PR 2.5 — P1-10")
     void suspendedUserCannotReactivateByVerifyingEmail() {
         TestUser user = newUser();
         jdbc.update("update users set status = 'DISABLED' where id = ?", user.id());
@@ -226,6 +232,74 @@ class AuthRegressionTest extends RegressionTestSupport {
 
         assertThat(jdbc.queryForObject("select status from users where id = ?", String.class, user.id()))
                 .isEqualTo("DISABLED");
+    }
+
+    @Test
+    void theOwnerOfAnAddressTakesOverAnAccountSomebodyElsePreRegistered() {
+        TestUser preRegistered = signUpOnly();
+
+        otpUsers.resolve(OtpChannel.EMAIL, preRegistered.email());
+
+        assertThat(statusOf(preRegistered)).isEqualTo("ACTIVE");
+        assertThat(tryLogin(preRegistered.email(), PASSWORD).isSuccess()).as("the other person's password").isFalse();
+
+        // The owner has no password now, and can choose one.
+        resetPassword(preRegistered, "OwnersPass123!");
+        assertThat(tryLogin(preRegistered.email(), "OwnersPass123!").isSuccess()).isTrue();
+    }
+
+    @Test
+    void resettingThePasswordProvesTheAddress() {
+        TestUser pending = signUpOnly();
+
+        resetPassword(pending, "OwnersPass123!");
+
+        assertThat(statusOf(pending)).isEqualTo("ACTIVE");
+        assertThat(tryLogin(pending.email(), PASSWORD).isSuccess()).isFalse();
+        assertThat(tryLogin(pending.email(), "OwnersPass123!").isSuccess()).isTrue();
+    }
+
+    @Test
+    void suspensionSurvivesEveryProofAndOnlyShowsToTheOwner() {
+        TestUser user = newUser();
+        adminIdentity.suspendUser(user.id());
+
+        resetPassword(user, "OwnersPass123!");
+        call("POST", "/api/v1/auth/resend-verification", null, Map.of("email", user.email()));
+
+        assertThat(statusOf(user)).isEqualTo("DISABLED");
+        assertThat(count("select count(*) from verification_challenges where user_id = ? "
+                + "and challenge_type = 'email_verify'", user.id())).as("only the code from the sign-up").isOne();
+        assertThat(tryLogin(user.email(), "wrong-password").body()).contains(ErrorCode.AUTH_INVALID_CREDENTIALS.getCode());
+        assertThat(tryLogin(user.email(), "OwnersPass123!").body()).contains(ErrorCode.USER_SUSPENDED.getCode());
+    }
+
+    @Test
+    void liftingASuspensionDoesNotSkipTheVerification() {
+        TestUser pending = signUpOnly();
+        adminIdentity.suspendUser(pending.id());
+        adminIdentity.activateUser(pending.id());
+        assertThat(statusOf(pending)).isEqualTo("PENDING");
+
+        TestUser verified = newUser();
+        adminIdentity.suspendUser(verified.id());
+        adminIdentity.activateUser(verified.id());
+        assertThat(statusOf(verified)).isEqualTo("ACTIVE");
+    }
+
+    private TestUser signUpOnly() {
+        String email = "pending-" + UUID.randomUUID() + "@example.com";
+        return new TestUser(UUID.fromString(created(call("POST", "/api/v1/auth/signup", null,
+                Map.of("email", email, "password", PASSWORD))).text("userId")), email, null, null);
+    }
+
+    private void resetPassword(TestUser user, String password) {
+        created(call("POST", "/api/v1/auth/reset-password", null,
+                Map.of("token", plantChallenge(user, "password_reset"), "newPassword", password)));
+    }
+
+    private String statusOf(TestUser user) {
+        return jdbc.queryForObject("select status from users where id = ?", String.class, user.id());
     }
 
     /** Stores a challenge with a known code, because the real code is only sent to the user. */

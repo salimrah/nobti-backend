@@ -128,9 +128,12 @@ public class AdminIdentityPortAdapter implements AdminIdentityPort {
         userRepository.findById(userId).ifPresent(user -> {
             var oldStatus = user.getStatus();
             requireNotDeleted(oldStatus);
-            user.setStatus(UserStatus.ACTIVE);
+            // Lifting a suspension must not skip the verification that was still open before it.
+            boolean stillUnproven = oldStatus == UserStatus.DISABLED && !user.isEmailVerified() && !user.isPhoneVerified();
+            UserStatus newStatus = stillUnproven ? UserStatus.PENDING : UserStatus.ACTIVE;
+            user.setStatus(newStatus);
             userRepository.save(user);
-            eventBus.publish(new UserStatusChangedEvent(userId, oldStatus, UserStatus.ACTIVE));
+            eventBus.publish(new UserStatusChangedEvent(userId, oldStatus, newStatus));
         });
     }
 

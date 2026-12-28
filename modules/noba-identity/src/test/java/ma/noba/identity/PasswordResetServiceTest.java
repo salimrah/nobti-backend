@@ -1,5 +1,7 @@
 package ma.noba.identity;
 
+import ma.noba.shared.domain.event.EventBus;
+import ma.noba.identity.domain.service.EmailOwnershipService;
 import ma.noba.identity.domain.model.CredentialPassword;
 import ma.noba.identity.domain.model.User;
 import ma.noba.identity.domain.model.VerificationChallenge;
@@ -36,13 +38,15 @@ class PasswordResetServiceTest {
     @Mock AuditService auditService;
     @Mock HashService hashService;
     @Mock TokenPort tokens;
+    @Mock EventBus eventBus;
 
     private PasswordResetService service;
 
     @BeforeEach
     void setUp() {
         service = new PasswordResetService(users, credentialPasswords, verificationChallenges,
-                passwordHasher, passwordPolicy, emailSender, auditService, hashService, tokens);
+                passwordHasher, passwordPolicy, emailSender, auditService, hashService, tokens,
+                new EmailOwnershipService(users, credentialPasswords, eventBus));
     }
 
     @Test

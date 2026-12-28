@@ -1,5 +1,6 @@
 package ma.noba.identity.domain.model;
 
+import org.hibernate.annotations.DynamicUpdate;
 import jakarta.persistence.*;
 import lombok.*;
 import ma.noba.shared.domain.crypto.AesGcmStringAttributeConverter;
@@ -9,6 +10,8 @@ import ma.noba.shared.domain.model.UserStatus;
 import java.time.Instant;
 import java.util.UUID;
 
+/* Writes only changed columns, so that saving an older copy cannot undo a suspension. */
+@DynamicUpdate
 @Entity @Table(name = "users", indexes = {
         @Index(name = "uq_users_primary_email_hash", columnList = "primary_email_hash", unique = true),
         @Index(name = "uq_users_primary_phone_hash", columnList = "primary_phone_hash", unique = true)
