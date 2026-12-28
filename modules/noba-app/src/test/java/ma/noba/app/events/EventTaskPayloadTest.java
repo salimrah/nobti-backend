@@ -7,6 +7,7 @@ import ma.noba.provider.domain.event.ProviderStatusChangedEvent;
 import ma.noba.provider.domain.event.ProviderUpdatedEvent;
 import ma.noba.provider.domain.model.ProviderStatus;
 import ma.noba.queue.domain.event.ClientJoinedQueueEvent;
+import ma.noba.queue.domain.event.ClientLeftQueueEvent;
 import ma.noba.queue.domain.event.ClientServiceCompletedEvent;
 import ma.noba.queue.domain.event.ClientTurnStartedEvent;
 import ma.noba.shared.infra.event.task.EventTasks;
@@ -27,6 +28,7 @@ class EventTaskPayloadTest {
         return Stream.of(
                 new ClientJoinedQueueEvent(ID, ID, ID, 3, Instant.now()),
                 new ClientTurnStartedEvent(ID, ID, ID),
+                new ClientLeftQueueEvent(ID, ID, ID),
                 new ClientServiceCompletedEvent(ID, ID, ID, "service"),
                 new ProviderCreatedEvent(ID, ID),
                 new ProviderUpdatedEvent(ID),
