@@ -160,7 +160,7 @@ jobs:
 
           docker exec noba-backend sha256sum /var/lib/noba/jwt-keys.json | diff keys - || { echo "login keys were replaced"; exit 1; }
           docker exec noba-backend test -f /app/data/media/written
-          docker exec -i noba-postgres pg_restore --list < backups/before-next.dump | grep -q flyway_schema_history
+          docker exec -i noba-postgres pg_restore --list < backups/before-next.dump | grep -c flyway_schema_history
           ls -l backups
 
       - name: Logs
