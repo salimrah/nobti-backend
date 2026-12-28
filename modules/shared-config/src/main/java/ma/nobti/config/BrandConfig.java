@@ -9,7 +9,7 @@ import org.springframework.context.annotation.Configuration;
 public class BrandConfig {
 
     @Bean
-    public Brand brand(@Value("${app.name}") String name) {
-        return new Brand(name);
+    public Brand brand(@Value("${app.name}") String name, @Value("${app.domain}") String domain) {
+        return new Brand(name, domain);
     }
 }

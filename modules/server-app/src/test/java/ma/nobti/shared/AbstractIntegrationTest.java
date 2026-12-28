@@ -85,7 +85,7 @@ public abstract class AbstractIntegrationTest {
         registry.add("spring.rabbitmq.password", () -> "guest");
         registry.add("security.jwt.access-token-ttl-seconds", () -> "3600");
         registry.add("security.jwt.refresh-token-ttl-days", () -> "7");
-        registry.add("security.jwt.issuer", () -> "https://api.noba.ma");
+        registry.add("security.jwt.issuer", () -> "https://api.nobti.ma");
         registry.add("security.jwt.key-rotation-hours", () -> "24");
     }
 

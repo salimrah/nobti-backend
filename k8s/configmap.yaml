@@ -10,8 +10,8 @@ data:
   SPRING_DATA_REDIS_URL: "redis://noba-redis:6379"
   RABBITMQ_HOST: "noba-rabbitmq"
   RABBITMQ_PORT: "5672"
-  APP_BASE_URL: "https://api.noba.ma"
-  JWT_ISSUER: "https://api.noba.ma"
+  APP_BASE_URL: "https://api.nobti.ma"
+  JWT_ISSUER: "https://api.nobti.ma"
   MANAGEMENT_SERVER_PORT: "8081"
   # RabbitMQ is not deployed by these manifests; the outbox/event bus stay off.
   EVENT_BUS_RABBITMQ_ENABLED: "false"

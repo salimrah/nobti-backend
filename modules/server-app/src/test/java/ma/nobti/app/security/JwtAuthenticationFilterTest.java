@@ -35,7 +35,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class JwtAuthenticationFilterTest {
 
-    private static final String ISSUER = "https://api.noba.ma";
+    private static final String ISSUER = "https://api.nobti.ma";
 
     @Mock UserRolePort userRolePort;
     @Mock RevokedTokenStore revokedTokenStore;

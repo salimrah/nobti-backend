@@ -47,7 +47,7 @@ healthy() {
 answers() {
     local domain
     domain=$(setting API_DOMAIN)
-    domain=${domain:-api.noba.ma}
+    [ -n "$domain" ] || domain=$(setting APP_DOMAIN) domain=api.${domain:-nobti.ma}
     for _ in 1 2 3 4 5 6; do
         SMOKE_RESOLVE="$domain:443:127.0.0.1" scripts/smoke-test.sh "https://$domain" 10 && return 0
         sleep 5

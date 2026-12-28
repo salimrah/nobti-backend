@@ -42,7 +42,7 @@ public class MessageSourceOtpTemplateEngine implements OtpTemplateEngine {
 
     static String apply(String template, Map<String, Object> variables, Brand brand) {
         if (template == null) return null;
-        template = template.replace("{app}", brand.name());
+        template = template.replace("{app}", brand.name()).replace("{domain}", brand.domain());
         if (variables == null) return template;
         for (Map.Entry<String, Object> entry : variables.entrySet()) {
             template = template.replace("{" + entry.getKey() + "}", String.valueOf(entry.getValue()));

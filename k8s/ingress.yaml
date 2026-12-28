@@ -13,10 +13,10 @@ spec:
   ingressClassName: nginx
   tls:
     - hosts:
-        - api.noba.ma
+        - api.nobti.ma
       secretName: noba-api-tls
   rules:
-    - host: api.noba.ma
+    - host: api.nobti.ma
       http:
         paths:
           - path: /api

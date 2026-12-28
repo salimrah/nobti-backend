@@ -14,14 +14,14 @@ class MessageSourceOtpTemplateEngineTest {
 
     private final StaticMessageSource messages = new StaticMessageSource();
     private final MessageSourceOtpTemplateEngine engine =
-            new MessageSourceOtpTemplateEngine(messages, new Brand("TestName"));
+            new MessageSourceOtpTemplateEngine(messages, new Brand("TestName", "example.com"));
 
     @Test
     void fillsInTheProductNameAndTheCode() {
-        messages.addMessage("otp.template.otp", Locale.FRENCH, "Votre code {app} : {code}");
+        messages.addMessage("otp.template.otp", Locale.FRENCH, "Votre code {app} ({domain}) : {code}");
 
         assertThat(engine.render("otp", Map.of("code", "123456"), Locale.FRENCH))
-                .isEqualTo("Votre code TestName : 123456");
+                .isEqualTo("Votre code TestName (example.com) : 123456");
     }
 
     @Test

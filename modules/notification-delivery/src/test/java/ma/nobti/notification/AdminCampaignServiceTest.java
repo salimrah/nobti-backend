@@ -72,12 +72,12 @@ class AdminCampaignServiceTest {
         when(audience.page(AdminAudiencePort.Audience.PROVIDERS, 0, 200)).thenReturn(List.of(first, second));
         when(audience.page(AdminAudiencePort.Audience.PROVIDERS, 1, 200)).thenReturn(List.of());
 
-        var result = service.send(actor, "ops@noba.ma", "Holiday hours", "We open at 9.", "PROVIDERS", null);
+        var result = service.send(actor, "ops@nobti.ma", "Holiday hours", "We open at 9.", "PROVIDERS", null);
 
         assertThat(result.sentCount()).isEqualTo(2);
         assertThat(result.status()).isEqualTo("SENT");
         verify(notifications, times(2)).send(any());
-        verify(audit).record(eq(actor), eq("ops@noba.ma"), eq("BROADCAST_SENT"), eq("CAMPAIGN"),
+        verify(audit).record(eq(actor), eq("ops@nobti.ma"), eq("BROADCAST_SENT"), eq("CAMPAIGN"),
                 any(), any());
     }
 

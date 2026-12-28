@@ -45,7 +45,7 @@ class TokenServiceTest {
     @BeforeEach
     void setUp() {
         JwtTokenProperties props = new JwtTokenProperties();
-        props.jwt.issuer = "https://api.noba.ma";
+        props.jwt.issuer = "https://api.nobti.ma";
         props.jwt.accessTokenTtlSeconds = 3600;
         props.jwt.refreshTokenTtlDays = 7;
         props.jwt.maxActiveSessions = 10;

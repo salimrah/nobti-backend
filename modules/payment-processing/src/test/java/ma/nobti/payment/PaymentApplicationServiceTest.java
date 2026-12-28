@@ -1,5 +1,6 @@
 package ma.nobti.payment;
 
+import ma.nobti.shared.domain.Brand;
 import ma.nobti.payment.application.dto.CreateCheckoutRequest;
 import ma.nobti.payment.application.service.PaymentApplicationService;
 import ma.nobti.payment.domain.model.PaymentStatus;
@@ -70,7 +71,7 @@ class PaymentApplicationServiceTest {
         service = new PaymentApplicationService(transactionRepository, payoutRepository, payoutSettingsRepository,
                 paymentGateway, providerServicePricePort, operationRepository,
                 new PaymentOperationExecutor(operationRepository, transactionRepository, payoutRepository,
-                        paymentGateway, dbTransaction), dbTransaction);
+                        paymentGateway, dbTransaction), dbTransaction, new Brand("TestName", "example.com"));
         lenient().when(operationRepository.save(any())).thenAnswer(invocation -> {
             PaymentOperation operation = invocation.getArgument(0);
             if (operation.getId() == null) operation.setId(UUID.randomUUID());

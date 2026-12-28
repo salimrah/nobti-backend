@@ -63,7 +63,7 @@ services:
       OTP_SMS_HTTP_TIMEOUT_MS: ${OTP_SMS_HTTP_TIMEOUT_MS:-5000}
       OTP_WHATSAPP_PROVIDER: ${OTP_WHATSAPP_PROVIDER:-none}
       EMAIL_PROVIDER: ${EMAIL_PROVIDER:-none}
-      EMAIL_FROM: ${EMAIL_FROM:-noreply@noba.ma}
+      EMAIL_FROM: ${EMAIL_FROM:-noreply@${APP_DOMAIN:-nobti.ma}}
       MAIL_HOST: ${MAIL_HOST:-}
       MAIL_PORT: ${MAIL_PORT:-587}
       MAIL_USERNAME: ${MAIL_USERNAME:-}
@@ -85,8 +85,9 @@ services:
       OAUTH_GOOGLE_CLIENT_SECRET: ${OAUTH_GOOGLE_CLIENT_SECRET:-}
       OAUTH_APPLE_CLIENT_ID: ${OAUTH_APPLE_CLIENT_ID:-}
       OAUTH_APPLE_TEAM_ID: ${OAUTH_APPLE_TEAM_ID:-}
-      # Only passed on when it is set; the default is in application.properties.
+      # Only passed on when they are set; the defaults are in application.properties.
       APP_NAME:
+      APP_DOMAIN:
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:8080}
       TRACING_ENABLED: "${TRACING_ENABLED:-false}"
       ZIPKIN_ENDPOINT: ${ZIPKIN_ENDPOINT:-http://localhost:9411/api/v2/spans}
