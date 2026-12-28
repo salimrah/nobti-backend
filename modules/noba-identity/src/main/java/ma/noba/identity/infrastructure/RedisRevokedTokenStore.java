@@ -1,30 +1,36 @@
 package ma.noba.identity.infrastructure;
 
+import lombok.RequiredArgsConstructor;
 import ma.noba.identity.domain.port.RevokedTokenStore;
+import ma.noba.shared.infra.redis.RedisGuard;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
-import java.util.concurrent.TimeUnit;
 
+/**
+ * Remembers revoked tokens here as well, so that a Redis outage does not bring them back. Only tokens revoked
+ * before a restart that happens during an outage are missed, until they expire.
+ */
 @Component
+@RequiredArgsConstructor
 @ConditionalOnProperty(name = "redis.enabled", havingValue = "true")
 public class RedisRevokedTokenStore implements RevokedTokenStore {
 
-    private final RedisTemplate<String, Object> redis;
-
-    public RedisRevokedTokenStore(RedisTemplate<String, Object> redis) {
-        this.redis = redis;
-    }
+    private final StringRedisTemplate redis;
+    private final RedisGuard guard;
+    private final InMemoryRevokedTokenStore memory = new InMemoryRevokedTokenStore();
 
     @Override
     public void revoke(String jti, Duration ttl) {
-        redis.opsForValue().set("revoked:" + jti, true, ttl.toSeconds(), TimeUnit.SECONDS);
+        memory.revoke(jti, ttl);
+        guard.run(() -> redis.opsForValue().set("revoked:" + jti, "true", ttl), () -> { });
     }
 
     @Override
     public boolean isRevoked(String jti) {
-        return Boolean.TRUE.equals(redis.hasKey("revoked:" + jti));
+        return memory.isRevoked(jti)
+                || guard.call(() -> Boolean.TRUE.equals(redis.hasKey("revoked:" + jti)), () -> false);
     }
 }

@@ -1,25 +1,31 @@
 package ma.noba.identity.infrastructure;
 
+import com.github.benmanes.caffeine.cache.Caffeine;
 import ma.noba.identity.domain.service.RateLimiterService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
 @Service
 @ConditionalOnProperty(name = "redis.enabled", havingValue = "false", matchIfMissing = true)
 public class InMemoryRateLimiterService implements RateLimiterService {
 
-    private final Map<String, Window> windows = new ConcurrentHashMap<>();
+    private final Map<String, Window> windows = Caffeine.newBuilder()
+            .maximumSize(100_000).expireAfterWrite(Duration.ofMinutes(60)).<String, Window>build().asMap();
 
-    @Value("${otp.rate.limit.max-requests:5}")
-    private long maxRequests;
+    private final long maxRequests;
 
-    @Value("${otp.rate.limit.window-minutes:1}")
-    private long windowMinutes;
+    private final long windowMinutes;
+
+    public InMemoryRateLimiterService(@Value("${otp.rate.limit.max-requests:5}") long maxRequests,
+                                      @Value("${otp.rate.limit.window-minutes:1}") long windowMinutes) {
+        this.maxRequests = maxRequests;
+        this.windowMinutes = windowMinutes;
+    }
 
     @Override
     public boolean tryConsume(String key, long tokens) {

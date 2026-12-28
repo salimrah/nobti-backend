@@ -4,10 +4,20 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import io.lettuce.core.ClientOptions;
+import ma.noba.shared.infra.redis.RedisGuard;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.data.redis.LettuceClientOptionsBuilderCustomizer;
+import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
+import org.springframework.cache.annotation.CachingConfigurer;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.cache.caffeine.CaffeineCacheManager;
+import org.springframework.cache.interceptor.CacheErrorHandler;
+import org.springframework.cache.support.NoOpCache;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
@@ -21,13 +31,59 @@ import org.springframework.data.redis.serializer.RedisSerializationContext;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
 
 import java.time.Duration;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 
 @Configuration
 @EnableCaching
-public class RedisConfig {
+public class RedisConfig implements CachingConfigurer {
+
+    private static final Logger log = LoggerFactory.getLogger(RedisConfig.class);
+
+    private final ObjectProvider<RedisGuard> guard;
+
+    public RedisConfig(ObjectProvider<RedisGuard> guard) {
+        this.guard = guard;
+    }
+
+    /** By default, commands wait for the connection to come back. */
+    @Bean
+    public LettuceClientOptionsBuilderCustomizer failFastWhenDisconnected() {
+        return options -> options.disconnectedBehavior(ClientOptions.DisconnectedBehavior.REJECT_COMMANDS);
+    }
+
+    /** A cache that fails is skipped: the method behind it reads from the database. */
+    @Override
+    public CacheErrorHandler errorHandler() {
+        return new CacheErrorHandler() {
+            @Override
+            public void handleCacheGetError(RuntimeException e, Cache cache, Object key) {
+                failed(e, cache);
+            }
+
+            @Override
+            public void handleCachePutError(RuntimeException e, Cache cache, Object key, Object value) {
+                failed(e, cache);
+            }
+
+            @Override
+            public void handleCacheEvictError(RuntimeException e, Cache cache, Object key) {
+                failed(e, cache);
+            }
+
+            @Override
+            public void handleCacheClearError(RuntimeException e, Cache cache) {
+                failed(e, cache);
+            }
+
+            private void failed(RuntimeException e, Cache cache) {
+                log.warn("Cache {} failed: {}", cache.getName(), e.getMessage());
+                guard.ifAvailable(redis -> redis.recordFailure(e));
+            }
+        };
+    }
 
     @Bean
     @ConditionalOnProperty(name = "redis.enabled", havingValue = "true")
@@ -48,7 +104,7 @@ public class RedisConfig {
     @Bean
     @Primary
     @ConditionalOnProperty(name = "redis.enabled", havingValue = "true")
-    public CacheManager redisCacheManager(RedisConnectionFactory connectionFactory) {
+    public CacheManager redisCacheManager(RedisConnectionFactory connectionFactory, RedisGuard redis) {
         var serializer = new GenericJackson2JsonRedisSerializer(redisObjectMapper());
 
         Map<String, RedisCacheConfiguration> cacheConfigurations = new HashMap<>();
@@ -63,19 +119,27 @@ public class RedisConfig {
                 .cacheDefaults(defaultCacheConfig(serializer, Duration.ofMinutes(5)))
                 .withInitialCacheConfigurations(cacheConfigurations)
                 .build();
+        redisCacheManager.afterPropertiesSet();
 
-        CaffeineCacheManager caffeineCacheManager = new CaffeineCacheManager();
-        caffeineCacheManager.setCaffeine(Caffeine.newBuilder()
-                .maximumSize(500)
-                .expireAfterWrite(Duration.ofMinutes(2)));
-        caffeineCacheManager.setCacheNames(Set.of(
-                "providers", "providerDetails", "queueStatus", "services", "ratings", "otpTemplates"
-        ));
+        // Entries that changed during an outage could not be removed.
+        redis.onRecovery(() -> redisCacheManager.getCacheNames().forEach(name -> {
+            try {
+                redisCacheManager.getCache(name).clear();
+            } catch (RuntimeException e) {
+                log.warn("Could not clear cache {} after the outage: {}", name, e.getMessage());
+            }
+        }));
+        return new CacheManager() {
+            @Override
+            public Cache getCache(String name) {
+                return redis.isDown() ? new NoOpCache(name) : redisCacheManager.getCache(name);
+            }
 
-        org.springframework.cache.support.CompositeCacheManager composite =
-                new org.springframework.cache.support.CompositeCacheManager(redisCacheManager, caffeineCacheManager);
-        composite.setFallbackToNoOpCache(true);
-        return composite;
+            @Override
+            public Collection<String> getCacheNames() {
+                return redisCacheManager.getCacheNames();
+            }
+        };
     }
 
     @Bean

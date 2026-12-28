@@ -40,7 +40,7 @@ public class PersistenceOtpTemplateEngine implements OtpTemplateEngine {
         Cache cache = cacheManager.getCache(CACHE_NAME);
 
         if (cache != null) {
-            String cached = cache.get(cacheKey, String.class);
+            String cached = readCached(cache, cacheKey);
             if (cached != null) {
                 log.debug("OTP template cache hit: {}", cacheKey);
                 return cached;
@@ -50,11 +50,26 @@ public class PersistenceOtpTemplateEngine implements OtpTemplateEngine {
         Optional<String> dbResult = findRaw(templateName, locale);
         if (dbResult.isPresent()) {
             log.debug("OTP template DB hit, caching: {}", cacheKey);
-            if (cache != null) cache.put(cacheKey, dbResult.get());
+            if (cache != null) {
+                try {
+                    cache.put(cacheKey, dbResult.get());
+                } catch (RuntimeException e) {
+                    log.warn("Could not cache the OTP template: {}", e.getMessage());
+                }
+            }
             return dbResult.get();
         }
 
         throw new IllegalArgumentException("No template found for name='" + templateName + "' locale='" + locale + "'");
+    }
+
+    private static String readCached(Cache cache, String key) {
+        try {
+            return cache.get(key, String.class);
+        } catch (RuntimeException e) {
+            log.warn("Could not read the cached OTP template: {}", e.getMessage());
+            return null;
+        }
     }
 
     private Optional<String> findRaw(String templateName, Locale locale) {
