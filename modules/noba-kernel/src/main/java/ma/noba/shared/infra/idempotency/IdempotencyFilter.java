@@ -13,6 +13,7 @@ import ma.noba.shared.infra.CurrentCaller;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -89,15 +90,26 @@ public class IdempotencyFilter extends OncePerRequestFilter {
         }
 
         String key = fingerprint(caller.get(), request, body);
-        if (!store.reserve(key)) {
-            Optional<RedisIdempotencyStore.CachedResponse> cached = store.find(key);
-            if (cached.isPresent()) {
-                replay(cached.get(), response);
-            } else {
-                response.setHeader(HttpHeaders.RETRY_AFTER, "1");
-                reject(request, response, HttpStatus.CONFLICT, "REQUEST_IN_PROGRESS",
-                        "The same request is still being processed.");
-            }
+        boolean reserved;
+        Optional<RedisIdempotencyStore.CachedResponse> cached;
+        try {
+            reserved = store.reserve(key);
+            cached = reserved ? Optional.empty() : store.find(key);
+        } catch (DataAccessException e) {
+            // The client relies on the request not running twice, which cannot be promised now.
+            response.setHeader(HttpHeaders.RETRY_AFTER, "10");
+            reject(request, response, HttpStatus.SERVICE_UNAVAILABLE, "TRY_AGAIN_LATER",
+                    "The request was not processed. Please try again.");
+            return;
+        }
+        if (cached.isPresent()) {
+            replay(cached.get(), response);
+            return;
+        }
+        if (!reserved) {
+            response.setHeader(HttpHeaders.RETRY_AFTER, "1");
+            reject(request, response, HttpStatus.CONFLICT, "REQUEST_IN_PROGRESS",
+                    "The same request is still being processed.");
             return;
         }
 

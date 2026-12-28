@@ -1,5 +1,6 @@
 package ma.noba.identity.infrastructure.persistence;
 
+import com.github.benmanes.caffeine.cache.Caffeine;
 import ma.noba.identity.domain.model.OtpChallenge;
 import ma.noba.identity.domain.repository.OtpChallengeRepository;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -9,14 +10,15 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 
 @Repository
 @ConditionalOnProperty(name = "redis.enabled", havingValue = "false", matchIfMissing = true)
 public class InMemoryOtpChallengeRepository implements OtpChallengeRepository {
 
-    private final Map<String, Entry> store = new ConcurrentHashMap<>();
-    private final Map<String, Integer> attempts = new ConcurrentHashMap<>();
+    private final Map<String, Entry> store = Caffeine.newBuilder()
+            .maximumSize(100_000).expireAfterWrite(Duration.ofMinutes(60)).<String, Entry>build().asMap();
+    private final Map<String, Integer> attempts = Caffeine.newBuilder()
+            .maximumSize(100_000).expireAfterWrite(Duration.ofMinutes(60)).<String, Integer>build().asMap();
 
     @Override
     public void save(OtpChallenge challenge, Duration ttl) {

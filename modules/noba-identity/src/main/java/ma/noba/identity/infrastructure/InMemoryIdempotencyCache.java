@@ -1,18 +1,20 @@
 package ma.noba.identity.infrastructure;
 
+import com.github.benmanes.caffeine.cache.Caffeine;
 import ma.noba.shared.IdempotencyCache;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 @Component
 @ConditionalOnProperty(name = "redis.enabled", havingValue = "false", matchIfMissing = true)
 public class InMemoryIdempotencyCache implements IdempotencyCache {
 
-    private final Map<String, Object> store = new ConcurrentHashMap<>();
+    private final Map<String, Object> store = Caffeine.newBuilder()
+            .maximumSize(100_000).expireAfterWrite(Duration.ofMinutes(5)).<String, Object>build().asMap();
 
     @Override
     public String putIfAbsent(String key, String value, int ttlSeconds) {

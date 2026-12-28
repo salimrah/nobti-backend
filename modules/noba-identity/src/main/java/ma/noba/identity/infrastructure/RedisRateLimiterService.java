@@ -1,6 +1,7 @@
 package ma.noba.identity.infrastructure;
 
 import ma.noba.identity.domain.service.RateLimiterService;
+import ma.noba.shared.infra.redis.RedisGuard;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -16,13 +17,20 @@ public class RedisRateLimiterService implements RateLimiterService {
     private final RedisTemplate<String, String> redisTemplate;
     private final DefaultRedisScript<Boolean> rateLimitScript;
 
-    @Value("${otp.rate.limit.max-requests:5}")
-    private long maxRequests;
+    private final long maxRequests;
 
-    @Value("${otp.rate.limit.window-minutes:1}")
-    private long windowMinutes;
+    private final long windowMinutes;
+    private final RedisGuard guard;
+    /** Counts while Redis is not available. */
+    private final InMemoryRateLimiterService memory;
 
-    public RedisRateLimiterService(RedisTemplate<String, String> redisTemplate) {
+    public RedisRateLimiterService(RedisTemplate<String, String> redisTemplate, RedisGuard guard,
+                                   @Value("${otp.rate.limit.max-requests:5}") long maxRequests,
+                                   @Value("${otp.rate.limit.window-minutes:1}") long windowMinutes) {
+        this.guard = guard;
+        this.maxRequests = maxRequests;
+        this.windowMinutes = windowMinutes;
+        this.memory = new InMemoryRateLimiterService(maxRequests, windowMinutes);
         this.redisTemplate = redisTemplate;
         this.rateLimitScript = new DefaultRedisScript<>();
         this.rateLimitScript.setScriptText(
@@ -46,12 +54,12 @@ public class RedisRateLimiterService implements RateLimiterService {
     @Override
     public boolean tryConsume(String key, long tokens, long maxRequests) {
         String redisKey = "rate_limit:" + key;
-        return Boolean.TRUE.equals(redisTemplate.execute(
+        return guard.call(() -> Boolean.TRUE.equals(redisTemplate.execute(
                 rateLimitScript,
                 List.of(redisKey),
                 String.valueOf(tokens),
                 String.valueOf(maxRequests),
                 String.valueOf(windowMinutes * 60)
-        ));
+        )), () -> memory.tryConsume(key, tokens, maxRequests));
     }
 }
