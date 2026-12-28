@@ -1,113 +1,57 @@
 #!/usr/bin/env bash
+# Runs on the server. Encrypts a backup and stores it outside the server.
+#
+#   scripts/backup.sh db       the database; run it every hour
+#   scripts/backup.sh files    uploads, signing keys and .env; run it every night
+#
+# Settings in .env:
+#   BACKUP_PUBLIC_KEY   age1...: made by "age-keygen". Keep the private key away from the server; without
+#                       it no backup can be read.
+#   BACKUP_TARGET       gs://bucket, or a directory such as another disk
+#
+# .env is part of the backup because the database cannot be read without SECURITY_PII_SECRET_B64.
 set -euo pipefail
+cd "$(dirname "$0")/.."
+umask 077
+export PATH="$PATH:/snap/bin" # cron does not have gcloud otherwise
 
-# ── noba-backend Backup Script ──
-# Usage: ./scripts/backup.sh [--db-only | --redis-only | --all] [output-dir]
-#
-# Creates timestamped backups of PostgreSQL and Redis.
-# Designed for cron scheduling. Backups are rotated (keep last 30).
-#
-# Examples:
-#   ./scripts/backup.sh                        # backup everything to ./backups/
-#   ./scripts/backup.sh --db-only /mnt/backups # DB only to custom dir
-#   ./scripts/backup.sh --redis-only           # Redis only
+die() { echo "$(date -u +%FT%TZ) ERROR: $*" >&2; exit 1; }
+setting() { sed -n "s/^$1=//p" .env | tail -1; }
 
-MODE="${1:---all}"
-OUTPUT_DIR="${2:-./backups}"
+[ -f .env ] || die "there is no .env in $PWD"
+key=$(setting BACKUP_PUBLIC_KEY)
+target=$(setting BACKUP_TARGET)
+[ -n "$key" ] && [ -n "$target" ] || die "set BACKUP_PUBLIC_KEY and BACKUP_TARGET in .env"
+command -v age >/dev/null || die "age is not installed (apt install age)"
 
-DB_CONTAINER="${COMPOSE_PROJECT_NAME}-postgres-1"
-REDIS_CONTAINER="${COMPOSE_PROJECT_NAME}-redis-1"
-
-# Fallback container names
-[ -z "${COMPOSE_PROJECT_NAME:-}" ] && DB_CONTAINER="noba-postgres-1"
-[ -z "${COMPOSE_PROJECT_NAME:-}" ] && REDIS_CONTAINER="noba-redis-1"
-
-DB_USER="${PGUSER:-postgres}"
-DB_NAME="${PGDATABASE:-noba}"
-
-mkdir -p "$OUTPUT_DIR"
-TIMESTAMP=$(date +%Y%m%d_%H%M%S)
-
-log() { echo "[$(date +%H:%M:%S)] $*"; }
-
-# ── PostgreSQL Backup ──
-backup_postgres() {
-    local file="$OUTPUT_DIR/noba-db-$TIMESTAMP.sql.gz"
-    log "Backing up PostgreSQL → $file"
-
-    if docker ps --format '{{.Names}}' | grep -q "$DB_CONTAINER"; then
-        docker exec "$DB_CONTAINER" pg_dump -U "$DB_USER" "$DB_NAME" | gzip > "$file"
-        log "PostgreSQL backup complete ($(du -h "$file" | cut -f1))"
-    else
-        # Try direct pg_dump if container name doesn't match
-        pg_dump -h "${PGHOST:-localhost}" -U "$DB_USER" "$DB_NAME" 2>/dev/null | gzip > "$file" && \
-            log "PostgreSQL backup complete (direct)" || \
-            log "WARNING: PostgreSQL backup skipped — container $DB_CONTAINER not found and direct connection failed"
-    fi
+content() {
+    case "$1" in
+        db) docker exec noba-postgres pg_dump -U "$(setting DB_USER)" -Fc noba ;;
+        files) COMPOSE_FILE=docker-compose.prod.yml docker compose run --rm -T files \
+                   tar -c -C /backup env keys media </dev/null ;;
+    esac
 }
 
-# ── Redis Backup (RDB) ──
-backup_redis() {
-    local file="$OUTPUT_DIR/noba-redis-$TIMESTAMP.rdb"
-    log "Backing up Redis → $file"
-
-    if docker ps --format '{{.Names}}' | grep -q "$REDIS_CONTAINER"; then
-        docker exec "$REDIS_CONTAINER" redis-cli SAVE > /dev/null
-        docker cp "$REDIS_CONTAINER:/data/dump.rdb" "$file"
-        log "Redis backup complete ($(du -h "$file" | cut -f1))"
-    elif command -v redis-cli &> /dev/null; then
-        redis-cli SAVE > /dev/null 2>&1
-        cp /var/lib/redis/dump.rdb "$file" 2>/dev/null && \
-            log "Redis backup complete (direct)" || \
-            log "WARNING: Redis backup skipped — container not found and local dump.rdb not accessible"
-    else
-        log "WARNING: Redis backup skipped — no container or redis-cli found"
-    fi
-}
-
-# ── Environment Backup (Docker Compose) ──
-backup_env() {
-    local file="$OUTPUT_DIR/noba-env-$TIMESTAMP.env"
-    log "Backing up environment → $file"
-    # Only export non-sensitive env vars (secrets should be backed up separately)
-    {
-        echo "# noba-backend environment backup — $TIMESTAMP"
-        echo "# WARNING: Do NOT commit this file. Secrets must be added manually."
-        echo ""
-        env | grep -E '^(SPRING_|JWT_|APP_|RABBITMQ_|EVENT_|QUARTZ_|TRACING_|SENTRY_)' \
-            | grep -vi 'PASSWORD\|SECRET\|KEY\|DSN' || true
-    } > "$file"
-    log "Environment backup complete ($(wc -l < "$file") vars, secrets excluded)"
-}
-
-# ── Rotation: Keep last 30 ──
-rotate() {
-    local pattern="$1"
-    local keep="${2:-30}"
-    ls -t "$OUTPUT_DIR"/$pattern 2>/dev/null | tail -n +$((keep + 1)) | while read -r old; do
-        rm -f "$old"
-        log "Removed old backup: $old"
-    done
-}
-
-# ── Main ──
-case "$MODE" in
-    --db-only)    backup_postgres ;;
-    --redis-only) backup_redis ;;
-    --env-only)   backup_env ;;
-    --all|*)
-        backup_postgres
-        backup_redis
-        backup_env
-        ;;
+kind=${1:-}
+case "$kind" in
+    db) suffix=dump ;;
+    files) suffix=tar ;;
+    *) sed -n '2,5s/^# \{0,1\}//p' "$0"; exit 1 ;;
 esac
 
-rotate "noba-db-*.sql.gz" 30
-rotate "noba-redis-*.rdb" 30
-rotate "noba-env-*.env" 10
+mkdir -p backups
+exec 9>"backups/.$kind.lock"
+flock -n 9 || die "the previous $kind backup is still running"
 
-log "Backup complete — directory: $OUTPUT_DIR"
-echo ""
-echo "Quick restore commands:"
-echo "  gunzip -c noba-db-$TIMESTAMP.sql.gz | docker exec -i $DB_CONTAINER psql -U $DB_USER $DB_NAME"
-echo "  cp noba-redis-$TIMESTAMP.rdb /var/lib/redis/dump.rdb && redis-cli SAVE"
+file=$(mktemp "backups/.$kind.XXXXXX")
+trap 'rm -f "$file"' EXIT
+name="$kind/$(date -u +%Y-%m-%dT%H%M%SZ).$suffix.age"
+
+content "$kind" | age -r "$key" -o "$file" || die "the $kind backup failed"
+
+case "$target" in
+    gs://*) gcloud storage cp --quiet "$file" "$target/$name" || die "could not store $name" ;;
+    *) mkdir -p "$target/$kind" && cp "$file" "$target/$name.part" && mv "$target/$name.part" "$target/$name" \
+           || die "could not store $name" ;;
+esac
+echo "$(date -u +%FT%TZ) stored $target/$name ($(wc -c < "$file" | tr -d ' ') bytes)"
