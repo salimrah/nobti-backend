@@ -9,7 +9,8 @@
 #                       it no backup can be read.
 #   BACKUP_TARGET       gs://bucket, or a directory such as another disk
 #
-# .env is part of the backup because the database cannot be read without SECURITY_PII_SECRET_B64.
+# .env is part of the backup because the database cannot be read without SECURITY_PII_SECRET_B64
+# and SECURITY_HASH_SECRET_B64.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 umask 077

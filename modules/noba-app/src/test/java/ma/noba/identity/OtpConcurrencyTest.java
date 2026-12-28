@@ -73,6 +73,7 @@ class OtpConcurrencyTest {
 
         when(repository.find(CHALLENGE_ID)).thenReturn(Optional.of(challenge));
         when(rateLimiter.tryConsume(any(), anyLong())).thenReturn(true);
+        when(rateLimiter.tryConsumeHourly(any(), anyLong())).thenReturn(true);
         when(otpEncoder.matches(any(), any())).thenReturn(false);
         AtomicInteger attempts = new AtomicInteger();
         when(repository.incrementAttempts(eq(CHALLENGE_ID), any())).thenAnswer(i -> attempts.incrementAndGet());

@@ -53,6 +53,11 @@ spec:
                 secretKeyRef:
                   name: noba-backend-secrets
                   key: pii-secret
+            - name: SECURITY_HASH_SECRET_B64
+              valueFrom:
+                secretKeyRef:
+                  name: noba-backend-secrets
+                  key: hash-secret
             - name: SENTRY_DSN
               valueFrom:
                 secretKeyRef:

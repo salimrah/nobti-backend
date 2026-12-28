@@ -16,7 +16,6 @@ import java.util.List;
 @ConditionalOnProperty(name = "redis.enabled", havingValue = "true")
 public class RedisLoginAttemptLimiter implements LoginAttemptLimiter {
 
-    private static final int MAX_ATTEMPTS = 5;
     private static final int LOCKOUT_MINUTES = 15;
     private static final String PREFIX = "login:attempts:";
 
@@ -32,11 +31,11 @@ public class RedisLoginAttemptLimiter implements LoginAttemptLimiter {
     private final InMemoryLoginAttemptLimiter memory = new InMemoryLoginAttemptLimiter();
 
     @Override
-    public boolean isAllowed(String key) {
+    public boolean isAllowed(String key, int maxFailures) {
         return guard.call(() -> {
             String count = redis.opsForValue().get(PREFIX + key);
-            return count == null || Integer.parseInt(count) < MAX_ATTEMPTS;
-        }, () -> memory.isAllowed(key));
+            return count == null || Integer.parseInt(count) < maxFailures;
+        }, () -> memory.isAllowed(key, maxFailures));
     }
 
     @Override

@@ -24,7 +24,8 @@ public class DeviceCommandAdapter implements DeviceCommandPort {
 
     @Override
     public void registerDevice(UUID userId, String fcmToken, String platform) {
-        deviceRepository.deleteByUserIdAndFcmToken(userId, fcmToken);
+        // The token stands for the phone. Whoever used it before must not get messages there any more.
+        deviceRepository.deleteByFcmToken(fcmToken);
         var user = userRepository.findById(userId)
                 .orElseThrow(() -> new NotFoundException(ErrorCode.USER_NOT_FOUND, "User not found"));
         var device = Device.builder()

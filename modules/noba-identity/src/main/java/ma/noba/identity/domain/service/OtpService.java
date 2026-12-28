@@ -30,6 +30,9 @@ import java.util.*;
 public class OtpService {
 
     private static final Logger log = LoggerFactory.getLogger(OtpService.class);
+    private static final String IN_PROGRESS = "IN_PROGRESS:";
+    private static final String FAILED = "FAILED";
+
     private final OtpChallengeRepository repository;
     private final RateLimiterService rateLimiter;
     private final MeterRegistry meterRegistry;
@@ -48,10 +51,26 @@ public class OtpService {
         String rateKey = "rl:otp:send:" + channel + ":" + target;
         if (!rateLimiter.tryConsume(rateKey, 1)) throw new TooManyRequestsException("Rate limit");
 
-        String idemKey = idempotencyKey != null ? DigestUtils.sha256Hex(idempotencyKey) : null;
+        // One count for all channels, so that switching between them does not help.
+        if (!rateLimiter.tryConsumeHourly("rl:otp:send:hour:" + target, otpConfig.sendPerTargetPerHour())) {
+            throw new TooManyRequestsException("Rate limit");
+        }
+
+        // The key only counts for the same target: someone else's key must not return their challenge.
+        String idemKey = idempotencyKey != null
+                ? "idem:otp:start:" + DigestUtils.sha256Hex(channel + ":" + target + ":" + idempotencyKey) : null;
         if (idemKey != null) {
-            String existing = idempotencyCache.putIfAbsent("idem:otp:start:" + idemKey, "IN_USE",60);
-            if (!"IN_USE".equals(existing)) return existing;
+            String mine = IN_PROGRESS + UUID.randomUUID();
+            String existing = idempotencyCache.putIfAbsent(idemKey, mine, 60);
+            if (FAILED.equals(existing)) {
+                throw new MessageNotSentException(null);
+            }
+            if (existing != null && existing.startsWith(IN_PROGRESS) && !existing.equals(mine)) {
+                throw new IllegalStateException("This request is still being processed");
+            }
+            if (existing != null && !existing.equals(mine)) {
+                return existing;
+            }
         }
 
         String code = otpCodeGenerator.generate(otpConfig.defaultOtpLength());
@@ -72,7 +91,7 @@ public class OtpService {
         } catch (Exception e) {
             repository.delete(challenge.getId());
             if (idemKey != null) {
-                idempotencyCache.set("idem:otp:start:" + idemKey, "FAILED", 60);
+                idempotencyCache.set(idemKey, FAILED, 60);
             }
             throw new MessageNotSentException(e);
         }
@@ -80,7 +99,7 @@ public class OtpService {
         eventBus.publish(new OtpInitiatedEvent(channel.name(), purpose));
         log.info("OTP challenge started: id={}, channel={}, purpose={}", challenge.getId(), channel, purpose);
         if (idemKey != null) {
-            idempotencyCache.set("idem:otp:start:" + idemKey, challenge.getId(), 300);
+            idempotencyCache.set(idemKey, challenge.getId(), 300);
         }
         return challenge.getId();
     }
@@ -89,7 +108,11 @@ public class OtpService {
         var challenge = repository.find(challengeId).orElseThrow(() -> new ChallengeNotFoundException("Challenge not found"));
 
         String rateKey = "rl:otp:verify:" + challenge.getChannel() + ":" + challenge.getTarget();
-        if (!rateLimiter.tryConsume(rateKey, 1)) throw new TooManyRequestsException("Rate limit");
+        if (!rateLimiter.tryConsume(rateKey, 1)
+                || !rateLimiter.tryConsumeHourly("rl:otp:verify:hour:" + challenge.getTarget(),
+                        otpConfig.verifyPerTargetPerHour())) {
+            throw new TooManyRequestsException("Rate limit");
+        }
 
         if (challenge.getStatus() != OtpChallengeStatus.PENDING) throw new InvalidCodeException("Challenge is not pending");
 

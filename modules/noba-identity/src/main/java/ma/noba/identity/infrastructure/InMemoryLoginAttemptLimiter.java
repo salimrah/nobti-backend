@@ -12,21 +12,20 @@ import java.util.Map;
 @ConditionalOnProperty(name = "redis.enabled", havingValue = "false", matchIfMissing = true)
 public class InMemoryLoginAttemptLimiter implements LoginAttemptLimiter {
 
-    private static final int MAX_ATTEMPTS = 5;
     private static final long LOCKOUT_MS = 15 * 60 * 1000L;
 
     private final Map<String, Attempts> store = Caffeine.newBuilder()
             .maximumSize(100_000).expireAfterWrite(Duration.ofMinutes(15)).<String, Attempts>build().asMap();
 
     @Override
-    public boolean isAllowed(String key) {
+    public boolean isAllowed(String key, int maxFailures) {
         Attempts a = store.get(key);
         if (a == null) return true;
         if (System.currentTimeMillis() - a.start > LOCKOUT_MS) {
             store.remove(key);
             return true;
         }
-        return a.count < MAX_ATTEMPTS;
+        return a.count < maxFailures;
     }
 
     @Override
