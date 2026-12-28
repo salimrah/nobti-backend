@@ -70,6 +70,7 @@ class OtpServiceTest {
 
         when(otpTargetNormalizer.normalize(target, OtpChannel.SMS)).thenReturn(normalized);
         when(rateLimiter.tryConsume(anyString(), eq(1L))).thenReturn(true);
+        when(rateLimiter.tryConsumeHourly(anyString(), anyLong())).thenReturn(true);
         when(otpCodeGenerator.generate(anyInt())).thenReturn(code);
         when(otpEncoder.encode(code)).thenReturn("encoded");
         when(otpConfig.defaultOtpLength()).thenReturn(6);
@@ -103,12 +104,11 @@ class OtpServiceTest {
     void startChallenge_idempotent() {
         var target = "+212600000000";
         var idemKey = "idem-123";
-        var idemHash = "sha256-of-idem-123";
 
         when(otpTargetNormalizer.normalize(target, OtpChannel.SMS)).thenReturn(target);
         when(rateLimiter.tryConsume(anyString(), eq(1L))).thenReturn(true);
-        when(idempotencyCache.putIfAbsent(eq("idem:otp:start:" + org.apache.commons.codec.digest.DigestUtils.sha256Hex(idemKey)), eq("IN_USE"), eq(60)))
-                .thenReturn("existing-challenge-id");
+        when(rateLimiter.tryConsumeHourly(anyString(), anyLong())).thenReturn(true);
+        when(idempotencyCache.putIfAbsent(anyString(), anyString(), eq(60))).thenReturn("existing-challenge-id");
 
         var result = service.startChallenge(target, OtpChannel.SMS, "LOGIN", Locale.ENGLISH, idemKey);
 
@@ -135,6 +135,7 @@ class OtpServiceTest {
 
         when(repository.find(challengeId)).thenReturn(Optional.of(challenge));
         when(rateLimiter.tryConsume(anyString(), eq(1L))).thenReturn(true);
+        when(rateLimiter.tryConsumeHourly(anyString(), anyLong())).thenReturn(true);
         when(otpEncoder.matches(code, "encoded")).thenReturn(true);
         when(repository.delete(challengeId)).thenReturn(true);
         when(meterRegistry.counter(anyString(), anyString(), anyString())).thenReturn(counter);
@@ -163,6 +164,7 @@ class OtpServiceTest {
 
         when(repository.find(challengeId)).thenReturn(Optional.of(challenge));
         when(rateLimiter.tryConsume(anyString(), eq(1L))).thenReturn(true);
+        when(rateLimiter.tryConsumeHourly(anyString(), anyLong())).thenReturn(true);
         when(repository.incrementAttempts(eq(challengeId), any())).thenReturn(1);
         when(otpEncoder.matches(anyString(), anyString())).thenReturn(false);
         when(otpConfig.ttl()).thenReturn(Duration.ofMinutes(5));
@@ -190,6 +192,7 @@ class OtpServiceTest {
 
         when(repository.find("challenge-1")).thenReturn(Optional.of(challenge));
         when(rateLimiter.tryConsume(anyString(), eq(1L))).thenReturn(true);
+        when(rateLimiter.tryConsumeHourly(anyString(), anyLong())).thenReturn(true);
         // Atomic counter returns a value beyond maxAttempts → exhausted.
         when(repository.incrementAttempts(eq("challenge-1"), any())).thenReturn(6);
 
@@ -212,6 +215,7 @@ class OtpServiceTest {
 
         when(repository.find("challenge-1")).thenReturn(Optional.of(challenge));
         when(rateLimiter.tryConsume(anyString(), eq(1L))).thenReturn(true);
+        when(rateLimiter.tryConsumeHourly(anyString(), anyLong())).thenReturn(true);
 
         assertThatThrownBy(() -> service.verify("challenge-1", "code"))
                 .isInstanceOf(InvalidCodeException.class);
@@ -224,5 +228,36 @@ class OtpServiceTest {
 
         assertThatThrownBy(() -> service.verify("unknown", "code"))
                 .isInstanceOf(ChallengeNotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("A repeated request never returns a marker as the challenge id")
+    void startChallenge_repeatedWhileFailedOrInProgress() {
+        when(otpTargetNormalizer.normalize(anyString(), any())).thenAnswer(call -> call.getArgument(0));
+        when(rateLimiter.tryConsume(anyString(), eq(1L))).thenReturn(true);
+        when(rateLimiter.tryConsumeHourly(anyString(), anyLong())).thenReturn(true);
+        when(idempotencyCache.putIfAbsent(anyString(), anyString(), eq(60))).thenReturn("FAILED", "IN_PROGRESS:other");
+
+        assertThatThrownBy(() -> service.startChallenge("+212600000000", OtpChannel.SMS, "LOGIN", Locale.ENGLISH, "key"))
+                .isInstanceOf(ma.noba.shared.domain.exception.MessageNotSentException.class);
+        assertThatThrownBy(() -> service.startChallenge("+212600000000", OtpChannel.SMS, "LOGIN", Locale.ENGLISH, "key"))
+                .isInstanceOf(IllegalStateException.class);
+        verify(repository, never()).save(any(), any());
+    }
+
+    @Test
+    @DisplayName("The same key for another target is another request")
+    void startChallenge_keyBelongsToTheTarget() {
+        when(otpTargetNormalizer.normalize(anyString(), any())).thenAnswer(call -> call.getArgument(0));
+        when(rateLimiter.tryConsume(anyString(), eq(1L))).thenReturn(true);
+        when(rateLimiter.tryConsumeHourly(anyString(), anyLong())).thenReturn(true);
+        when(idempotencyCache.putIfAbsent(anyString(), anyString(), eq(60))).thenReturn("challenge");
+
+        service.startChallenge("+212600000000", OtpChannel.SMS, "LOGIN", Locale.ENGLISH, "key");
+        service.startChallenge("+212600000001", OtpChannel.SMS, "LOGIN", Locale.ENGLISH, "key");
+
+        var keys = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(idempotencyCache, times(2)).putIfAbsent(keys.capture(), anyString(), eq(60));
+        assertThat(keys.getAllValues()).doesNotHaveDuplicates();
     }
 }

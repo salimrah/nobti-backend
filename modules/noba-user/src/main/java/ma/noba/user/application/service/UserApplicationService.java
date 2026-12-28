@@ -22,6 +22,7 @@ import ma.noba.user.domain.model.UserProfile;
 import ma.noba.user.domain.model.UserServiceHistory;
 import ma.noba.user.domain.model.UserView;
 import ma.noba.user.domain.port.NotificationPreferenceRepository;
+import ma.noba.user.domain.port.PersonalRecordsPort;
 import ma.noba.user.domain.port.UserProfileRepository;
 import ma.noba.user.domain.port.UserRoleRepository;
 import ma.noba.user.domain.port.UserServiceHistoryRepository;
@@ -43,6 +44,7 @@ public class UserApplicationService {
     private final UserProfileRepository userProfileRepository;
     private final UserRoleRepository userRoleRepository;
     private final UserServiceHistoryRepository serviceHistoryRepository;
+    private final PersonalRecordsPort personalRecords;
     private final EventBus eventBus;
 
     public UserApplicationService(UserViewRepository userViewRepository, DeviceCommandPort deviceCommandPort,
@@ -50,8 +52,10 @@ public class UserApplicationService {
                                   UserProfileRepository userProfileRepository,
                                   UserRoleRepository userRoleRepository,
                                   UserServiceHistoryRepository serviceHistoryRepository,
+                                  PersonalRecordsPort personalRecords,
                                   EventBus eventBus) {
         this.userViewRepository = userViewRepository;
+        this.personalRecords = personalRecords;
         this.deviceCommandPort = deviceCommandPort;
         this.notificationPreferenceRepository = notificationPreferenceRepository;
         this.userProfileRepository = userProfileRepository;
@@ -223,7 +227,8 @@ public class UserApplicationService {
                 profile != null ? profile.getLastName() : null,
                 profile != null ? profile.getProfilePictureUrl() : null,
                 roles,
-                user.getCreatedAt()
+                user.getCreatedAt(),
+                personalRecords.findAll(userId)
         );
     }
 }

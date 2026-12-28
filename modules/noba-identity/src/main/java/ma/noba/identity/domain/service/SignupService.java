@@ -47,8 +47,13 @@ public class SignupService {
         String emailNorm = data.email().trim().toLowerCase(Locale.ROOT);
         String emailHash = hashService.hash(emailNorm);
 
+        // Also needed for the same response time when the address is taken.
+        String passwordHash = passwordHasher.hash(data.password());
+
         if (users.findByEmailHash(emailHash).isPresent()) {
-            throw new ValidationException(ErrorCode.EMAIL_TAKEN, "Email is already registered");
+            // Only the owner of the address may learn that it has an account.
+            sendAccountExistsEmail(emailNorm);
+            return new SignupResult(UUID.randomUUID(), emailNorm, false);
         }
 
         User user = users.save(User.builder()
@@ -67,7 +72,7 @@ public class SignupService {
 
         credentialPasswords.save(CredentialPassword.builder()
                 .user(user)
-                .passwordHash(passwordHasher.hash(data.password()))
+                .passwordHash(passwordHash)
                 .build());
 
         String verificationCode = generateVerificationCode();
@@ -94,7 +99,7 @@ public class SignupService {
         String emailHash = hashService.hash(emailNorm);
 
         User user = users.findByEmailHash(emailHash)
-                .orElseThrow(() -> new ValidationException(ErrorCode.VALIDATION_ERROR, "No user found for this email"));
+                .orElseThrow(() -> new ValidationException(ErrorCode.VALIDATION_ERROR, "Invalid or expired verification code"));
 
         String codeHash = hashService.hash(code);
         VerificationChallenge challenge = verificationChallenges
@@ -102,11 +107,11 @@ public class SignupService {
                 .orElseThrow(() -> new ValidationException(ErrorCode.VALIDATION_ERROR, "Invalid or expired verification code"));
 
         if (challenge.isExpired()) {
-            throw new ValidationException(ErrorCode.VALIDATION_ERROR, "Verification code has expired");
+            throw new ValidationException(ErrorCode.VALIDATION_ERROR, "Invalid or expired verification code");
         }
 
         if (!challenge.getUser().getId().equals(user.getId())) {
-            throw new ValidationException(ErrorCode.VALIDATION_ERROR, "Verification code does not match this user");
+            throw new ValidationException(ErrorCode.VALIDATION_ERROR, "Invalid or expired verification code");
         }
 
         challenge.consume();
@@ -122,11 +127,10 @@ public class SignupService {
         String emailNorm = email.trim().toLowerCase(Locale.ROOT);
         String emailHash = hashService.hash(emailNorm);
 
-        User user = users.findByEmailHash(emailHash)
-                .orElseThrow(() -> new ValidationException(ErrorCode.VALIDATION_ERROR, "No user found for this email"));
+        User user = users.findByEmailHash(emailHash).orElse(null);
 
-        // Nothing left to verify, or suspended.
-        if (user.getStatus() != UserStatus.PENDING) {
+        // No account, nothing left to verify, or suspended. The caller cannot tell which.
+        if (user == null || user.getStatus() != UserStatus.PENDING) {
             return;
         }
         String verificationCode = generateVerificationCode();
@@ -161,6 +165,18 @@ public class SignupService {
                 """.formatted(name, code);
 
         emails.add(email, subject, body);
+    }
+
+    private void sendAccountExistsEmail(String email) {
+        emails.add(email, "You already have a Noba account", """
+                Hi,
+
+                Someone tried to create a Noba account with this email address, but there already is one.
+
+                If it was you, log in instead. You can choose a new password with "Forgot password".
+
+                If it was not you, you can ignore this email.
+                """);
     }
 
     public record SignupData(String email, String password, String firstName, String lastName) {}

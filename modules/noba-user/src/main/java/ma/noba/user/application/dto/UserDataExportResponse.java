@@ -3,6 +3,8 @@ package ma.noba.user.application.dto;
 import ma.noba.shared.domain.model.UserStatus;
 
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -15,5 +17,7 @@ public record UserDataExportResponse(
         String lastName,
         String profilePictureUrl,
         Set<String> roles,
-        Instant createdAt
+        Instant createdAt,
+        /** Everything else that is stored about the user, by kind. */
+        Map<String, List<Map<String, Object>>> records
 ) {}

@@ -9,6 +9,7 @@ import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.function.Supplier;
 
 @Service
 @ConditionalOnProperty(name = "redis.enabled", havingValue = "true")
@@ -53,6 +54,15 @@ public class RedisRateLimiterService implements RateLimiterService {
 
     @Override
     public boolean tryConsume(String key, long tokens, long maxRequests) {
+        return tryConsume(key, tokens, maxRequests, windowMinutes, () -> memory.tryConsume(key, tokens, maxRequests));
+    }
+
+    @Override
+    public boolean tryConsumeHourly(String key, long maxRequests) {
+        return tryConsume(key, 1, maxRequests, 60, () -> memory.tryConsumeHourly(key, maxRequests));
+    }
+
+    private boolean tryConsume(String key, long tokens, long maxRequests, long windowMinutes, Supplier<Boolean> fallback) {
         String redisKey = "rate_limit:" + key;
         return guard.call(() -> Boolean.TRUE.equals(redisTemplate.execute(
                 rateLimitScript,
@@ -60,6 +70,6 @@ public class RedisRateLimiterService implements RateLimiterService {
                 String.valueOf(tokens),
                 String.valueOf(maxRequests),
                 String.valueOf(windowMinutes * 60)
-        )), () -> memory.tryConsume(key, tokens, maxRequests));
+        )), fallback);
     }
 }

@@ -80,6 +80,7 @@ public abstract class AbstractIntegrationTest {
         registry.add("otp.providers.sms.active", () -> "log");
         registry.add("otp.providers.whatsapp.active", () -> "log");
         registry.add("security.pii.secret-b64", () -> "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=");
+        registry.add("security.pii.hash-secret-b64", () -> "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=");
         registry.add("spring.rabbitmq.username", () -> "guest");
         registry.add("spring.rabbitmq.password", () -> "guest");
         registry.add("security.jwt.access-token-ttl-seconds", () -> "3600");

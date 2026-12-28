@@ -47,6 +47,7 @@ class UserApplicationServiceTest {
     @Mock UserProfileRepository userProfileRepository;
     @Mock UserRoleRepository userRoleRepository;
     @Mock UserServiceHistoryRepository serviceHistoryRepository;
+    @Mock ma.noba.user.domain.port.PersonalRecordsPort personalRecords;
     @Mock EventBus eventBus;
 
     private UserApplicationService service;
@@ -57,7 +58,7 @@ class UserApplicationServiceTest {
     void setUp() {
         service = new UserApplicationService(userViewRepository, deviceCommandPort,
                 notificationPreferenceRepository, userProfileRepository,
-                userRoleRepository, serviceHistoryRepository, eventBus);
+                userRoleRepository, serviceHistoryRepository, personalRecords, eventBus);
         userId = UUID.randomUUID();
         userView = new UserView(userId, "test@example.com", "+212600000000",
                 UserStatus.ACTIVE, ma.noba.shared.domain.model.OnboardingStatus.COMPLETED, Instant.now());

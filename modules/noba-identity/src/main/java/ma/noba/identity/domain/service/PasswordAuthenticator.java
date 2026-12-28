@@ -27,6 +27,12 @@ public class PasswordAuthenticator implements Authenticator<PasswordAuthRequest,
     private final EventBus eventBus;
     private final HashService hashService;
 
+    /** For one account, from all addresses together. High, so that others cannot easily lock out its owner. */
+    private static final int MAX_FAILURES_PER_ACCOUNT = 50;
+
+    /** Checked when there is no password, so that the answer takes as long as for an existing account. */
+    private volatile String unusedHash;
+
     @Override
     public boolean supports(AuthMethod method) {
         return method == AuthMethod.PASSWORD;
@@ -37,33 +43,35 @@ public class PasswordAuthenticator implements Authenticator<PasswordAuthRequest,
         String emailNorm = req.email().trim().toLowerCase(Locale.ROOT);
         String emailHash = hashService.hash(emailNorm);
 
-        if (!loginAttemptLimiter.isAllowed(emailNorm)) {
+        String caller = emailNorm + "|" + ClientAddress.current();
+        if (!loginAttemptLimiter.isAllowed(caller)
+                || !loginAttemptLimiter.isAllowed(emailNorm, MAX_FAILURES_PER_ACCOUNT)) {
             throw new ValidationException(ErrorCode.AUTH_ACCOUNT_LOCKED, "Account is temporarily locked due to too many failed attempts");
         }
 
-        User user = users.findByEmailHash(emailHash)
-                .orElseThrow(() -> {
-                    loginAttemptLimiter.recordFailure(emailNorm);
-                    return new ValidationException(ErrorCode.AUTH_INVALID_CREDENTIALS, "Invalid email or password");
-                });
-
-
-        CredentialPassword credential = credentialPasswords.findByUserId(user.getId())
-                .orElseThrow(() -> {
-                    loginAttemptLimiter.recordFailure(emailNorm);
-                    return new ValidationException(ErrorCode.AUTH_INVALID_CREDENTIALS, "Invalid email or password");
-                });
-
-        if (!hasher.matches(req.password(), credential.getPasswordHash())) {
+        User user = users.findByEmailHash(emailHash).orElse(null);
+        String passwordHash = user == null ? null : credentialPasswords.findByUserId(user.getId())
+                .map(CredentialPassword::getPasswordHash).orElse(null);
+        boolean matches = hasher.matches(req.password(), passwordHash != null ? passwordHash : unusedHash());
+        if (passwordHash == null || !matches) {
+            loginAttemptLimiter.recordFailure(caller);
             loginAttemptLimiter.recordFailure(emailNorm);
             throw new ValidationException(ErrorCode.AUTH_INVALID_CREDENTIALS, "Invalid email or password");
         }
 
+        loginAttemptLimiter.reset(caller);
         loginAttemptLimiter.reset(emailNorm);
         auditService.record(user.getId(), "LOGIN", null, null);
         eventBus.publish(new UserAuthenticatedEvent(user.getId().toString(), "email_password"));
 
         // Also refuses pending and suspended accounts, but only to someone who knows the password.
         return loginCompletion.complete(user, req.deviceId());
+    }
+
+    private String unusedHash() {
+        if (unusedHash == null) {
+            unusedHash = hasher.hash("no account has this password");
+        }
+        return unusedHash;
     }
 }

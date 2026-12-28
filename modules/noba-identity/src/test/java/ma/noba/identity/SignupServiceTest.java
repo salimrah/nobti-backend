@@ -83,17 +83,20 @@ class SignupServiceTest {
     }
 
     @Test
-    @DisplayName("Signup with taken email — throws EMAIL_TAKEN")
+    @DisplayName("Signup with taken email — looks like a new account, and tells only the owner")
     void signup_emailTaken() {
         var data = new SignupService.SignupData("taken@example.com", "Str0ng!Pass", null, null);
         var emailHash = "taken-hash";
         when(hashService.hash("taken@example.com")).thenReturn(emailHash);
         when(users.findByEmailHash(emailHash)).thenReturn(Optional.of(mock(User.class)));
 
-        assertThatThrownBy(() -> service.signup(data))
-                .isInstanceOf(ValidationException.class)
-                .matches(e -> ((ValidationException) e).getErrorCode() == ErrorCode.EMAIL_TAKEN);
+        var result = service.signup(data);
 
+        assertThat(result.userId()).isNotNull();
+        assertThat(result.email()).isEqualTo("taken@example.com");
+        assertThat(result.emailVerified()).isFalse();
+        verify(passwordHasher).hash("Str0ng!Pass");
+        verify(emails).add(eq("taken@example.com"), eq("You already have a Noba account"), anyString());
         verify(users, never()).save(any());
     }
 

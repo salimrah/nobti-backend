@@ -55,6 +55,10 @@ public class AuthController {
 
     @PostMapping("/signup")
     public ResponseEntity<SignupResponse> signup(@Valid @RequestBody SignupRequest req) {
+        // Every request sends an email to the address.
+        if (!rateLimiter.tryConsume("rl:signup:" + req.email().trim().toLowerCase(java.util.Locale.ROOT), 1)) {
+            throw new TooManyRequestsException("Rate limit");
+        }
         var result = signupService.signup(
                 new SignupService.SignupData(req.email(), req.password(), req.firstName(), req.lastName()));
         return ResponseEntity.created(URI.create("/auth/session"))

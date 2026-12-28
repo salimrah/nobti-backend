@@ -113,6 +113,7 @@ jobs:
             echo "DB_PASSWORD=$(openssl rand -hex 16)"
             echo "REDIS_PASSWORD=$(openssl rand -hex 16)"
             echo "SECURITY_PII_SECRET_B64=$(openssl rand -base64 32)"
+            echo "SECURITY_HASH_SECRET_B64=$(openssl rand -base64 32)"
             echo "JWT_ISSUER=https://localhost"
             echo "API_DOMAIN=localhost"
             echo "ADMIN_DOMAIN=admin.localhost"
