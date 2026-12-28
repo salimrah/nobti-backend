@@ -153,7 +153,7 @@ public class SignupService {
 
     private void sendVerificationEmail(String email, String firstName, String code) {
         String name = firstName != null ? firstName : "User";
-        String subject = "Verify your Noba account";
+        String subject = "Verify your Nobti account";
         String body = """
                 Hi %s,
 
@@ -161,17 +161,17 @@ public class SignupService {
 
                 This code expires in 24 hours.
 
-                If you didn't create a Noba account, please ignore this email.
+                If you didn't create a Nobti account, please ignore this email.
                 """.formatted(name, code);
 
         emails.add(email, subject, body);
     }
 
     private void sendAccountExistsEmail(String email) {
-        emails.add(email, "You already have a Noba account", """
+        emails.add(email, "You already have a Nobti account", """
                 Hi,
 
-                Someone tried to create a Noba account with this email address, but there already is one.
+                Someone tried to create a Nobti account with this email address, but there already is one.
 
                 If it was you, log in instead. You can choose a new password with "Forgot password".
 

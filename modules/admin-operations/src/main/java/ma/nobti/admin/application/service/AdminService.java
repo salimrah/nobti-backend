@@ -525,7 +525,7 @@ public class AdminService {
         }
         byte[] raw = new byte[32];
         RANDOM.nextBytes(raw);
-        String plaintext = "noba_" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
+        String plaintext = "nobti_" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
         ApiKey key = new ApiKey();
         key.setKeyHash(org.apache.commons.codec.digest.DigestUtils.sha256Hex(plaintext));
         key.setOwner(owner);

@@ -88,7 +88,7 @@ public class GiftCardApplicationService {
 
     private String generateCode() {
         String chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-        StringBuilder code = new StringBuilder("NOBA-");
+        StringBuilder code = new StringBuilder("NOBTI-");
         for (int i = 0; i < 8; i++) {
             if (i == 4) code.append('-');
             code.append(chars.charAt(secureRandom.nextInt(chars.length())));

@@ -97,7 +97,7 @@ public class PasswordResetService {
     }
 
     private void sendResetEmail(String email, String token) {
-        String subject = "Reset your Noba password";
+        String subject = "Reset your Nobti password";
         String body = """
                 You requested a password reset.
 

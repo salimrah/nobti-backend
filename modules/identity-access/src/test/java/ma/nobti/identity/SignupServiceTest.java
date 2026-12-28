@@ -96,7 +96,7 @@ class SignupServiceTest {
         assertThat(result.email()).isEqualTo("taken@example.com");
         assertThat(result.emailVerified()).isFalse();
         verify(passwordHasher).hash("Str0ng!Pass");
-        verify(emails).add(eq("taken@example.com"), eq("You already have a Noba account"), anyString());
+        verify(emails).add(eq("taken@example.com"), eq("You already have a Nobti account"), anyString());
         verify(users, never()).save(any());
     }
 

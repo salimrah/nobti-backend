@@ -60,12 +60,12 @@ class HttpSmsProviderTest {
     @Test
     @DisplayName("Sends a JSON payload with the configured auth header")
     void sendsJsonPayload() throws Exception {
-        provider().sendSms("+212700000010", "Your Noba code is 123456");
+        provider().sendSms("+212700000010", "Your Nobti code is 123456");
 
         assertThat(receivedAuth.get()).isEqualTo("Bearer test-token");
         JsonNode json = new ObjectMapper().readTree(receivedBody.get());
         assertThat(json.get("to").asText()).isEqualTo("+212700000010");
-        assertThat(json.get("message").asText()).isEqualTo("Your Noba code is 123456");
+        assertThat(json.get("message").asText()).isEqualTo("Your Nobti code is 123456");
         assertThat(json.get("from").asText()).isEqualTo("+212600000000");
     }
 

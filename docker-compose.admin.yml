@@ -1,4 +1,4 @@
-# Admin console (Noba Ops) — merge with docker-compose.prod.yml.
+# Admin console (Nobti Ops) — merge with docker-compose.prod.yml.
 #
 #   docker compose -f docker-compose.prod.yml -f docker-compose.admin.yml up -d
 #
