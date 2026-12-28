@@ -27,7 +27,7 @@ archive="$PWD/target/noba-$tag.tar.gz"
     mkdir -p "$files/scripts" "$files/deploy" target
     cp docker-compose.prod.yml docker-compose.admin.yml "$files/"
     cp deploy/Caddyfile "$files/deploy/"
-    cp scripts/release.sh scripts/smoke-test.sh scripts/backup.sh scripts/restore.sh "$files/scripts/"
+    cp scripts/release.sh scripts/smoke-test.sh scripts/backup.sh scripts/restore.sh scripts/check.sh "$files/scripts/"
     chmod +x "$files"/scripts/*.sh
     docker save "noba-backend:$tag" "noba-backend-migration:$tag" -o "$files/images-$tag.tar"
     COPYFILE_DISABLE=1 tar czf "$archive" -C "$files" \

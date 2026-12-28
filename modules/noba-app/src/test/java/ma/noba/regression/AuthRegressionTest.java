@@ -9,7 +9,6 @@ import ma.noba.identity.domain.repository.VerificationChallengeRepository;
 import ma.noba.identity.domain.service.HashService;
 import ma.noba.identity.domain.service.UserRolePort;
 import ma.noba.identity.infrastructure.TokenService;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -317,8 +316,15 @@ class AuthRegressionTest extends RegressionTestSupport {
     }
 
     @Test
-    @Disabled("Enabled in PR 3.4 — P1-24")
     void metricsAreNotVisibleToOrdinaryUsers() {
         assertThat(call("GET", "/actuator/metrics", newUser().token(), null).status()).isIn(401, 403, 404);
+        assertThat(call("GET", "/actuator/prometheus", null, null).status()).isIn(401, 403, 404);
+    }
+
+    @Test
+    void readinessIsPublicWithoutDetails() {
+        Response ready = call("GET", "/readyz", null, null);
+        assertThat(ready.status()).isEqualTo(200);
+        assertThat(ready.body()).contains("UP").doesNotContain("components");
     }
 }
