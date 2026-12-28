@@ -290,7 +290,8 @@ class AuthRegressionTest extends RegressionTestSupport {
     private TestUser signUpOnly() {
         String email = "pending-" + UUID.randomUUID() + "@example.com";
         return new TestUser(UUID.fromString(created(call("POST", "/api/v1/auth/signup", null,
-                Map.of("email", email, "password", PASSWORD))).text("userId")), email, null, null);
+                Map.of("email", email, "password", PASSWORD, "firstName", "Test", "lastName", "User")))
+                .text("userId")), email, null, null);
     }
 
     private void resetPassword(TestUser user, String password) {
