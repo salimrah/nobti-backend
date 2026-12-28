@@ -4,7 +4,11 @@ import ma.noba.identity.infrastructure.config.JwtTokenProperties;
 import ma.noba.identity.infrastructure.crypto.JwtKeyManager;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.util.Base64;
@@ -69,6 +73,34 @@ class JwtKeyManagerTest {
 
         assertThat(keyManager.currentPrivateKey()).isEqualTo(pair.getPrivate());
         assertThat(keyManager.allPublicKeys()).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("Saved keys are used again after a restart, and rotation retires the oldest")
+    void keepsKeysAcrossRestarts(@TempDir Path directory) throws Exception {
+        JwtTokenProperties props = new JwtTokenProperties();
+        props.jwt.keyStorePath = directory.resolve("keys.json").toString();
+
+        JwtKeyManager keyManager = new JwtKeyManager(props);
+        for (int i = 0; i < 5; i++) {
+            keyManager.rotate();
+            JwtKeyManager restarted = new JwtKeyManager(props);
+
+            assertThat(restarted.getCurrentKid()).isEqualTo(keyManager.getCurrentKid());
+            assertThat(restarted.currentPrivateKey()).isEqualTo(keyManager.currentPrivateKey());
+            assertThat(restarted.allPublicKeys()).containsExactlyInAnyOrderElementsOf(keyManager.allPublicKeys());
+
+            var newest = restarted.currentPublicKey();
+            restarted.rotate();
+            assertThat(restarted.allPublicKeys()).hasSize(2).contains(newest);
+            keyManager = restarted;
+        }
+        try (var files = Files.list(directory)) {
+            assertThat(files.map(file -> file.getFileName().toString()))
+                    .containsExactlyInAnyOrder("keys.json", "keys.json.current");
+        }
+        assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(directory.resolve("keys.json"))))
+                .isEqualTo("rw-------");
     }
 
     private static String pem(String label, byte[] der) {

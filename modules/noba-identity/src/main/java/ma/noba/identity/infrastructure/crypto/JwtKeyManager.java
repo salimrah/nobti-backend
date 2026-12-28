@@ -158,19 +158,25 @@ public class JwtKeyManager implements JwksPort {
             if (keyStore.getParent() != null) {
                 java.nio.file.Files.createDirectories(keyStore.getParent());
             }
-            // Includes private material — keep this file out of source control (defaults to the temp dir).
-            // Serialize with private material (JWKSet.toString() emits public keys only).
-            java.nio.file.Files.writeString(keyStore,
-                    new JWKSet(new java.util.ArrayList<>(keys.values())).toJSONObject(false).toString());
-            java.nio.file.Files.writeString(currentKidFile(), currentKid == null ? "" : currentKid);
-            try {
-                java.nio.file.Files.setPosixFilePermissions(keyStore,
-                        java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
-            } catch (Exception ignored) {
-                // non-POSIX filesystem
-            }
+            writePrivately(currentKidFile(), currentKid == null ? "" : currentKid);
+            // Oldest first, as rotation expects. toString(false) is JSON that includes the private keys.
+            writePrivately(keyStore, new JWKSet(keyOrder.stream().<JWK>map(keys::get).toList()).toString(false));
         } catch (Exception e) {
             log.warn("Failed to persist JWT keys to {}: {}", keyStore, e.getMessage());
+        }
+    }
+
+    /** Replaces the file in one step: a crash halfway must not leave unreadable keys. */
+    private static void writePrivately(java.nio.file.Path file, String content) throws java.io.IOException {
+        java.nio.file.Path parent = file.toAbsolutePath().getParent();
+        // Only the owner can read a temporary file.
+        java.nio.file.Path temporary = java.nio.file.Files.createTempFile(parent, file.getFileName().toString(), ".tmp");
+        try {
+            java.nio.file.Files.writeString(temporary, content);
+            java.nio.file.Files.move(temporary, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+        } finally {
+            java.nio.file.Files.deleteIfExists(temporary);
         }
     }
 
