@@ -32,7 +32,7 @@ public class SignupService {
     private final PasswordHasher passwordHasher;
     private final PasswordPolicy passwordPolicy;
     private final VerificationChallengeRepository verificationChallenges;
-    private final EmailSender emailSender;
+    private final EmailQueue emails;
     private final AuditService auditService;
     private final EventBus eventBus;
     private final UserProfileProvisioningPort userProfileProvisioning;
@@ -160,7 +160,7 @@ public class SignupService {
                 If you didn't create a Noba account, please ignore this email.
                 """.formatted(name, code);
 
-        emailSender.send(email, subject, body);
+        emails.add(email, subject, body);
     }
 
     public record SignupData(String email, String password, String firstName, String lastName) {}

@@ -1,6 +1,7 @@
 package ma.noba.identity.domain.service;
 
 
+import ma.noba.shared.domain.exception.MessageNotSentException;
 import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
 import ma.noba.identity.domain.event.OtpFailedEvent;
@@ -73,7 +74,7 @@ public class OtpService {
             if (idemKey != null) {
                 idempotencyCache.set("idem:otp:start:" + idemKey, "FAILED", 60);
             }
-            throw e;
+            throw new MessageNotSentException(e);
         }
         meterRegistry.counter("otp.sent", "channel", channel.name(), "purpose", purpose).increment();
         eventBus.publish(new OtpInitiatedEvent(channel.name(), purpose));

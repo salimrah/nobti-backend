@@ -27,7 +27,7 @@ class NotificationQueueNotifierTest {
     @Test
     @DisplayName("Turn-start is recorded as an inbox + push notification")
     void turnStart() {
-        notifier.notifyTurnStart(clientId, providerId, 3);
+        notifier.notifyTurnStart(clientId, providerId, 3, "visit-1");
 
         ArgumentCaptor<NotificationPort.Command> captor = ArgumentCaptor.forClass(NotificationPort.Command.class);
         verify(notifications).send(captor.capture());
@@ -35,15 +35,15 @@ class NotificationQueueNotifierTest {
         assertThat(command.userId()).isEqualTo(clientId);
         assertThat(command.type()).isEqualTo("queue.turn_start");
         assertThat(command.channels()).containsExactly(NotificationPort.Channel.PUSH);
-        assertThat(command.dedupeKey()).isEqualTo("queue.turn:" + providerId + ":" + clientId + ":3");
+        assertThat(command.dedupeKey()).isEqualTo("queue.turn:" + clientId + ":visit-1");
         assertThat(command.body()).contains("your turn");
     }
 
     @Test
     @DisplayName("Estimated wait and waitlist-open are recorded with their own dedupe keys")
     void waitAndWaitlist() {
-        notifier.notifyEstimatedWait(clientId, providerId, 15);
-        notifier.notifyWaitlistOpen(clientId, providerId);
+        notifier.notifyEstimatedWait(clientId, providerId, 15, "visit-1");
+        notifier.notifyWaitlistOpen(clientId, providerId, "entry-1");
 
         ArgumentCaptor<NotificationPort.Command> captor = ArgumentCaptor.forClass(NotificationPort.Command.class);
         verify(notifications, times(2)).send(captor.capture());

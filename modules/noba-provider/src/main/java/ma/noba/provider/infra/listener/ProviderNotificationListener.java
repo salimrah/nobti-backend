@@ -1,14 +1,12 @@
 package ma.noba.provider.infra.listener;
 
+import java.util.List;
+import ma.noba.shared.infra.event.task.EventTaskHandler;
 import lombok.RequiredArgsConstructor;
 import ma.noba.notification.domain.port.NotificationPort;
 import ma.noba.provider.domain.event.ProviderStatusChangedEvent;
 import ma.noba.provider.domain.model.ProviderStatus;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.event.TransactionPhase;
-import org.springframework.transaction.event.TransactionalEventListener;
 
 import java.util.Map;
 import java.util.Set;
@@ -19,14 +17,22 @@ import java.util.Set;
  */
 @Component
 @RequiredArgsConstructor
-public class ProviderNotificationListener {
-
-    private static final Logger log = LoggerFactory.getLogger(ProviderNotificationListener.class);
+public class ProviderNotificationListener implements EventTaskHandler<ProviderStatusChangedEvent> {
 
     private final NotificationPort notifications;
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void onProviderStatusChanged(ProviderStatusChangedEvent event) {
+    @Override
+    public String name() {
+        return "provider-status-notification";
+    }
+
+    @Override
+    public List<Class<? extends ProviderStatusChangedEvent>> types() {
+        return List.of(ProviderStatusChangedEvent.class);
+    }
+
+    @Override
+    public void handle(ProviderStatusChangedEvent event) {
         if (event.newStatus() != ProviderStatus.ACTIVE && event.newStatus() != ProviderStatus.REJECTED) {
             return;
         }
@@ -40,23 +46,19 @@ public class ProviderNotificationListener {
             body = "Your provider profile was not approved. Please contact support for more information.";
         }
 
-        try {
-            notifications.send(new NotificationPort.Command(
-                    event.userId(),
-                    "provider.status_changed",
-                    NotificationPort.Category.TRANSACTIONAL,
-                    2,
-                    title,
-                    body,
-                    Map.of("status", event.newStatus().name(),
-                            "providerId", event.providerId().toString()),
-                    "provider.status:" + event.providerId() + ":" + event.newStatus(),
-                    null,
-                    Set.of(NotificationPort.Channel.PUSH),
-                    null,
-                    null));
-        } catch (Exception e) {
-            log.error("Failed to record provider status notification for user {}", event.userId(), e);
-        }
+        notifications.send(new NotificationPort.Command(
+                event.userId(),
+                "provider.status_changed",
+                NotificationPort.Category.TRANSACTIONAL,
+                2,
+                title,
+                body,
+                Map.of("status", event.newStatus().name(),
+                        "providerId", event.providerId().toString()),
+                "provider.status:" + event.eventId(),
+                null,
+                Set.of(NotificationPort.Channel.PUSH),
+                null,
+                null));
     }
 }

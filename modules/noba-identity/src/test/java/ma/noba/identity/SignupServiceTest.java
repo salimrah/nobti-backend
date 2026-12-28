@@ -41,7 +41,7 @@ class SignupServiceTest {
     @Mock PasswordHasher passwordHasher;
     @Mock PasswordPolicy passwordPolicy;
     @Mock VerificationChallengeRepository verificationChallenges;
-    @Mock EmailSender emailSender;
+    @Mock EmailQueue emails;
     @Mock AuditService auditService;
     @Mock EventBus eventBus;
     @Mock UserProfileProvisioningPort userProfileProvisioning;
@@ -53,7 +53,7 @@ class SignupServiceTest {
     @BeforeEach
     void setUp() {
         service = new SignupService(users, credentialPasswords, passwordHasher, passwordPolicy,
-                verificationChallenges, emailSender, auditService, eventBus,
+                verificationChallenges, emails, auditService, eventBus,
                 userProfileProvisioning, hashService, userRolePort,
                 new EmailOwnershipService(users, credentialPasswords, eventBus));
     }
@@ -78,7 +78,7 @@ class SignupServiceTest {
         verify(userRolePort).assignRole(user.getId(), "USER");
         verify(credentialPasswords).save(any(CredentialPassword.class));
         verify(verificationChallenges).save(any(VerificationChallenge.class));
-        verify(emailSender).send(eq("test@example.com"), anyString(), anyString());
+        verify(emails).add(eq("test@example.com"), anyString(), anyString());
         verify(eventBus).publish(any(UserSignedUpEvent.class));
     }
 
@@ -180,7 +180,7 @@ class SignupServiceTest {
         service.resendVerification(email);
 
         verify(verificationChallenges).save(any(VerificationChallenge.class));
-        verify(emailSender).send(eq(email), anyString(), anyString());
+        verify(emails).add(eq(email), anyString(), anyString());
     }
 
     @Test
@@ -193,6 +193,6 @@ class SignupServiceTest {
         service.resendVerification("test@example.com");
 
         verify(verificationChallenges, never()).save(any());
-        verify(emailSender, never()).send(anyString(), anyString(), anyString());
+        verify(emails, never()).add(anyString(), anyString(), anyString());
     }
 }

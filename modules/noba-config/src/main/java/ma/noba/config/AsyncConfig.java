@@ -1,45 +1,47 @@
 package ma.noba.config;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 
 import java.util.concurrent.Executor;
+import java.util.concurrent.ThreadPoolExecutor;
 
+/** Both pools finish their running work on shutdown. */
 @Configuration
 @EnableAsync
 public class AsyncConfig {
 
-    private static final Logger log = LoggerFactory.getLogger(AsyncConfig.class);
+    private static final int SHUTDOWN_SECONDS = 20;
 
+    /** For work that may be lost in a crash, such as clearing caches. Anything else needs an EventTaskHandler. */
     @Bean("domainEvents")
     public Executor domainEventExecutor() {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-        executor.setCorePoolSize(2);
+        executor.setCorePoolSize(4);
         executor.setMaxPoolSize(10);
         executor.setQueueCapacity(500);
         executor.setThreadNamePrefix("domain-event-");
-        executor.setRejectedExecutionHandler((r, e) -> 
-            log.error("Domain event task rejected: task={}, poolSize={}, queueSize={}", 
-                    r, e.getPoolSize(), e.getQueue().size()));
-        executor.initialize();
+        // When the queue is full, the caller does the work itself instead of dropping it.
+        executor.setRejectedExecutionHandler(new ThreadPoolExecutor.CallerRunsPolicy());
+        executor.setWaitForTasksToCompleteOnShutdown(true);
+        executor.setAwaitTerminationSeconds(SHUTDOWN_SECONDS);
         return executor;
     }
 
-    @Bean("notifications")
-    public Executor notificationExecutor() {
-        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-        executor.setCorePoolSize(1);
-        executor.setMaxPoolSize(5);
-        executor.setQueueCapacity(1000);
-        executor.setThreadNamePrefix("notification-");
-        executor.setRejectedExecutionHandler((r, e) ->
-            log.error("Notification task rejected: task={}, poolSize={}, queueSize={}",
-                    r, e.getPoolSize(), e.getQueue().size()));
-        executor.initialize();
-        return executor;
+    /**
+     * Runs all {@code @Scheduled} jobs. Spring Boot does not create this one because WebSocket support already
+     * brings schedulers of its own, and the jobs would then share a single thread.
+     */
+    @Bean("taskScheduler")
+    public ThreadPoolTaskScheduler taskScheduler() {
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+        scheduler.setPoolSize(6);
+        scheduler.setThreadNamePrefix("scheduled-");
+        scheduler.setWaitForTasksToCompleteOnShutdown(true);
+        scheduler.setAwaitTerminationSeconds(SHUTDOWN_SECONDS);
+        return scheduler;
     }
 }

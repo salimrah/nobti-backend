@@ -6,8 +6,6 @@ import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import io.github.resilience4j.retry.annotation.Retry;
 import ma.noba.config.ResilienceConfig;
 import ma.noba.identity.domain.service.WhatsAppGateway;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -16,12 +14,10 @@ import org.springframework.stereotype.Component;
 @ConditionalOnProperty(name = "otp.providers.whatsapp.active", havingValue = "twilio")
 public class TwilioWhatsAppProvider implements WhatsAppGateway {
 
-    private static final Logger log = LoggerFactory.getLogger(TwilioWhatsAppProvider.class);
-
     @Value("${otp.providers.whatsapp.from:}") String whatsappFrom;
 
     @Override
-    @CircuitBreaker(name = ResilienceConfig.EXTERNAL_SERVICE, fallbackMethod = "sendFallback")
+    @CircuitBreaker(name = ResilienceConfig.EXTERNAL_SERVICE)
     @Retry(name = ResilienceConfig.EXTERNAL_SERVICE)
     public void sendMessage(String toPhoneNumber, String messageBody) {
         Message.creator(
@@ -29,9 +25,5 @@ public class TwilioWhatsAppProvider implements WhatsAppGateway {
                 new PhoneNumber(whatsappFrom),
                 messageBody
         ).create();
-    }
-
-    public void sendFallback(String toPhoneNumber, String messageBody, Throwable t) {
-        log.error("Twilio WhatsApp sending failed: {}", t.getClass().getSimpleName());
     }
 }

@@ -1,5 +1,8 @@
 package ma.noba.queue.infra.listener;
 
+import ma.noba.shared.domain.event.DomainEvent;
+import java.util.List;
+import ma.noba.shared.infra.event.task.EventTaskHandler;
 import org.springframework.scheduling.annotation.Async;
 import ma.noba.queue.domain.event.ClientJoinedQueueEvent;
 import ma.noba.queue.domain.event.ClientLeftQueueEvent;
@@ -17,12 +20,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 
-/**
- * Runs on its own threads: sending a notification needs a database connection, and the request thread
- * still holds one here. With many joins at once, all connections would wait for each other.
- */
+/** Tells clients about their place in the queue. */
 @Component
-public class QueueEventListener {
+public class QueueEventListener implements EventTaskHandler<DomainEvent> {
 
     private static final Logger log = LoggerFactory.getLogger(QueueEventListener.class);
 
@@ -37,13 +37,31 @@ public class QueueEventListener {
         this.queueScheduler = queueScheduler;
     }
 
-    @Async("domainEvents")
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void onClientJoined(ClientJoinedQueueEvent event) {
+    @Override
+    public String name() {
+        return "queue-notifications";
+    }
+
+    @Override
+    public List<Class<? extends DomainEvent>> types() {
+        return List.of(ClientJoinedQueueEvent.class, ClientTurnStartedEvent.class);
+    }
+
+    @Override
+    public void handle(DomainEvent event) {
+        switch (event) {
+            case ClientJoinedQueueEvent joined -> onClientJoined(joined);
+            case ClientTurnStartedEvent started -> onTurnStarted(started);
+            default -> throw new IllegalArgumentException("Unexpected event: " + event.eventType());
+        }
+    }
+
+    private void onClientJoined(ClientJoinedQueueEvent event) {
         log.info("Client {} joined queue for provider {} at position {}, estimated start: {}",
                 event.clientId(), event.providerId(), event.position(), event.estimatedStartTime());
 
-        notificationPort.notifyEstimatedWait(event.clientId(), event.providerId(), event.position());
+        notificationPort.notifyEstimatedWait(event.clientId(), event.providerId(), event.position(),
+                event.eventId().toString());
 
         Instant reminderTime = event.estimatedStartTime().minus(reminderBeforeMinutes, ChronoUnit.MINUTES);
 
@@ -65,12 +83,10 @@ public class QueueEventListener {
         queueScheduler.cancelTurnReminder(event.clientId());
     }
 
-    @Async("domainEvents")
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void onTurnStarted(ClientTurnStartedEvent event) {
+    private void onTurnStarted(ClientTurnStartedEvent event) {
         log.info("Turn started for client {} at provider {}",
                 event.clientId(), event.providerId());
-        notificationPort.notifyTurnStart(event.clientId(), event.providerId(), 0);
+        notificationPort.notifyTurnStart(event.clientId(), event.providerId(), 0, event.eventId().toString());
         queueScheduler.cancelTurnReminder(event.clientId());
     }
 }

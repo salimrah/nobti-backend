@@ -42,7 +42,7 @@ class NotificationReceiptServiceTest {
         NotificationDelivery delivery = NotificationDelivery.queued(
                 UUID.randomUUID(), NotificationChannel.PUSH, "push", null);
         delivery.setId(UUID.randomUUID());
-        delivery.markSending();
+        delivery.markSending(java.time.Instant.now());
         delivery.markSent("msg-1", 12);
         return delivery;
     }

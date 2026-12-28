@@ -1,5 +1,7 @@
 package ma.noba.app.listeners;
 
+import java.util.List;
+import ma.noba.shared.infra.event.task.EventTaskHandler;
 import ma.noba.provider.domain.model.ProviderService;
 import ma.noba.provider.domain.port.service.ProviderRepository;
 import ma.noba.queue.domain.event.ClientServiceCompletedEvent;
@@ -8,13 +10,9 @@ import ma.noba.user.domain.port.UserServiceHistoryRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.event.TransactionPhase;
-import org.springframework.transaction.event.TransactionalEventListener;
 
 @Component
-public class ServiceHistoryListener {
+public class ServiceHistoryListener implements EventTaskHandler<ClientServiceCompletedEvent> {
 
     private static final Logger log = LoggerFactory.getLogger(ServiceHistoryListener.class);
 
@@ -26,9 +24,18 @@ public class ServiceHistoryListener {
         this.providerRepository = providerRepository;
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void onServiceCompleted(ClientServiceCompletedEvent event) {
+    @Override
+    public String name() {
+        return "service-history";
+    }
+
+    @Override
+    public List<Class<? extends ClientServiceCompletedEvent>> types() {
+        return List.of(ClientServiceCompletedEvent.class);
+    }
+
+    @Override
+    public void handle(ClientServiceCompletedEvent event) {
         log.info("Service completed for client {} at provider {} - saving to history",
                 event.clientId(), event.providerId());
 
@@ -50,7 +57,7 @@ public class ServiceHistoryListener {
                 providerName,
                 event.serviceId(),
                 serviceName,
-                java.time.Instant.now()
+                event.occurredAt()
         );
 
         historyRepository.save(history);

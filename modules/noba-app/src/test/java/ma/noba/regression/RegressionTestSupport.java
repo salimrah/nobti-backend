@@ -1,5 +1,6 @@
 package ma.noba.regression;
 
+import java.time.Instant;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import ma.noba.shared.AbstractIntegrationTest;
@@ -174,6 +175,27 @@ abstract class RegressionTestSupport extends AbstractIntegrationTest {
             return results;
         } catch (Exception e) {
             throw new IllegalStateException(e);
+        }
+    }
+
+    /** Waits for background work. */
+    static void eventually(Runnable assertion) {
+        Instant end = Instant.now().plusSeconds(20);
+        while (true) {
+            try {
+                assertion.run();
+                return;
+            } catch (AssertionError e) {
+                if (Instant.now().isAfter(end)) {
+                    throw e;
+                }
+            }
+            try {
+                Thread.sleep(100);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(e);
+            }
         }
     }
 }

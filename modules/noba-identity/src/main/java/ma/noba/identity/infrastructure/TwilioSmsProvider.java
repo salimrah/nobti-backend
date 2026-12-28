@@ -6,8 +6,6 @@ import io.github.resilience4j.retry.annotation.Retry;
 import lombok.RequiredArgsConstructor;
 import ma.noba.config.ResilienceConfig;
 import ma.noba.identity.domain.service.SmsGateway;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -17,12 +15,10 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class TwilioSmsProvider implements SmsGateway {
 
-    private static final Logger log = LoggerFactory.getLogger(TwilioSmsProvider.class);
-
     @Value("${otp.providers.sms.from:}") String smsFrom;
 
     @Override
-    @CircuitBreaker(name = ResilienceConfig.EXTERNAL_SERVICE, fallbackMethod = "sendFallback")
+    @CircuitBreaker(name = ResilienceConfig.EXTERNAL_SERVICE)
     @Retry(name = ResilienceConfig.EXTERNAL_SERVICE)
     public void sendSms(String toPhoneNumber, String messageBody) {
         Message.creator(
@@ -30,9 +26,5 @@ public class TwilioSmsProvider implements SmsGateway {
                 new com.twilio.type.PhoneNumber(smsFrom),
                         messageBody)
         .create();
-    }
-
-    public void sendFallback(String toPhoneNumber, String messageBody, Throwable t) {
-        log.error("Twilio SMS sending failed: {}", t.getClass().getSimpleName());
     }
 }

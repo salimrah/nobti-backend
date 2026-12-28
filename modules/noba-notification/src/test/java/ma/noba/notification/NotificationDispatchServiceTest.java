@@ -1,5 +1,7 @@
 package ma.noba.notification;
 
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
 import ma.noba.notification.application.service.NotificationDispatchService;
 import ma.noba.notification.domain.model.DeliveryStatus;
 import ma.noba.notification.domain.model.Notification;
@@ -27,6 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -38,12 +41,13 @@ class NotificationDispatchServiceTest {
     @Mock NotificationEventRepository events;
     @Mock NotificationChannelPort pushChannel;
 
+    private final TransactionTemplate transaction = new TransactionTemplate(mock(PlatformTransactionManager.class));
     private NotificationDispatchService service;
     private final UUID userId = UUID.randomUUID();
 
     @BeforeEach
     void setUp() {
-        service = new NotificationDispatchService(notifications, deliveries, events, List.of(pushChannel));
+        service = new NotificationDispatchService(notifications, deliveries, events, List.of(pushChannel), transaction);
         lenient().when(deliveries.saveDelivery(any())).thenAnswer(invocation -> invocation.getArgument(0));
         lenient().when(pushChannel.channel()).thenReturn(NotificationChannel.PUSH);
     }
@@ -67,7 +71,7 @@ class NotificationDispatchServiceTest {
     void sendsDueDelivery() {
         Notification n = notification();
         NotificationDelivery d = delivery(n.getId());
-        when(deliveries.findDue(any(), any())).thenReturn(List.of(d));
+        when(deliveries.lockNextDue(any())).thenReturn(Optional.of(d), Optional.empty());
         when(notifications.findById(n.getId())).thenReturn(Optional.of(n));
         when(deliveries.findByNotificationId(n.getId())).thenReturn(List.of(d));
 
@@ -84,7 +88,7 @@ class NotificationDispatchServiceTest {
     void invalidRecipientIsSuppressed() {
         Notification n = notification();
         NotificationDelivery d = delivery(n.getId());
-        when(deliveries.findDue(any(), any())).thenReturn(List.of(d));
+        when(deliveries.lockNextDue(any())).thenReturn(Optional.of(d), Optional.empty());
         when(notifications.findById(n.getId())).thenReturn(Optional.of(n));
         when(deliveries.findByNotificationId(n.getId())).thenReturn(List.of(d));
         doThrow(new NotificationDeliveryException(true, false, "UNREGISTERED", null))
@@ -101,7 +105,7 @@ class NotificationDispatchServiceTest {
     void retryableFailureIsScheduled() {
         Notification n = notification();
         NotificationDelivery d = delivery(n.getId());
-        when(deliveries.findDue(any(), any())).thenReturn(List.of(d));
+        when(deliveries.lockNextDue(any())).thenReturn(Optional.of(d), Optional.empty());
         when(notifications.findById(n.getId())).thenReturn(Optional.of(n));
         when(deliveries.findByNotificationId(n.getId())).thenReturn(List.of(d));
         doThrow(new NotificationDeliveryException(false, true, "timeout", null))
@@ -118,10 +122,10 @@ class NotificationDispatchServiceTest {
     @DisplayName("A delivery with no adapter fails without retry")
     void missingAdapterFails() {
         NotificationDispatchService withoutAdapters =
-                new NotificationDispatchService(notifications, deliveries, events, List.of());
+                new NotificationDispatchService(notifications, deliveries, events, List.of(), transaction);
         Notification n = notification();
         NotificationDelivery d = delivery(n.getId());
-        when(deliveries.findDue(any(), any())).thenReturn(List.of(d));
+        when(deliveries.lockNextDue(any())).thenReturn(Optional.of(d), Optional.empty());
         when(notifications.findById(n.getId())).thenReturn(Optional.of(n));
         when(deliveries.findByNotificationId(n.getId())).thenReturn(List.of(d));
 

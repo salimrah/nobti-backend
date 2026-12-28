@@ -1,5 +1,6 @@
 package ma.noba.user.infra.listener;
 
+import org.springframework.transaction.event.TransactionPhase;
 import ma.noba.shared.domain.event.UserSignedUpEvent;
 import ma.noba.shared.domain.event.UserStatusChangedEvent;
 import ma.noba.user.domain.model.UserView;
@@ -7,12 +8,11 @@ import ma.noba.user.domain.port.UserViewRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 import java.util.UUID;
 
+/** Writes in the transaction of the event, so both are saved or neither. */
 @Component
 public class UserEventListener {
 
@@ -24,8 +24,7 @@ public class UserEventListener {
         this.userViewRepository = userViewRepository;
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    @TransactionalEventListener
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void onUserSignedUp(UserSignedUpEvent event) {
         log.info("onUserSignedUp event received: userId={}, status={}", event.getUserId(), event.getStatus());
         UserView view = new UserView(
@@ -40,8 +39,7 @@ public class UserEventListener {
         log.info("UserView saved successfully for userId={}, id={}", event.getUserId(), saved.getId());
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    @TransactionalEventListener
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void onUserStatusChanged(UserStatusChangedEvent event) {
         userViewRepository.findById(event.getUserId()).ifPresent(view -> {
             view.setStatus(event.getNewStatus());

@@ -1,16 +1,14 @@
 package ma.noba.queue.infra.listener;
 
+import java.util.List;
+import ma.noba.shared.infra.event.task.EventTaskHandler;
 import ma.noba.queue.application.service.QueueAnalyticsService;
 import ma.noba.queue.domain.event.ClientServiceCompletedEvent;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.event.TransactionPhase;
-import org.springframework.transaction.event.TransactionalEventListener;
 
 /** Keeps the totals of the day up to date after each visit. */
 @Component
-public class QueueAnalyticsSnapshotListener {
+public class QueueAnalyticsSnapshotListener implements EventTaskHandler<ClientServiceCompletedEvent> {
 
     private final QueueAnalyticsService analyticsService;
 
@@ -18,9 +16,18 @@ public class QueueAnalyticsSnapshotListener {
         this.analyticsService = analyticsService;
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void onServiceCompleted(ClientServiceCompletedEvent event) {
+    @Override
+    public String name() {
+        return "queue-analytics";
+    }
+
+    @Override
+    public List<Class<? extends ClientServiceCompletedEvent>> types() {
+        return List.of(ClientServiceCompletedEvent.class);
+    }
+
+    @Override
+    public void handle(ClientServiceCompletedEvent event) {
         analyticsService.saveTodaySnapshot(event.providerId());
     }
 }

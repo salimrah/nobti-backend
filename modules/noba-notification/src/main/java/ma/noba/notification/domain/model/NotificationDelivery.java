@@ -108,8 +108,10 @@ public class NotificationDelivery {
         return d;
     }
 
-    public void markSending() {
+    /** @param retryAt when to try again if no result is ever recorded */
+    public void markSending(Instant retryAt) {
         this.status = DeliveryStatus.SENDING;
+        this.nextAttemptAt = retryAt;
         this.attempt += 1;
     }
 

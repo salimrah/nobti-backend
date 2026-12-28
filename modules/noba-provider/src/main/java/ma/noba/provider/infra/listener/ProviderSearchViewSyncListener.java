@@ -1,5 +1,9 @@
 package ma.noba.provider.infra.listener;
 
+import ma.noba.shared.domain.event.DomainEvent;
+import java.util.UUID;
+import java.util.List;
+import ma.noba.shared.infra.event.task.EventTaskHandler;
 import ma.noba.provider.domain.event.ProviderCreatedEvent;
 import ma.noba.provider.domain.event.ProviderRatedEvent;
 import ma.noba.provider.domain.event.ProviderStatusChangedEvent;
@@ -9,19 +13,12 @@ import ma.noba.provider.domain.model.ProviderSearchView;
 import ma.noba.provider.domain.port.service.ProviderRatingRepository;
 import ma.noba.provider.domain.port.service.ProviderRepository;
 import ma.noba.provider.infra.ProviderSearchViewRepository;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.event.TransactionPhase;
-import org.springframework.transaction.event.TransactionalEventListener;
 
 import java.time.Instant;
 
 @Component
-public class ProviderSearchViewSyncListener {
-
-    private static final Logger log = LoggerFactory.getLogger(ProviderSearchViewSyncListener.class);
+public class ProviderSearchViewSyncListener implements EventTaskHandler<DomainEvent> {
 
     private final ProviderSearchViewRepository searchViewRepository;
     private final ProviderRatingRepository ratingRepository;
@@ -36,43 +33,28 @@ public class ProviderSearchViewSyncListener {
         this.providerRepository = providerRepository;
     }
 
-    @Async("domainEvents")
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void onProviderCreated(ProviderCreatedEvent event) {
-        providerRepository.findById(event.providerId()).ifPresent(this::syncProvider);
-        log.info("ProviderSearchView synced for created provider: {}", event.providerId());
+    @Override
+    public String name() {
+        return "provider-search-view";
     }
 
-    @Async("domainEvents")
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void onProviderUpdated(ProviderUpdatedEvent event) {
-        providerRepository.findById(event.providerId()).ifPresent(this::syncProvider);
-        log.info("ProviderSearchView synced for updated provider: {}", event.providerId());
+    @Override
+    public List<Class<? extends DomainEvent>> types() {
+        return List.of(ProviderCreatedEvent.class, ProviderUpdatedEvent.class,
+                ProviderStatusChangedEvent.class, ProviderRatedEvent.class);
     }
 
-    // NOTE: a previous handler deleted the search-view row on every ProviderUpdatedEvent (there is
-    // no ProviderDeletedEvent), racing with onProviderUpdated and removing active providers from
-    // search. Removed. Re-introduce deletion only when a real provider-deleted event exists.
-
-    @Async("domainEvents")
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void onProviderStatusChanged(ProviderStatusChangedEvent event) {
-        providerRepository.findById(event.providerId()).ifPresent(this::syncProvider);
-        log.info("ProviderSearchView synced for status change of provider: {}", event.providerId());
-    }
-
-    @Async("domainEvents")
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void onRatingChanged(ProviderRatedEvent event) {
-        searchViewRepository.findById(event.providerId()).ifPresent(view -> {
-            double avg = ratingRepository.getAverageRating(event.providerId());
-            long count = ratingRepository.countByProviderId(event.providerId());
-            view.setRatingAverage(avg);
-            view.setRatingCount((int) count);
-            view.setUpdatedAt(Instant.now());
-            searchViewRepository.save(view);
-            log.info("ProviderSearchView rating synced for provider: {}", event.providerId());
-        });
+    /** Copies the current state, so the order of events does not matter. */
+    @Override
+    public void handle(DomainEvent event) {
+        UUID providerId = switch (event) {
+            case ProviderCreatedEvent e -> e.providerId();
+            case ProviderUpdatedEvent e -> e.providerId();
+            case ProviderStatusChangedEvent e -> e.providerId();
+            case ProviderRatedEvent e -> e.providerId();
+            default -> throw new IllegalArgumentException("Unexpected event: " + event.eventType());
+        };
+        providerRepository.findById(providerId).ifPresent(this::syncProvider);
     }
 
     private void syncProvider(Provider provider) {
