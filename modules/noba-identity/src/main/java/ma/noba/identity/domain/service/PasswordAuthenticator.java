@@ -9,7 +9,6 @@ import ma.noba.identity.domain.repository.UserRepository;
 import ma.noba.identity.domain.event.UserAuthenticatedEvent;
 import ma.noba.shared.DomainService;
 import ma.noba.shared.domain.exception.ErrorCode;
-import ma.noba.shared.domain.model.UserStatus;
 import ma.noba.shared.domain.exception.ValidationException;
 import ma.noba.shared.domain.event.EventBus;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,9 +47,6 @@ public class PasswordAuthenticator implements Authenticator<PasswordAuthRequest,
                     return new ValidationException(ErrorCode.AUTH_INVALID_CREDENTIALS, "Invalid email or password");
                 });
 
-        if (user.getStatus() != UserStatus.ACTIVE) {
-            throw new ValidationException(ErrorCode.EMAIL_NOT_VERIFIED, "Email is not verified");
-        }
 
         CredentialPassword credential = credentialPasswords.findByUserId(user.getId())
                 .orElseThrow(() -> {
@@ -67,6 +63,7 @@ public class PasswordAuthenticator implements Authenticator<PasswordAuthRequest,
         auditService.record(user.getId(), "LOGIN", null, null);
         eventBus.publish(new UserAuthenticatedEvent(user.getId().toString(), "email_password"));
 
+        // Also refuses pending and suspended accounts, but only to someone who knows the password.
         return loginCompletion.complete(user, req.deviceId());
     }
 }

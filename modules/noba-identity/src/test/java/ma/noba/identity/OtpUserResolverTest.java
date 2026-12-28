@@ -1,5 +1,13 @@
 package ma.noba.identity;
 
+import java.util.UUID;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.ParameterizedTest;
+import ma.noba.shared.domain.model.UserStatus;
+import ma.noba.shared.domain.event.EventBus;
+import ma.noba.identity.domain.service.EmailOwnershipService;
+import ma.noba.identity.domain.repository.CredentialPasswordRepository;
+import ma.noba.identity.domain.model.CredentialPassword;
 import ma.noba.identity.domain.model.OtpChannel;
 import ma.noba.identity.domain.model.User;
 import ma.noba.identity.domain.repository.UserRepository;
@@ -27,12 +35,15 @@ class OtpUserResolverTest {
     @Mock UserRepository users;
     @Mock UserFactory userFactory;
     @Mock HashService hashService;
+    @Mock CredentialPasswordRepository passwords;
+    @Mock EventBus eventBus;
 
     OtpUserResolver resolver;
 
     @BeforeEach
     void setUp() {
-        resolver = new OtpUserResolver(users, userFactory, hashService);
+        resolver = new OtpUserResolver(users, userFactory, hashService,
+                new EmailOwnershipService(users, passwords, eventBus));
     }
 
     @Test
@@ -139,5 +150,21 @@ class OtpUserResolverTest {
         var result = resolver.resolve(OtpChannel.WHATSAPP, phone);
 
         assertThat(result).isEqualTo(existing);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"PENDING,ACTIVE", "DISABLED,DISABLED"})
+    @DisplayName("The owner's first login drops a password somebody else may have set")
+    void email_firstProofDropsThePassword(UserStatus before, UserStatus after) {
+        var user = User.builder().id(UUID.randomUUID()).status(before).build();
+        var password = CredentialPassword.builder().user(user).build();
+        when(hashService.hash("victim@example.com")).thenReturn("hash");
+        when(users.findByEmailHash("hash")).thenReturn(Optional.of(user));
+        when(passwords.findByUserId(user.getId())).thenReturn(Optional.of(password));
+
+        resolver.resolve(EMAIL, "victim@example.com");
+
+        assertThat(user.getStatus()).isEqualTo(after);
+        verify(passwords).delete(password);
     }
 }

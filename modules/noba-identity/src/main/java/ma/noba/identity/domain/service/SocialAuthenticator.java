@@ -32,6 +32,7 @@ public class SocialAuthenticator implements Authenticator<SocialAuthRequest, Aut
     private final UserProfileProvisioningPort userProfileProvisioning;
     private final HashService hashService;
     private final UserRolePort userRolePort;
+    private final EmailOwnershipService emailOwnership;
 
     @Override public boolean supports(AuthMethod method) { return method == AuthMethod.SOCIAL; }
 
@@ -51,6 +52,8 @@ public class SocialAuthenticator implements Authenticator<SocialAuthRequest, Aut
             var userByEmail = email != null
                     ? users.findByEmailHash(hashService.hash(email.toLowerCase(Locale.ROOT)))
                     : Optional.<User>empty();
+            userByEmail.filter(found -> !found.isEmailVerified())
+                    .ifPresent(found -> emailOwnership.proven(found, false));
             var u = userByEmail.orElseGet(() -> {
                 String emailHash = email != null ? hashService.hash(email.toLowerCase(Locale.ROOT)) : null;
                 var newUser = users.save(User.builder()

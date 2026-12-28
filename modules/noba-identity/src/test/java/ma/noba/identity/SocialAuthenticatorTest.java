@@ -1,5 +1,6 @@
 package ma.noba.identity;
 
+import ma.noba.identity.domain.service.EmailOwnershipService;
 import ma.noba.identity.application.AuthToken;
 import ma.noba.identity.application.SocialAuthRequest;
 import ma.noba.identity.domain.model.SocialProvider;
@@ -46,13 +47,14 @@ class SocialAuthenticatorTest {
     @Mock UserProfileProvisioningPort userProfileProvisioning;
     @Mock HashService hashService;
     @Mock UserRolePort userRolePort;
+    @Mock EmailOwnershipService emailOwnership;
 
     private SocialAuthenticator authenticator;
 
     @BeforeEach
     void setUp() {
         authenticator = new SocialAuthenticator(socialVerifierService, identities, users, loginCompletion,
-                auditService, eventBus, userProfileProvisioning, hashService, userRolePort);
+                auditService, eventBus, userProfileProvisioning, hashService, userRolePort, emailOwnership);
     }
 
     @Test

@@ -38,6 +38,7 @@ public class SignupService {
     private final UserProfileProvisioningPort userProfileProvisioning;
     private final HashService hashService;
     private final UserRolePort userRolePort;
+    private final EmailOwnershipService emailOwnership;
 
     @Transactional
     public SignupResult signup(SignupData data) {
@@ -111,12 +112,7 @@ public class SignupService {
         challenge.consume();
         verificationChallenges.save(challenge);
 
-        user.setEmailVerified(true);
-        // Must not bring a suspended account back.
-        if (user.getStatus() == UserStatus.PENDING) {
-            user.setStatus(UserStatus.ACTIVE);
-        }
-        users.save(user);
+        emailOwnership.proven(user, true);
 
         auditService.record(user.getId(), "EMAIL_VERIFIED", null, null);
     }
@@ -129,6 +125,10 @@ public class SignupService {
         User user = users.findByEmailHash(emailHash)
                 .orElseThrow(() -> new ValidationException(ErrorCode.VALIDATION_ERROR, "No user found for this email"));
 
+        // Nothing left to verify, or suspended.
+        if (user.getStatus() != UserStatus.PENDING) {
+            return;
+        }
         String verificationCode = generateVerificationCode();
         verificationChallenges.save(VerificationChallenge.builder()
                 .user(user)
