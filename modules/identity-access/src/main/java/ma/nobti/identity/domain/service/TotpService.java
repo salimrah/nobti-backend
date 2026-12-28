@@ -1,9 +1,9 @@
 package ma.nobti.identity.domain.service;
 
+import ma.nobti.shared.domain.Brand;
 import lombok.RequiredArgsConstructor;
 import ma.nobti.identity.domain.model.UserTotpSecret;
 import ma.nobti.identity.domain.repository.UserTotpSecretRepository;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,9 +33,7 @@ public class TotpService {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final UserTotpSecretRepository secrets;
-
-    @Value("${security.mfa.issuer:Nobti}")
-    private String issuer;
+    private final Brand brand;
 
     public record Setup(String secret, String otpauthUri) {
     }
@@ -107,7 +105,7 @@ public class TotpService {
     }
 
     public String otpauthUri(String accountLabel, String secret) {
-        String issuerName = issuer == null || issuer.isBlank() ? "Nobti" : issuer;
+        String issuerName = brand.name();
         String label = (issuerName + ":" + (accountLabel == null ? "account" : accountLabel)).trim();
         return "otpauth://totp/" + urlEncode(label)
                 + "?secret=" + secret

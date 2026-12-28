@@ -1,5 +1,6 @@
 package ma.nobti.packagegift.application.service;
 
+import ma.nobti.shared.domain.Brand;
 import ma.nobti.shared.domain.PlatformCurrency;
 import lombok.RequiredArgsConstructor;
 import ma.nobti.packagegift.application.dto.GiftCardResponse;
@@ -26,6 +27,7 @@ public class GiftCardApplicationService {
 
     private final GiftCardRepository giftCardRepository;
     private final GiftCardPaymentPort paymentPort;
+    private final Brand brand;
     private final SecureRandom secureRandom = new SecureRandom();
 
     @Transactional
@@ -88,7 +90,7 @@ public class GiftCardApplicationService {
 
     private String generateCode() {
         String chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-        StringBuilder code = new StringBuilder("NOBTI-");
+        StringBuilder code = new StringBuilder(brand.codePrefix()).append('-');
         for (int i = 0; i < 8; i++) {
             if (i == 4) code.append('-');
             code.append(chars.charAt(secureRandom.nextInt(chars.length())));

@@ -1,5 +1,6 @@
 package ma.nobti.identity.infrastructure;
 
+import ma.nobti.shared.domain.Brand;
 import ma.nobti.identity.domain.model.OtpTemplate;
 import ma.nobti.identity.domain.repository.OtpTemplateRepository;
 import ma.nobti.identity.domain.service.OtpTemplateEngine;
@@ -23,8 +24,10 @@ public class PersistenceOtpTemplateEngine implements OtpTemplateEngine {
 
     private final CacheManager cacheManager;
     private final OtpTemplateRepository repository;
+    private final Brand brand;
 
-    public PersistenceOtpTemplateEngine(CacheManager cacheManager, OtpTemplateRepository repository) {
+    public PersistenceOtpTemplateEngine(CacheManager cacheManager, OtpTemplateRepository repository, Brand brand) {
+        this.brand = brand;
         this.cacheManager = cacheManager;
         this.repository = repository;
     }
@@ -32,7 +35,7 @@ public class PersistenceOtpTemplateEngine implements OtpTemplateEngine {
     @Override
     public String render(String templateName, Map<String, Object> variables, Locale locale) {
         String raw = resolveRaw(templateName, locale);
-        return MessageSourceOtpTemplateEngine.apply(raw, variables);
+        return MessageSourceOtpTemplateEngine.apply(raw, variables, brand);
     }
 
     private String resolveRaw(String templateName, Locale locale) {
