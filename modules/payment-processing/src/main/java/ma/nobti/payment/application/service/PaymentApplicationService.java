@@ -1,5 +1,6 @@
 package ma.nobti.payment.application.service;
 
+import ma.nobti.shared.domain.Brand;
 import ma.nobti.shared.domain.PlatformCurrency;
 import lombok.RequiredArgsConstructor;
 import ma.nobti.payment.application.dto.*;
@@ -35,6 +36,7 @@ public class PaymentApplicationService {
     private final PaymentOperationRepository operations;
     private final PaymentOperationExecutor executor;
     private final TransactionTemplate dbTransaction;
+    private final Brand brand;
 
     /** Not transactional: no database connection is held during the call to the payment provider. */
     public CheckoutResponse createCheckout(UUID userId, CreateCheckoutRequest request) {
@@ -200,8 +202,8 @@ public class PaymentApplicationService {
         if (!settings.isPayoutsEnabled()) {
             accountLink = paymentGateway.createAccountLink(
                 providerId,
-                "https://noba.ma/provider/payouts",
-                "https://noba.ma/provider/payouts"
+                brand.link("/provider/payouts"),
+                brand.link("/provider/payouts")
             );
         }
 

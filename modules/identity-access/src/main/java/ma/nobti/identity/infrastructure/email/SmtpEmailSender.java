@@ -16,7 +16,7 @@ public class SmtpEmailSender implements EmailSender {
     private final String from;
 
     public SmtpEmailSender(JavaMailSender mailSender,
-                           @Value("${email.from:noreply@noba.ma}") String from) {
+                           @Value("${email.from}") String from) {
         this.mailSender = mailSender;
         this.from = from;
     }

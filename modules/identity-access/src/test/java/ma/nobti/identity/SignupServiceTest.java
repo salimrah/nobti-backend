@@ -56,7 +56,7 @@ class SignupServiceTest {
         service = new SignupService(users, credentialPasswords, passwordHasher, passwordPolicy,
                 verificationChallenges, emails, auditService, eventBus,
                 userProfileProvisioning, hashService, userRolePort,
-                new EmailOwnershipService(users, credentialPasswords, eventBus), new Brand("TestName"));
+                new EmailOwnershipService(users, credentialPasswords, eventBus), new Brand("TestName", "example.com"));
     }
 
     @Test

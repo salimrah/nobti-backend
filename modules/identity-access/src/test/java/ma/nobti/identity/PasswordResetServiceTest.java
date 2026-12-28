@@ -47,7 +47,7 @@ class PasswordResetServiceTest {
     void setUp() {
         service = new PasswordResetService(users, credentialPasswords, verificationChallenges,
                 passwordHasher, passwordPolicy, emails, auditService, hashService, tokens,
-                new EmailOwnershipService(users, credentialPasswords, eventBus), new Brand("TestName"));
+                new EmailOwnershipService(users, credentialPasswords, eventBus), new Brand("TestName", "example.com"));
     }
 
     @Test

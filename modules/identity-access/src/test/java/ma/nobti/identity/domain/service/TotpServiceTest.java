@@ -33,7 +33,7 @@ class TotpServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new TotpService(secrets, new Brand("TestName"));
+        service = new TotpService(secrets, new Brand("TestName", "example.com"));
         lenient().when(secrets.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
     }
 
@@ -42,7 +42,7 @@ class TotpServiceTest {
     void setupPayload() {
         when(secrets.findById(userId)).thenReturn(Optional.empty());
 
-        TotpService.Setup setup = service.startSetup(userId, "ops@noba.ma");
+        TotpService.Setup setup = service.startSetup(userId, "ops@nobti.ma");
 
         assertThat(setup.secret()).matches("[A-Z2-7]{16,}");
         assertThat(setup.otpauthUri())

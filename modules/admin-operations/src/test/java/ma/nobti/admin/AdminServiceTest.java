@@ -62,24 +62,24 @@ class AdminServiceTest {
     @BeforeEach
     void setUp() {
         service = new AdminService(identity, queues, users, providers, directory, audit, payments, roles,
-                insights, providerDocuments, apiKeys, new Brand("TestName"));
+                insights, providerDocuments, apiKeys, new Brand("TestName", "example.com"));
     }
 
     @Test
     @DisplayName("Creating an administrator provisions the account and adds the ADMIN role")
     void createAdmin() {
         UUID newId = UUID.randomUUID();
-        when(identity.createAdmin("new@noba.ma", "Passw0rd!123", "New", "Admin")).thenReturn(newId);
+        when(identity.createAdmin("new@nobti.ma", "Passw0rd!123", "New", "Admin")).thenReturn(newId);
         when(roles.rolesOf(newId)).thenReturn(Set.of("USER"));
         when(identity.findUser(newId)).thenReturn(Optional.of(new AdminIdentityPort.UserState(
-                newId, "ACTIVE", "new@noba.ma", null, Instant.now())));
+                newId, "ACTIVE", "new@nobti.ma", null, Instant.now())));
 
-        var view = service.createAdmin(actor, "ops@noba.ma",
-                new CreateAdminRequest("new@noba.ma", "Passw0rd!123", "New", "Admin"));
+        var view = service.createAdmin(actor, "ops@nobti.ma",
+                new CreateAdminRequest("new@nobti.ma", "Passw0rd!123", "New", "Admin"));
 
-        assertThat(view.email()).isEqualTo("new@noba.ma");
+        assertThat(view.email()).isEqualTo("new@nobti.ma");
         verify(roles).replaceRoles(eq(newId), eq(Set.of("USER", "ADMIN")));
-        verify(audit).record(eq(actor), eq("ops@noba.ma"), eq("ADMIN_CREATED"), eq("USER"), eq(newId), any());
+        verify(audit).record(eq(actor), eq("ops@nobti.ma"), eq("ADMIN_CREATED"), eq("USER"), eq(newId), any());
     }
 
     @Test
@@ -124,7 +124,7 @@ class AdminServiceTest {
     void searchUsers() {
         PagedResponse<AdminUserDirectoryPort.UserRow> page = PagedResponse.of(
                 List.of(new AdminUserDirectoryPort.UserRow(
-                        UUID.randomUUID(), "Amine", "Tazi", "a@noba.ma", "+212700000010",
+                        UUID.randomUUID(), "Amine", "Tazi", "a@nobti.ma", "+212700000010",
                         UserStatus.ACTIVE, Set.of("USER"), Instant.now())),
                 0, 100, 1);
         when(directory.searchUsers(eq("amine"), eq(UserStatus.ACTIVE), eq("ADMIN"), eq(0), eq(100)))
@@ -164,12 +164,12 @@ class AdminServiceTest {
     void suspendUserAudits() {
         UUID userId = UUID.randomUUID();
         when(identity.findUser(userId)).thenReturn(Optional.of(
-                new AdminIdentityPort.UserState(userId, "ACTIVE", "a@noba.ma", null, Instant.now())));
+                new AdminIdentityPort.UserState(userId, "ACTIVE", "a@nobti.ma", null, Instant.now())));
 
-        service.suspendUser(actor, "ops@noba.ma", userId, "spam");
+        service.suspendUser(actor, "ops@nobti.ma", userId, "spam");
 
         verify(identity).suspendUser(userId);
-        verify(audit).record(eq(actor), eq("ops@noba.ma"), eq("USER_SUSPENDED"), eq("USER"),
+        verify(audit).record(eq(actor), eq("ops@nobti.ma"), eq("USER_SUSPENDED"), eq("USER"),
                 eq(userId), org.mockito.ArgumentMatchers.argThat(metadata ->
                         "ACTIVE".equals(metadata.get("previousStatus"))
                                 && "DISABLED".equals(metadata.get("newStatus"))
@@ -183,10 +183,10 @@ class AdminServiceTest {
         when(providers.findProvider(providerId)).thenReturn(Optional.of(
                 new AdminProviderPort.ProviderState(providerId, UUID.randomUUID(), "Atlas", "PENDING")));
 
-        service.approveProvider(actor, "ops@noba.ma", providerId);
+        service.approveProvider(actor, "ops@nobti.ma", providerId);
 
         verify(providers).approveProvider(providerId);
-        verify(audit).record(eq(actor), eq("ops@noba.ma"), eq("PROVIDER_APPROVED"), eq("PROVIDER"),
+        verify(audit).record(eq(actor), eq("ops@nobti.ma"), eq("PROVIDER_APPROVED"), eq("PROVIDER"),
                 eq(providerId), org.mockito.ArgumentMatchers.argThat(metadata ->
                         "PENDING".equals(metadata.get("previousStatus"))
                                 && "ACTIVE".equals(metadata.get("newStatus"))
@@ -218,10 +218,10 @@ class AdminServiceTest {
                 queueId, providerId, "ACTIVE", Instant.now(), Instant.now(), List.of());
         when(queues.queueDetail(queueId)).thenReturn(Optional.of(detail));
 
-        service.pauseQueue(actor, "ops@noba.ma", queueId);
+        service.pauseQueue(actor, "ops@nobti.ma", queueId);
 
         verify(queues).pauseQueue(queueId);
-        verify(audit).record(eq(actor), eq("ops@noba.ma"), eq("QUEUE_PAUSED"), eq("QUEUE"),
+        verify(audit).record(eq(actor), eq("ops@nobti.ma"), eq("QUEUE_PAUSED"), eq("QUEUE"),
                 eq(queueId), org.mockito.ArgumentMatchers.argThat(metadata ->
                         "ACTIVE".equals(metadata.get("previousStatus"))
                                 && "PAUSED".equals(metadata.get("newStatus"))));
@@ -232,7 +232,7 @@ class AdminServiceTest {
     void cannotEditOwnRoles() {
         UUID userId = UUID.randomUUID();
         org.assertj.core.api.Assertions.assertThatThrownBy(
-                        () -> service.updateRoles(userId, "ops@noba.ma", userId, Set.of("USER")))
+                        () -> service.updateRoles(userId, "ops@nobti.ma", userId, Set.of("USER")))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("own roles");
     }
@@ -242,13 +242,13 @@ class AdminServiceTest {
     void cannotDemoteLastAdmin() {
         UUID userId = UUID.randomUUID();
         when(identity.findUser(userId)).thenReturn(Optional.of(
-                new AdminIdentityPort.UserState(userId, "ACTIVE", "a@noba.ma", null, Instant.now())));
+                new AdminIdentityPort.UserState(userId, "ACTIVE", "a@nobti.ma", null, Instant.now())));
         when(roles.rolesOf(userId)).thenReturn(Set.of("USER", "ADMIN"));
         when(roles.assignableRoles()).thenReturn(Set.of("USER", "PROVIDER", "ADMIN", "DELIVERER"));
         when(roles.countAdmins()).thenReturn(1L);
 
         org.assertj.core.api.Assertions.assertThatThrownBy(
-                        () -> service.updateRoles(actor, "ops@noba.ma", userId, Set.of("USER")))
+                        () -> service.updateRoles(actor, "ops@nobti.ma", userId, Set.of("USER")))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("last administrator");
     }
@@ -258,15 +258,15 @@ class AdminServiceTest {
     void updatesRoles() {
         UUID userId = UUID.randomUUID();
         when(identity.findUser(userId)).thenReturn(Optional.of(
-                new AdminIdentityPort.UserState(userId, "ACTIVE", "a@noba.ma", null, Instant.now())));
+                new AdminIdentityPort.UserState(userId, "ACTIVE", "a@nobti.ma", null, Instant.now())));
         when(roles.assignableRoles()).thenReturn(Set.of("USER", "PROVIDER", "ADMIN", "DELIVERER"));
         when(roles.rolesOf(userId)).thenReturn(Set.of("USER"));
         when(directory.displayNames(any())).thenReturn(Map.of(userId, "Amine Tazi"));
 
-        var result = service.updateRoles(actor, "ops@noba.ma", userId, Set.of("provider", "unknown"));
+        var result = service.updateRoles(actor, "ops@nobti.ma", userId, Set.of("provider", "unknown"));
 
         verify(roles).replaceRoles(userId, Set.of("USER", "PROVIDER"));
-        verify(audit).record(eq(actor), eq("ops@noba.ma"), eq("USER_ROLES_CHANGED"), eq("USER"),
+        verify(audit).record(eq(actor), eq("ops@nobti.ma"), eq("USER_ROLES_CHANGED"), eq("USER"),
                 eq(userId), any());
         assertThat(result.roles()).contains("USER");
     }
@@ -276,7 +276,7 @@ class AdminServiceTest {
     void exportsCsv() {
         when(directory.searchUsers(anyString(), any(), anyString(), anyInt(), anyInt()))
                 .thenReturn(PagedResponse.of(List.of(new AdminUserDirectoryPort.UserRow(
-                        UUID.randomUUID(), "Amine", "Tazi", "a@noba.ma", "+212700000010",
+                        UUID.randomUUID(), "Amine", "Tazi", "a@nobti.ma", "+212700000010",
                         UserStatus.ACTIVE, Set.of("USER"), Instant.now())), 0, 5000, 1));
         String users = service.exportUsers("", "", "");
         assertThat(users).startsWith("id,first_name,last_name,email,phone,status,roles,created_at");
@@ -295,10 +295,10 @@ class AdminServiceTest {
                 new AdminQueuePort.QueueDetail(queueId, UUID.randomUUID(), "ACTIVE",
                         Instant.now(), Instant.now(), List.of())));
 
-        service.advanceQueue(actor, "ops@noba.ma", queueId);
+        service.advanceQueue(actor, "ops@nobti.ma", queueId);
 
         verify(queues).advanceQueue(queueId);
-        verify(audit).record(eq(actor), eq("ops@noba.ma"), eq("QUEUE_ADVANCED"), eq("QUEUE"),
+        verify(audit).record(eq(actor), eq("ops@nobti.ma"), eq("QUEUE_ADVANCED"), eq("QUEUE"),
                 eq(queueId), any());
     }
 }

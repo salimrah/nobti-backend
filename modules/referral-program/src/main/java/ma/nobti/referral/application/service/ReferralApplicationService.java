@@ -1,5 +1,6 @@
 package ma.nobti.referral.application.service;
 
+import ma.nobti.shared.domain.Brand;
 import lombok.RequiredArgsConstructor;
 import ma.nobti.referral.application.dto.*;
 import ma.nobti.referral.domain.model.Referral;
@@ -19,6 +20,7 @@ public class ReferralApplicationService {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final ReferralRepository referralRepository;
+    private final Brand brand;
 
     @Transactional
     public CreateReferralResponse createReferral(UUID userId) {
@@ -29,7 +31,7 @@ public class ReferralApplicationService {
         return new CreateReferralResponse(
             referral.getId().toString(),
             referral.getCode(),
-            "https://noba.app/refer/" + referral.getCode()
+            brand.link("/refer/" + referral.getCode())
         );
     }
 

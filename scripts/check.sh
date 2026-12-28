@@ -88,7 +88,7 @@ check_backup() { # kind, minutes
 url=$(setting ALERT_URL)
 [ -n "$url" ] || { echo "ERROR: set ALERT_URL in .env" >&2; exit 1; }
 domain=$(setting API_DOMAIN)
-domain=${domain:-api.noba.ma}
+[ -n "$domain" ] || domain=$(setting APP_DOMAIN) domain=api.${domain:-nobti.ma}
 
 if [ "${1:-}" = test ]; then
     report "- This is a test alert from $domain"

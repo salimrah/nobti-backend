@@ -41,7 +41,7 @@ class GiftCardApplicationServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new GiftCardApplicationService(giftCardRepository, paymentPort, new Brand("TestName"));
+        service = new GiftCardApplicationService(giftCardRepository, paymentPort, new Brand("TestName", "example.com"));
     }
 
     private GiftCardPaymentPort.VerifiedPayment payment(

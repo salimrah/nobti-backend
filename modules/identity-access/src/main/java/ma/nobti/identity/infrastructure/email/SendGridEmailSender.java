@@ -22,7 +22,7 @@ public class SendGridEmailSender implements EmailSender {
     private final RestClient client;
     private final String from;
 
-    public SendGridEmailSender(@Value("${email.from:noreply@noba.ma}") String from,
+    public SendGridEmailSender(@Value("${email.from}") String from,
                                @Value("${sendgrid.api-key:}") String apiKey,
                                @Value("${sendgrid.url:https://api.sendgrid.com}") String url) {
         if (apiKey.isBlank()) {
