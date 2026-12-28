@@ -3,7 +3,7 @@ FROM eclipse-temurin:21-jre-alpine-3.24@sha256:5d7689f47d670aca766b9503a70bccc2d
 
 FROM base AS layers
 WORKDIR /build
-COPY modules/server-app/target/nobti-backend.jar nobti-backend.jar
+COPY modules/server-app/build/libs/nobti-backend.jar nobti-backend.jar
 RUN java -Djarmode=tools -jar nobti-backend.jar extract --layers --destination out
 
 FROM base

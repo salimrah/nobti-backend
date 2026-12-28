@@ -74,7 +74,7 @@ switch -regex ($launchMode) {
     '^(terminal|mvn|spring)$' {
         Write-Host ""
         Write-Host "  Starting Spring Boot from terminal..."
-        ./mvnw.cmd -q -DskipTests -Dspotbugs.skip=true -Djacoco.skip=true -pl modules/server-app -am install; ./mvnw.cmd -pl modules/server-app spring-boot:run
+        ./gradlew.bat :server-app:bootRun
     }
     default {
         Write-Host ""

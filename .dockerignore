@@ -1,6 +1,8 @@
-target/
-modules/*/target/*
-!modules/server-app/target/nobti-backend.jar
+.gradle/
+build/
+build-logic/build/
+modules/*/build/*
+!modules/server-app/build/libs/nobti-backend.jar
 .git/
 .github/
 .idea/
