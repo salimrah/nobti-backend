@@ -10,11 +10,15 @@
 #   TWILIO_ACCOUNT_SID=...
 #   TWILIO_AUTH_TOKEN=...
 
+# Memory limits add up to about 3.2 GB, for a server with 4 GB.
 services:
   noba-backend:
     image: ${DOCKER_IMAGE:-noba-backend}:latest
     container_name: noba-backend
     restart: unless-stopped
+    mem_limit: 1792m
+    # Lets running requests and background work finish; Docker kills after 10 seconds by default.
+    stop_grace_period: 60s
     ports:
       # Bound to loopback: only the reverse proxy (Caddy) is exposed publicly.
       - "127.0.0.1:${APP_PORT:-8080}:8080"
@@ -121,6 +125,7 @@ services:
     image: postgres:16-alpine
     container_name: noba-postgres
     restart: unless-stopped
+    mem_limit: 1g
     environment:
       POSTGRES_DB: noba
       POSTGRES_USER: ${DB_USER:?DB_USER must be set}
@@ -142,7 +147,9 @@ services:
     image: redis:7-alpine
     container_name: noba-redis
     restart: unless-stopped
-    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?REDIS_PASSWORD must be set}", "--appendonly", "yes"]
+    # Twice maxmemory, because saving to disk needs a partial copy.
+    mem_limit: 256m
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?REDIS_PASSWORD must be set}", "--appendonly", "yes", "--maxmemory", "128mb"]
     volumes:
       - redisdata:/data
     expose:
@@ -158,6 +165,7 @@ services:
     image: caddy:2-alpine
     container_name: noba-caddy
     restart: unless-stopped
+    mem_limit: 128m
     ports:
       - "80:80"
       - "443:443"
@@ -185,7 +193,8 @@ services:
   migration:
     image: noba-backend-migration:latest
     container_name: noba-migration
-    restart: no
+    restart: "no"
+    mem_limit: 512m
     build:
       context: .
       dockerfile: Dockerfile.migrate

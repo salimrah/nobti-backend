@@ -8,6 +8,7 @@ services:
     image: ${ADMIN_IMAGE:-ghcr.io/salimrah/nobti-admin:latest}
     container_name: nobti-admin
     restart: unless-stopped
+    mem_limit: 64m
     networks:
       - noba-network
 
