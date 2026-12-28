@@ -12,7 +12,6 @@ import com.jayway.jsonpath.JsonPath;
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -209,7 +208,6 @@ class ProviderRegressionTest extends RegressionTestSupport {
     }
 
     @Test
-    @Disabled("Enabled in PR 2.6 — P1-08")
     void idempotencyKeysAreNotSharedBetweenUsers() {
         String key = UUID.randomUUID().toString();
 
@@ -219,5 +217,43 @@ class ProviderRegressionTest extends RegressionTestSupport {
                 "Idempotency-Key", key));
 
         assertThat(second.body()).isNotEqualTo(first.body());
+    }
+
+    @Test
+    void aRepeatedRequestRunsOnce() {
+        TestProvider provider = newProvider();
+        String key = UUID.randomUUID().toString();
+
+        List<Response> parallel = inParallel(4, i -> addEmployee(provider, key, "Amine"));
+        Response later = addEmployee(provider, key, "Amine");
+
+        // A copy gets 409 while the first one runs, and its answer afterwards.
+        assertThat(parallel).extracting(Response::status).contains(later.status())
+                .allMatch(status -> status == later.status() || status == 409);
+        assertThat(later.isSuccess()).isTrue();
+        assertThat(parallel).extracting(Response::body).contains(later.body());
+        assertThat(employees(provider)).isOne();
+    }
+
+    @Test
+    void anIdempotencyKeyOnlyCoversTheSameSuccessfulRequest() {
+        TestProvider provider = newProvider();
+        String key = UUID.randomUUID().toString();
+
+        assertThat(addEmployee(provider, key, "").status()).isEqualTo(400);
+        created(addEmployee(provider, key, "Amine"));
+        created(addEmployee(provider, key, "Salma"));
+
+        assertThat(employees(provider)).isEqualTo(2);
+    }
+
+    private Response addEmployee(TestProvider provider, String key, String name) {
+        return call("POST", "/api/v1/providers/self/employees", provider.token(),
+                Map.of("name", name, "role", "Barber"),
+                "Content-Type", "application/json", "Idempotency-Key", key);
+    }
+
+    private long employees(TestProvider provider) {
+        return count("select count(*) from provider_employee where provider_id = ?", provider.id());
     }
 }

@@ -89,6 +89,12 @@ public class ProviderDocumentAdapter implements ProviderDocumentPort {
                         document.getObjectKey(), document.getFileName(), document.getContentType()));
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public boolean isFileInUse(String objectKey) {
+        return documents.existsByObjectKey(objectKey);
+    }
+
     private static DocumentRow toRow(ProviderDocument document) {
         return new DocumentRow(
                 document.getId(),

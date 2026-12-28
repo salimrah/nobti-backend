@@ -2,7 +2,6 @@ package ma.noba.regression;
 
 import ma.noba.identity.infrastructure.RedisRateLimiterService;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.RedisCallback;
@@ -106,8 +105,30 @@ class RateLimitRegressionTest extends RegressionTestSupport {
     }
 
     @Test
-    @Disabled("Enabled in PR 2.6 — P1-11")
     void changingTheRealIpHeaderDoesNotAvoidTheLimit() {
         assertThat(statuses(130, "/api/v1/providers?size=1", "X-Real-IP", "10.9.8.")).contains(429);
+    }
+
+    @Test
+    void theForwardedHeaderDoesNotAvoidTheLimits() {
+        assertThat(statuses(130, "/api/v1/providers?size=1", "Forwarded", "for=10.9.8.")).contains(429);
+        assertThat(statuses(8, "/api/v1/auth/hello", "Forwarded", "for=10.9.8.")).contains(429);
+    }
+
+    @Test
+    void differentIdsShareTheLimitOfTheirRoute() {
+        List<Integer> statuses = IntStream.range(0, 101)
+                .mapToObj(i -> call("GET", "/api/v1/providers/" + UUID.randomUUID(), null, null).status()).toList();
+
+        assertThat(statuses).endsWith(429);
+    }
+
+    @Test
+    void queuesHaveTheirOwnConfiguredLimit() {
+        String path = "/api/v1/queues/providers/" + UUID.randomUUID() + "/status";
+        List<Integer> statuses = IntStream.range(0, 61).mapToObj(i -> call("GET", path, null, null).status()).toList();
+
+        assertThat(statuses.subList(0, 60)).doesNotContain(429);
+        assertThat(statuses).endsWith(429);
     }
 }

@@ -1,16 +1,15 @@
 package ma.noba.shared.infra.ratelimit;
 
+import org.springframework.web.servlet.HandlerMapping;
+import ma.noba.shared.infra.CurrentCaller;
+import java.util.Comparator;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import ma.noba.shared.domain.exception.ErrorResponse;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
@@ -20,8 +19,6 @@ import java.util.Map;
 @Component
 @ConditionalOnProperty(name = "redis.enabled", havingValue = "true")
 public class RateLimitInterceptor implements HandlerInterceptor {
-
-    private static final Logger log = LoggerFactory.getLogger(RateLimitInterceptor.class);
 
     private final ApiRateLimiter rateLimiter;
     private final ObjectMapper objectMapper;
@@ -36,77 +33,40 @@ public class RateLimitInterceptor implements HandlerInterceptor {
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
-        String path = request.getRequestURI();
-        String clientIp = getClientIp(request);
-        String method = request.getMethod();
+        // The route, such as /api/v1/providers/{id}: a request must not get a new allowance per id or spelling.
+        Object pattern = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+        String route = pattern == null ? "unknown" : pattern.toString();
 
-        var limits = rateLimitProperties.getLimits();
-        RateLimitConfig matchedConfig = findMatchingConfig(path, limits);
-        if (matchedConfig == null || !matchedConfig.enabled()) {
+        RateLimitConfig limit = findMatchingConfig(route, rateLimitProperties.getLimits());
+        if (limit == null || !limit.enabled()) {
             return true;
         }
 
-        String userId = null;
-        Authentication auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
-        if (auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getPrincipal())) {
-            if (auth.getPrincipal() instanceof UserDetails ud) {
-                userId = ud.getUsername();
-            } else {
-                userId = auth.getPrincipal().toString();
-            }
+        // ForwardedHeaderFilter has already put the address reported by the reverse proxy here.
+        String caller = CurrentCaller.id().orElseGet(request::getRemoteAddr);
+        ApiRateLimiter.Usage usage = rateLimiter.count(caller + ":" + request.getMethod() + ":" + route,
+                limit.maxRequests(), limit.windowSeconds());
+
+        response.setHeader("X-RateLimit-Limit", String.valueOf(limit.maxRequests()));
+        response.setHeader("X-RateLimit-Remaining", String.valueOf(usage.remaining()));
+        response.setHeader("X-RateLimit-Reset", String.valueOf(usage.resetSeconds()));
+        if (usage.allowed()) {
+            return true;
         }
-
-        String key = userId != null
-                ? userId + ":" + method + ":" + path
-                : clientIp + ":" + method + ":" + path;
-
-        if (!rateLimiter.isAllowed(key, matchedConfig.maxRequests(), matchedConfig.windowSeconds())) {
-            long resetTime = rateLimiter.getResetTimeSeconds(key);
-            response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
-            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-            response.setHeader("X-RateLimit-Limit", String.valueOf(matchedConfig.maxRequests()));
-            response.setHeader("X-RateLimit-Remaining", "0");
-            response.setHeader("X-RateLimit-Reset", String.valueOf(resetTime));
-            response.setHeader("Retry-After", String.valueOf(resetTime));
-
-            ErrorResponse error = ErrorResponse.of("RATE_LIMIT_EXCEEDED",
-                    "Rate limit exceeded. Try again in " + resetTime + " seconds.", path);
-
-            objectMapper.writeValue(response.getOutputStream(), error);
-            return false;
-        }
-
-        long remaining = rateLimiter.getRemainingRequests(key, matchedConfig.maxRequests());
-        long resetTime = rateLimiter.getResetTimeSeconds(key);
-        response.setHeader("X-RateLimit-Limit", String.valueOf(matchedConfig.maxRequests()));
-        response.setHeader("X-RateLimit-Remaining", String.valueOf(remaining));
-        response.setHeader("X-RateLimit-Reset", String.valueOf(resetTime));
-
-        return true;
+        response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.setHeader("Retry-After", String.valueOf(usage.resetSeconds()));
+        objectMapper.writeValue(response.getOutputStream(), ErrorResponse.of("RATE_LIMIT_EXCEEDED",
+                "Rate limit exceeded. Try again in " + usage.resetSeconds() + " seconds.", request.getRequestURI()));
+        return false;
     }
 
-    private RateLimitConfig findMatchingConfig(String path, Map<String, RateLimitConfig> limits) {
-        for (Map.Entry<String, RateLimitConfig> entry : limits.entrySet()) {
-            String pattern = entry.getKey();
-            if (pattern.equals("default")) {
-                continue;
-            }
-            if (path.startsWith(pattern)) {
-                return entry.getValue();
-            }
-        }
-        return limits.get("default");
-    }
-
-    private String getClientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isEmpty()) {
-            return forwarded.split(",")[0].trim();
-        }
-        String realIp = request.getHeader("X-Real-IP");
-        if (realIp != null && !realIp.isEmpty()) {
-            return realIp;
-        }
-        return request.getRemoteAddr();
+    /** The most specific configured prefix wins. */
+    static RateLimitConfig findMatchingConfig(String route, Map<String, RateLimitConfig> limits) {
+        return limits.entrySet().stream()
+                .filter(entry -> route.startsWith(entry.getKey()))
+                .max(Comparator.comparingInt(entry -> entry.getKey().length()))
+                .map(Map.Entry::getValue)
+                .orElseGet(() -> limits.get("default"));
     }
 }
