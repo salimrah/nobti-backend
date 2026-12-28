@@ -14,7 +14,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.LocalTime;
+import java.time.Clock;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -27,10 +29,13 @@ public class ProviderDiscoveryService {
     private final ProviderRepository providerRepository;
     private final ProviderRatingRepository ratingRepository;
     private final BusinessHoursRepository businessHoursRepository;
+    private final Clock clock;
 
     public ProviderDiscoveryService(ProviderRepository providerRepository,
                                     ProviderRatingRepository ratingRepository,
-                                    BusinessHoursRepository businessHoursRepository) {
+                                    BusinessHoursRepository businessHoursRepository,
+                                    Clock clock) {
+        this.clock = clock;
         this.providerRepository = providerRepository;
         this.ratingRepository = ratingRepository;
         this.businessHoursRepository = businessHoursRepository;
@@ -76,12 +81,16 @@ public class ProviderDiscoveryService {
     }
 
     @Transactional(readOnly = true)
-    public boolean isOpenNow(java.util.UUID providerId) {
-        var now = LocalTime.now();
-        var today = java.time.LocalDate.now().getDayOfWeek().getValue();
-
-        return businessHoursRepository.findByProviderIdAndDayOfWeek(providerId, today)
-                .map(hours -> hours.isOpenNow(now))
+    public boolean isOpenNow(UUID providerId) {
+        ZonedDateTime now = clock.instant().atZone(zoneOf(providerId));
+        return businessHoursRepository.findByProviderIdAndDayOfWeek(providerId, now.getDayOfWeek().getValue())
+                .map(hours -> hours.isOpenNow(now.toLocalTime()))
                 .orElse(false);
+    }
+
+    @Transactional(readOnly = true)
+    public ZoneId zoneOf(UUID providerId) {
+        return ZoneId.of(providerRepository.findById(providerId)
+                .map(Provider::getTimeZone).orElse(Provider.DEFAULT_TIME_ZONE));
     }
 }

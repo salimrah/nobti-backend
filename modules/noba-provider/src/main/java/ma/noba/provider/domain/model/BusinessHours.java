@@ -63,7 +63,9 @@ public class BusinessHours {
     }
 
     public boolean isOpenNow(LocalTime now) {
-        if (closed) return false;
-        return !now.isBefore(opensAt) && !now.isAfter(closesAt);
+        if (closed || opensAt == null || closesAt == null) return false;
+        // 23:59 means until midnight, which a time of day cannot say.
+        boolean untilMidnight = !closesAt.isBefore(LocalTime.of(23, 59));
+        return !now.isBefore(opensAt) && (untilMidnight || !now.isAfter(closesAt));
     }
 }

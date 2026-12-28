@@ -1,5 +1,7 @@
 package ma.noba.queue.application.service;
 
+import java.time.Clock;
+import ma.noba.queue.domain.port.service.BusinessHoursPort;
 import java.time.LocalTime;
 import java.time.LocalDate;
 import ma.noba.queue.domain.port.service.QueueAnalyticsSnapshotRepository;
@@ -29,9 +31,14 @@ public class QueueAnalyticsService {
     private final QueueRepository queueRepository;
     private final QueueMemberRepository memberRepository;
     private final QueueAnalyticsSnapshotRepository snapshotRepository;
+    private final BusinessHoursPort businessHours;
+    private final Clock clock;
 
     public QueueAnalyticsService(QueueRepository queueRepository, QueueMemberRepository memberRepository,
-                                 QueueAnalyticsSnapshotRepository snapshotRepository) {
+                                 QueueAnalyticsSnapshotRepository snapshotRepository,
+                                 BusinessHoursPort businessHours, Clock clock) {
+        this.businessHours = businessHours;
+        this.clock = clock;
         this.snapshotRepository = snapshotRepository;
         this.memberRepository = memberRepository;
         this.queueRepository = queueRepository;
@@ -39,19 +46,21 @@ public class QueueAnalyticsService {
 
     @Transactional(readOnly = true)
     public QueueAnalyticsResponse getTodayAnalytics(UUID providerId) {
-        return computeAnalytics(providerId, Instant.now().truncatedTo(ChronoUnit.DAYS));
+        ZoneId zone = businessHours.zoneOf(providerId);
+        return computeAnalytics(providerId, LocalDate.ofInstant(clock.instant(), zone).atStartOfDay(zone).toInstant());
     }
 
     @Transactional(readOnly = true)
     public QueueAnalyticsResponse getWeekAnalytics(UUID providerId) {
-        return computeAnalytics(providerId, Instant.now().minus(7, ChronoUnit.DAYS));
+        return computeAnalytics(providerId, clock.instant().minus(7, ChronoUnit.DAYS));
     }
 
     @Transactional
     public void saveTodaySnapshot(UUID providerId) {
         QueueAnalyticsResponse today = getTodayAnalytics(providerId);
         int peakHour = today.hourlyDistribution().isEmpty() ? 0 : LocalTime.parse(today.peakHour()).getHour();
-        snapshotRepository.saveTotals(providerId, LocalDate.now(), today.customersServedToday(),
+        snapshotRepository.saveTotals(providerId,
+                LocalDate.ofInstant(clock.instant(), businessHours.zoneOf(providerId)), today.customersServedToday(),
                 today.avgWaitMinutes(), today.avgServiceDurationMinutes(), peakHour);
     }
 
@@ -81,7 +90,7 @@ public class QueueAnalyticsService {
 
         int currentLength = queue.getActiveMembers().size();
 
-        Map<String, Integer> hourlyDistribution = buildHourlyDistribution(filteredMembers);
+        Map<String, Integer> hourlyDistribution = buildHourlyDistribution(filteredMembers, businessHours.zoneOf(providerId));
         String peakHour = hourlyDistribution.entrySet().stream()
                 .max(Map.Entry.comparingByValue())
                 .map(Map.Entry::getKey)
@@ -97,11 +106,11 @@ public class QueueAnalyticsService {
         );
     }
 
-    private Map<String, Integer> buildHourlyDistribution(List<QueueMember> members) {
+    private Map<String, Integer> buildHourlyDistribution(List<QueueMember> members, ZoneId zone) {
         Map<String, Integer> distribution = new HashMap<>();
         for (QueueMember member : members) {
             String hour = member.getCreatedAt()
-                    .atZone(ZoneId.systemDefault())
+                    .atZone(zone)
                     .toLocalTime()
                     .truncatedTo(ChronoUnit.HOURS)
                     .toString();

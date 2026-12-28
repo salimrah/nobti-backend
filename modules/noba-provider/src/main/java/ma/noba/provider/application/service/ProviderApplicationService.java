@@ -1,5 +1,8 @@
 package ma.noba.provider.application.service;
 
+import java.time.ZonedDateTime;
+import java.time.ZoneId;
+import java.time.Clock;
 import lombok.extern.slf4j.Slf4j;
 import ma.noba.provider.application.dto.AccessibilityRequest;
 import ma.noba.provider.application.dto.AddServiceRequest;
@@ -57,6 +60,7 @@ public class ProviderApplicationService {
     private final ProviderSearchPort providerSearchPort;
     private final BusinessHoursRepository businessHoursRepository;
     private final EventBus eventBus;
+    private final Clock clock;
 
     public ProviderApplicationService(
             ProviderRepository providerRepository,
@@ -67,7 +71,8 @@ public class ProviderApplicationService {
             ProviderSubscriptionPort subscriptionPort,
             ProviderSearchPort providerSearchPort,
             BusinessHoursRepository businessHoursRepository,
-            EventBus eventBus) {
+            EventBus eventBus,
+            Clock clock) {
         this.providerRepository = providerRepository;
         this.ratingRepository = ratingRepository;
         this.favoriteRepository = favoriteRepository;
@@ -77,6 +82,7 @@ public class ProviderApplicationService {
         this.providerSearchPort = providerSearchPort;
         this.businessHoursRepository = businessHoursRepository;
         this.eventBus = eventBus;
+        this.clock = clock;
     }
 
     @Transactional
@@ -88,6 +94,9 @@ public class ProviderApplicationService {
         }
         Provider provider = Provider.create(userId, request.name(), request.category());
         provider.updateInfo(request.name(), request.description(), null, request.address(), request.category());
+        if (request.timeZone() != null) {
+            provider.changeTimeZone(request.timeZone());
+        }
         if (request.latitude() != null && request.longitude() != null) {
             provider.setLocation(request.latitude(), request.longitude());
         }
@@ -139,6 +148,9 @@ public class ProviderApplicationService {
                 });
 
         provider.updateInfo(request.name(), request.description(), null, request.address(), request.category());
+        if (request.timeZone() != null) {
+            provider.changeTimeZone(request.timeZone());
+        }
         if (request.latitude() != null && request.longitude() != null) {
             provider.setLocation(request.latitude(), request.longitude());
         }
@@ -412,7 +424,7 @@ public class ProviderApplicationService {
         Map<UUID, String> tiers = subscriptionPort.tiers(ids);
         Map<UUID, Double> avgRatings = ratingRepository.getAverageRatings(ids);
         Map<UUID, Integer> ratingCounts = ratingRepository.countRatingsByProviderIds(ids);
-        Set<UUID> open = findOpenNow(ids);
+        Set<UUID> open = findOpenNow(providers);
         return providers.stream()
                 .map(provider -> new ProviderResponse(
                         provider.getId(),
@@ -433,16 +445,22 @@ public class ProviderApplicationService {
                         tiers.get(provider.getId()),
                         avgRatings.getOrDefault(provider.getId(), 0.0),
                         ratingCounts.getOrDefault(provider.getId(), 0),
-                        open.contains(provider.getId())))
+                        open.contains(provider.getId()),
+                        provider.getTimeZone()))
                 .toList();
     }
 
-    /** The providers that are open right now, based on today's business hours. */
-    private Set<UUID> findOpenNow(List<UUID> providerIds) {
-        int today = java.time.LocalDate.now().getDayOfWeek().getValue();
-        java.time.LocalTime now = java.time.LocalTime.now();
-        return businessHoursRepository.findByProviderIdInAndDayOfWeek(providerIds, today).stream()
-                .filter(hours -> hours.isOpenNow(now))
+    /** The providers that are open right now, each by the clock in its own time zone. */
+    private Set<UUID> findOpenNow(List<Provider> providers) {
+        Map<UUID, ZonedDateTime> localTimes = providers.stream().collect(Collectors.toMap(Provider::getId,
+                provider -> clock.instant().atZone(ZoneId.of(provider.getTimeZone())), (first, same) -> first));
+        // One query per weekday: usually a single one, and never more than three on earth at once.
+        return localTimes.keySet().stream()
+                .collect(Collectors.groupingBy(id -> localTimes.get(id).getDayOfWeek()))
+                .entrySet().stream()
+                .flatMap(day -> businessHoursRepository
+                        .findByProviderIdInAndDayOfWeek(day.getValue(), day.getKey().getValue()).stream())
+                .filter(hours -> hours.isOpenNow(localTimes.get(hours.getProviderId()).toLocalTime()))
                 .map(BusinessHours::getProviderId)
                 .collect(Collectors.toSet());
     }

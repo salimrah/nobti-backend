@@ -143,7 +143,7 @@ class ProviderIntegrationTest extends AbstractIntegrationTest {
                 -7.5898,
                 null,
                 null
-        );
+        , null);
 
         HttpEntity<CreateProviderRequest> entity = new HttpEntity<>(request, authHeaders());
         ResponseEntity<ProviderResponse> response = restTemplate.postForEntity(baseUrl() + "/providers/self", entity, ProviderResponse.class);
@@ -230,7 +230,7 @@ class ProviderIntegrationTest extends AbstractIntegrationTest {
                 -7.5898,
                 null,
                 null
-        );
+        , null);
 
         HttpEntity<CreateProviderRequest> entity = new HttpEntity<>(request, authHeaders());
 

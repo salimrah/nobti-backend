@@ -15,5 +15,7 @@ public record CreateProviderRequest(
         @Size(max = 100, message = "First name must be at most 100 characters")
         String firstName,
         @Size(max = 100, message = "Last name must be at most 100 characters")
-        String lastName
+        String lastName,
+        /* A name such as Africa/Casablanca; unchanged when missing. */
+        String timeZone
 ) {}

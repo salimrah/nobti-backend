@@ -28,9 +28,10 @@ public class BookingController {
     @GetMapping("/providers/{providerId}/slots")
     public ResponseEntity<AvailableSlotsResponse> getAvailableSlots(
         @PathVariable String providerId,
-        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+        @RequestParam(required = false) UUID serviceId
     ) {
-        return ResponseEntity.ok(bookingService.getAvailableSlots(providerId, date));
+        return ResponseEntity.ok(bookingService.getAvailableSlots(providerId, date, serviceId));
     }
 
     @PostMapping("/providers/{providerId}/appointments")

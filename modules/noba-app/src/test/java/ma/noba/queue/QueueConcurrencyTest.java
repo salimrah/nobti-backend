@@ -80,7 +80,7 @@ class QueueConcurrencyTest extends AbstractIntegrationTest {
     private UUID createProvider(String token) {
         CreateProviderRequest request = new CreateProviderRequest(
                 "Concurrent Test Provider", "Testing concurrent advance",
-                "Barber", "456 Test Ave", 33.5731, -7.5898, null, null);
+                "Barber", "456 Test Ave", 33.5731, -7.5898, null, null, null);
         HttpEntity<CreateProviderRequest> entity = new HttpEntity<>(request, authHeaders(token));
         ResponseEntity<ProviderResponse> response = restTemplate.postForEntity(
                 baseUrl() + "/providers/self", entity, ProviderResponse.class);

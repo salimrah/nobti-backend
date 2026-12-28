@@ -76,16 +76,6 @@ public class BusinessHoursService {
                 .toList();
     }
 
-    @Transactional(readOnly = true)
-    public boolean isOpenNow(UUID providerId) {
-        var now = java.time.LocalTime.now();
-        var today = java.time.LocalDate.now().getDayOfWeek().getValue();
-
-        return businessHoursRepository.findByProviderIdAndDayOfWeek(providerId, today)
-                .map(hours -> hours.isOpenNow(now))
-                .orElse(false);
-    }
-
     private DayHours toResponse(BusinessHours hours) {
         return new DayHours(
                 hours.getDayOfWeek(),

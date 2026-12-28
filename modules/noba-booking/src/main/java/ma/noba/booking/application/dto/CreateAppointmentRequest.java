@@ -1,5 +1,6 @@
 package ma.noba.booking.application.dto;
 
+import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.Future;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
@@ -19,9 +20,9 @@ public class CreateAppointmentRequest {
     @Future
     private Instant startTime;
 
-    @NotNull
-    @Future
+    /** Ignored: the service sets the length. Kept because the app still sends it. */
     private Instant endTime;
 
+    @Size(max = 500)
     private String notes;
 }

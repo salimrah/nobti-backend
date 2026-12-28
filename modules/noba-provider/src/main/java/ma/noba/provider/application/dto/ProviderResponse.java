@@ -23,5 +23,6 @@ public record ProviderResponse(
         String subscriptionTier,
         double averageRating,
         int ratingCount,
-        boolean openNow
+        boolean openNow,
+        String timeZone
 ) {}
