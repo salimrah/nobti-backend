@@ -9,6 +9,8 @@ set -e
 
 BASE_URL="${1:-http://localhost:8080}"
 TIMEOUT="${2:-60}"
+# Optional host:port:address, to test a host name without DNS.
+RESOLVE=(${SMOKE_RESOLVE:+--resolve "$SMOKE_RESOLVE"})
 
 PASS=0
 FAIL=0
@@ -35,14 +37,14 @@ run_test() {
     local url="${BASE_URL}${path}"
 
     if [ -n "$body" ]; then
-        response=$(curl -sf -o /dev/null -w "%{http_code}" \
+        response=$(curl "${RESOLVE[@]}" -sf -o /dev/null -w "%{http_code}" \
             -X "$method" \
             -H "Content-Type: application/json" \
             -d "$body" \
             --max-time "$TIMEOUT" \
             "$url" 2>/dev/null) || response="000"
     else
-        response=$(curl -sf -o /dev/null -w "%{http_code}" \
+        response=$(curl "${RESOLVE[@]}" -sf -o /dev/null -w "%{http_code}" \
             -X "$method" \
             --max-time "$TIMEOUT" \
             "$url" 2>/dev/null) || response="000"
@@ -85,7 +87,7 @@ echo "━━ Redis Connectivity ━━"
 
 # Rate limiter uses Redis — if it's up, rate limiting works
 # A 429 means Redis IS working (rate limited), 200 also means it's working
-rate_response=$(curl -sf -o /dev/null -w "%{http_code}" \
+rate_response=$(curl "${RESOLVE[@]}" -sf -o /dev/null -w "%{http_code}" \
     --max-time "$TIMEOUT" \
     "${BASE_URL}/api/v1/providers" 2>/dev/null) || rate_response="000"
 TOTAL=$((TOTAL + 1))
