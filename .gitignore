@@ -4,6 +4,10 @@ target/
 # Maven wrapper jar
 .mvn/wrapper/maven-wrapper.jar
 
+# Gradle
+build/
+.gradle/
+
 # IDE files
 .idea/
 *.iml
