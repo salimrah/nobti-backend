@@ -1,7 +1,7 @@
-# Noba production reverse proxy (Caddy 2).
+# Nobti production reverse proxy (Caddy 2).
 # - Automatic HTTPS via Let's Encrypt
 # - API host: the Spring Boot backend
-# - Admin host: the Noba Ops console (static SPA) + same-origin /api proxy
+# - Admin host: the Nobti Ops console (static SPA) + same-origin /api proxy
 # - WebSocket/SSE passthrough for queue realtime (STOMP over SockJS)
 {
 	email {$ACME_EMAIL}

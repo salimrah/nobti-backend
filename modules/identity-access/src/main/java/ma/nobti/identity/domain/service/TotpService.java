@@ -34,7 +34,7 @@ public class TotpService {
 
     private final UserTotpSecretRepository secrets;
 
-    @Value("${security.mfa.issuer:Noba}")
+    @Value("${security.mfa.issuer:Nobti}")
     private String issuer;
 
     public record Setup(String secret, String otpauthUri) {
@@ -107,7 +107,7 @@ public class TotpService {
     }
 
     public String otpauthUri(String accountLabel, String secret) {
-        String issuerName = issuer == null || issuer.isBlank() ? "Noba" : issuer;
+        String issuerName = issuer == null || issuer.isBlank() ? "Nobti" : issuer;
         String label = (issuerName + ":" + (accountLabel == null ? "account" : accountLabel)).trim();
         return "otpauth://totp/" + urlEncode(label)
                 + "?secret=" + secret

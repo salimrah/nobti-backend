@@ -18,10 +18,10 @@ public class OpenApiConfig {
 
         return new OpenAPI()
                 .info(new Info()
-                        .title("Noba API")
+                        .title("Nobti API")
                         .description("Queue management and provider discovery API")
                         .version("1.0.0")
-                        .contact(new Contact().name("Noba Team"))
+                        .contact(new Contact().name("Nobti Team"))
                         .license(new License().name("MIT").url("https://opensource.org/licenses/MIT")))
                 .addSecurityItem(new SecurityRequirement().addList(securitySchemeName))
                 .components(new io.swagger.v3.oas.models.Components()

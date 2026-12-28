@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Seeds a realistic Noba demo dataset so you can sign in and exercise the app.
+ * Seeds a realistic Nobti demo dataset so you can sign in and exercise the app.
  *
  * - Accounts + providers + services + business hours are created through the real API (invariants enforced).
  * - Provider activation, catalog extras, payments, loyalty, gift cards, referrals, appointments, reviews,
@@ -388,8 +388,8 @@ async function main() {
 
   // gift cards for the demo client (one active, one redeemed)
   s.push(`INSERT INTO gift_card(provider_id, buyer_id, amount, code, message, redeemed)
-          VALUES (${q(apptProvider.id)}, ${q(demo.id)}, 100, ${q('NOBA-' + uuid().slice(0, 8).toUpperCase())}, ${q('Joyeux anniversaire !')}, false),
-                 (${q(payProvider.id)}, ${q(c['+212700000011'].id)}, 50, ${q('NOBA-' + uuid().slice(0, 8).toUpperCase())}, NULL, true);`);
+          VALUES (${q(apptProvider.id)}, ${q(demo.id)}, 100, ${q('NOBTI-' + uuid().slice(0, 8).toUpperCase())}, ${q('Joyeux anniversaire !')}, false),
+                 (${q(payProvider.id)}, ${q(c['+212700000011'].id)}, 50, ${q('NOBTI-' + uuid().slice(0, 8).toUpperCase())}, NULL, true);`);
 
   // referrals for the demo client
   s.push(`INSERT INTO referral(id, referrer_id, referee_id, code, status, reward_claimed, reward_type, created_at, updated_at)

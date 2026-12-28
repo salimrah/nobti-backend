@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Noba Backend — Database Migration Script
+# Nobti Backend — Database Migration Script
 # =============================================================================
 # Run Flyway migrations against a target environment BEFORE deploying new code.
 #

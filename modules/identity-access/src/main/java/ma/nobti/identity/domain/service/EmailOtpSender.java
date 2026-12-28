@@ -26,6 +26,6 @@ public class EmailOtpSender implements OtpSender {
     public void sendOtp(String destination, String code, Locale locale) {
         Map<String, Object> variables = Map.of("code", code);
         String body = otpTemplateEngine.render("otp-email", variables, locale);
-        emailSender.send(destination, "Your Noba verification code", body);
+        emailSender.send(destination, "Your Nobti verification code", body);
     }
 }

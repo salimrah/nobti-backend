@@ -141,7 +141,7 @@ class GiftCardApplicationServiceTest {
 
         var response = service.purchaseGiftCard(buyerId, request(new BigDecimal("100.00"), txId));
 
-        assertThat(response.getCode()).startsWith("NOBA-");
+        assertThat(response.getCode()).startsWith("NOBTI-");
         assertThat(response.getBuyerId()).isEqualTo(buyerId.toString());
         assertThat(response.getAmount()).isEqualByComparingTo("100.00");
         assertThat(response.getCurrency()).isEqualTo("MAD");
