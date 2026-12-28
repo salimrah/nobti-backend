@@ -2,8 +2,8 @@
 # Only needed to test the cross-instance event transport or to run more than one
 # application instance. The default local stack is broker-less (in-process events).
 #
-# Start: docker compose -f docker-compose.dev.yml -f docker-compose.broker.yml --profile broker up -d
-# Stop:  docker compose -f docker-compose.dev.yml -f docker-compose.broker.yml --profile broker down
+# Start: docker compose -f docker/docker-compose.dev.yml -f docker/docker-compose.broker.yml --profile broker up -d
+# Stop:  docker compose -f docker/docker-compose.dev.yml -f docker/docker-compose.broker.yml --profile broker down
 # App:   EVENT_BUS_RABBITMQ_ENABLED=true
 services:
   rabbitmq:

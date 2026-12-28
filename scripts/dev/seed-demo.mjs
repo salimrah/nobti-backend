@@ -9,11 +9,11 @@
  * Requirements:
  *   - Backend running with OTP codes captured to a log file (dev uses the LogTestSmsProvider).
  *       ./mvnw -q -DskipTests -Dspotbugs.skip=true -Djacoco.skip=true -pl modules/server-app -am install && ./mvnw -pl modules/server-app spring-boot:run > /tmp/noba-backend.log 2>&1 &
- *   - Postgres reachable via `docker exec -i noba-postgres-dev psql ...` (docker-compose.dev.yml).
+ *   - Postgres reachable via `docker exec -i noba-postgres-dev psql ...` (docker/docker-compose.dev.yml).
  *
  * Usage:
- *   BACKEND_LOG=/tmp/noba-backend.log node scripts/seed-demo.mjs
- *   BACKEND_LOG=/tmp/noba-backend.log node scripts/seed-demo.mjs --reset   # wipe app tables first
+ *   BACKEND_LOG=/tmp/noba-backend.log node scripts/dev/seed-demo.mjs
+ *   BACKEND_LOG=/tmp/noba-backend.log node scripts/dev/seed-demo.mjs --reset   # wipe app tables first
  */
 import { readFileSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';

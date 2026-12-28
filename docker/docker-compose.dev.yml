@@ -2,12 +2,15 @@
 # Use when: Running locally for development.
 #
 # Modules talk through the in-process event bus; no message broker is required.
-# Start:  docker compose -f docker-compose.dev.yml up -d
-# Stop:   docker compose -f docker-compose.dev.yml down
+# Start:  docker compose -f docker/docker-compose.dev.yml up -d
+# Stop:   docker compose -f docker/docker-compose.dev.yml down
 #
 # Need to exercise the RabbitMQ transport? Add the optional broker:
-#   docker compose -f docker-compose.dev.yml -f docker-compose.broker.yml --profile broker up -d
+#   docker compose -f docker/docker-compose.dev.yml -f docker/docker-compose.broker.yml --profile broker up -d
 #   EVENT_BUS_RABBITMQ_ENABLED=true ...
+
+# Part of the volume names: with another name the local database would look empty.
+name: nobti-backend
 
 services:
   postgres:
@@ -39,7 +42,9 @@ services:
   # Usually you run `./mvnw spring-boot:run` directly on your machine instead
   # Uncomment below if you want to run the app in Docker for dev
   # noba-backend:
-  #   build: .
+  #   build:
+  #     context: ..
+  #     dockerfile: docker/Dockerfile
   #   container_name: noba-backend-dev
   #   ports:
   #     - "8080:8080"

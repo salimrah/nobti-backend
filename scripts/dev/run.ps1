@@ -1,8 +1,9 @@
 #!/usr/bin/env pwsh
 # run.ps1 — Windows PowerShell script for noba-backend
-# Usage: .\run.ps1
+# Usage: scripts\dev\run.ps1
 
 $ErrorActionPreference = "Stop"
+Set-Location (Join-Path $PSScriptRoot "../..")
 
 # === 1. Start Docker Desktop if not running ===
 Write-Host "=== 1. Starting Docker services (PostgreSQL + Redis) ==="
@@ -31,7 +32,7 @@ if (-not $?) {
     Write-Host "   Docker ready."
 }
 
-docker compose -f docker-compose.dev.yml up -d
+docker compose -f docker/docker-compose.dev.yml up -d
 Write-Host "   PostgreSQL + Redis started."
 
 # === 2. Wait for Postgres health check ===
@@ -78,6 +79,6 @@ switch -regex ($launchMode) {
     default {
         Write-Host ""
         Write-Host "  Skipping terminal start. Run the app from your IDE (IntelliJ, VS Code, etc.)."
-        Write-Host "  Entry point: src/main/java/ma/nobti/NobtiBackendApplication.java"
+        Write-Host "  Entry point: modules/server-app/src/main/java/ma/nobti/NobtiBackendApplication.java"
     }
 }
