@@ -79,7 +79,7 @@ class IdentityAuthIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("Signup rejects a duplicate email")
+    @DisplayName("Signup with a taken email creates nothing and does not say so")
     void signup_duplicateEmail() {
         String email = newEmail();
         restTemplate.postForEntity(baseUrl() + "/signup",
@@ -87,7 +87,8 @@ class IdentityAuthIntegrationTest extends AbstractIntegrationTest {
 
         ResponseEntity<Map> response = restTemplate.postForEntity(baseUrl() + "/signup",
                 Map.of("email", email, "password", "DupPass123!", "firstName", "Second", "lastName", "User"), Map.class);
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(userRepository.findById(java.util.UUID.fromString((String) response.getBody().get("userId")))).isEmpty();
     }
 
     @Test

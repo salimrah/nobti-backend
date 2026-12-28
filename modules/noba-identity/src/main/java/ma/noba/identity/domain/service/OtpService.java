@@ -49,11 +49,11 @@ public class OtpService {
         // The rate-limit key must NOT include the caller-supplied purpose, otherwise an attacker
         // could rotate purpose values to bypass the per-target send limit.
         String rateKey = "rl:otp:send:" + channel + ":" + target;
-        if (!rateLimiter.tryConsume(rateKey, 1)) throw new TooManyRequestsException("Rate limit");
+        if (!rateLimiter.tryConsume(rateKey, 1)) throw new TooManyRequestsException("Too many requests. Try again later.");
 
         // One count for all channels, so that switching between them does not help.
         if (!rateLimiter.tryConsumeHourly("rl:otp:send:hour:" + target, otpConfig.sendPerTargetPerHour())) {
-            throw new TooManyRequestsException("Rate limit");
+            throw new TooManyRequestsException("Too many requests. Try again later.");
         }
 
         // The key only counts for the same target: someone else's key must not return their challenge.
@@ -111,7 +111,7 @@ public class OtpService {
         if (!rateLimiter.tryConsume(rateKey, 1)
                 || !rateLimiter.tryConsumeHourly("rl:otp:verify:hour:" + challenge.getTarget(),
                         otpConfig.verifyPerTargetPerHour())) {
-            throw new TooManyRequestsException("Rate limit");
+            throw new TooManyRequestsException("Too many requests. Try again later.");
         }
 
         if (challenge.getStatus() != OtpChallengeStatus.PENDING) throw new InvalidCodeException("Challenge is not pending");
