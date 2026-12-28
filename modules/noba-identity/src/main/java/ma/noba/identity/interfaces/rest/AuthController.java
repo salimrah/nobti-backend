@@ -57,7 +57,7 @@ public class AuthController {
     public ResponseEntity<SignupResponse> signup(@Valid @RequestBody SignupRequest req) {
         // Every request sends an email to the address.
         if (!rateLimiter.tryConsume("rl:signup:" + req.email().trim().toLowerCase(java.util.Locale.ROOT), 1)) {
-            throw new TooManyRequestsException("Rate limit");
+            throw new TooManyRequestsException("Too many requests. Try again later.");
         }
         var result = signupService.signup(
                 new SignupService.SignupData(req.email(), req.password(), req.firstName(), req.lastName()));
@@ -81,7 +81,7 @@ public class AuthController {
         // into the same rate-limit bucket.
         if (!rateLimiter.tryConsume(
                 "rl:token:refresh:" + org.apache.commons.codec.digest.DigestUtils.sha256Hex(req.refreshToken()), 1)) {
-            throw new TooManyRequestsException("Rate limit");
+            throw new TooManyRequestsException("Too many requests. Try again later.");
         }
         return tokenService.refresh(req.refreshToken());
     }
@@ -89,7 +89,7 @@ public class AuthController {
     @PostMapping("/forgot-password")
     public ResponseEntity<Void> forgotPassword(@Valid @RequestBody ForgotPasswordRequest req) {
         if (!rateLimiter.tryConsume("rl:forgot:pw:" + req.email().toLowerCase(java.util.Locale.ROOT), 1)) {
-            throw new TooManyRequestsException("Rate limit");
+            throw new TooManyRequestsException("Too many requests. Try again later.");
         }
         passwordResetService.requestReset(req.email());
         return ResponseEntity.accepted().build();
@@ -110,7 +110,7 @@ public class AuthController {
     @PostMapping("/resend-verification")
     public ResponseEntity<Void> resendVerification(@Valid @RequestBody ResendVerificationRequest req) {
         if (!rateLimiter.tryConsume("rl:resend:verify:" + req.email().toLowerCase(java.util.Locale.ROOT), 1)) {
-            throw new TooManyRequestsException("Rate limit");
+            throw new TooManyRequestsException("Too many requests. Try again later.");
         }
         signupService.resendVerification(req.email());
         return ResponseEntity.accepted().build();
