@@ -7,6 +7,7 @@ dependencies {
     implementation(project(":account-statement"))
     implementation(project(":activity-log"))
     implementation(project(":admin-operations"))
+    implementation(project(":ai-assist"))
     implementation(project(":appointment-booking"))
     implementation(project(":employee-management"))
     implementation(project(":identity-access"))

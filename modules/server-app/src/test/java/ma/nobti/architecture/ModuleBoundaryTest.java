@@ -74,6 +74,7 @@ class ModuleBoundaryTest {
             "ma.nobti.analytics..",
             "ma.nobti.admin..",
             "ma.nobti.activity..",
+            "ma.nobti.assist..",
     };
 
     /**
