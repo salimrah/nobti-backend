@@ -39,6 +39,7 @@ public class ActivityEventStore {
     private final ObjectMapper json;
     private final VisitStore visits;
     private final Subjects subjects;
+    private final RefusedEvents refused;
 
     public void save(List<ActivityEvent> events) {
         Map<UUID, UUID> people = new HashMap<>();
@@ -57,6 +58,7 @@ public class ActivityEventStore {
         Set<String> unknown = event.name().unknown(props);
         if (!unknown.isEmpty()) {
             log.error("Left out unknown fields of {}: {}", event.name(), unknown);
+            refused.count(event.name().code(), 1);
             props.keySet().removeAll(unknown);
         }
         if (event.providerId() == null) {

@@ -20,7 +20,7 @@ class ActivityEventStoreTest {
 
     private final BusinessContextPort businesses = mock(BusinessContextPort.class);
     private final ActivityEventStore store = new ActivityEventStore(mock(JdbcTemplate.class), businesses, new ObjectMapper(),
-            mock(VisitStore.class), mock(Subjects.class));
+            mock(VisitStore.class), mock(Subjects.class), mock(RefusedEvents.class));
     private final ActivityEvent joined = ActivityEvent.of(ActivityName.QUEUE_JOINED, UUID.randomUUID(),
             UUID.randomUUID(), null)
             .with("serviceId", "s").with("staffId", "e").with("ahead", 2);

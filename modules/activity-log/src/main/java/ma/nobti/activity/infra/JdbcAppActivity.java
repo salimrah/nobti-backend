@@ -30,6 +30,7 @@ public class JdbcAppActivity implements AppActivityPort {
     private final JdbcTemplate jdbc;
     private final Subjects subjects;
     private final ObjectMapper json;
+    private final RefusedEvents refused;
 
     @Override
     public Optional<Boolean> permission(UUID userId) {
@@ -66,8 +67,7 @@ public class JdbcAppActivity implements AppActivityPort {
 
     @Override
     public void countRefused(String name, int count) {
-        jdbc.update("insert into activity.refused_event as r (day, name, count) values (current_date, ?, ?) "
-                + "on conflict (day, name) do update set count = r.count + excluded.count", name, count);
+        refused.count(name, count);
     }
 
     private String toJson(AppEvent event) {

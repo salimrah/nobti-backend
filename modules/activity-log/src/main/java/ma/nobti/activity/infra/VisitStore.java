@@ -59,6 +59,8 @@ public class VisitStore {
             update activity.visit v set quality = 'TEST_BUSINESS' where v.known_at >= ?
             and v.provider_id in (select provider_id from activity.test_business)""");
 
+    private static final int CHUNK = 500;
+
     private final JdbcTemplate jdbc;
     private final RecordedEvents events;
     private final BusinessContextPort businesses;
@@ -73,6 +75,16 @@ public class VisitStore {
                     business == null ? ZoneOffset.UTC : business.zone()).stream();
         }).forEach(this::save);
         jdbc.update(HISTORY, RecordedEvents.ids(visitIds));
+    }
+
+    /** All visits of one business, with their quality. */
+    public void refreshBusiness(UUID providerId) {
+        List<UUID> ids = jdbc.queryForList("select visit_id from activity.visit where provider_id = ? order by known_at",
+                UUID.class, providerId);
+        for (int from = 0; from < ids.size(); from += CHUNK) {
+            refresh(ids.subList(from, Math.min(ids.size(), from + CHUNK)));
+        }
+        markQuality(Instant.EPOCH);
     }
 
     private void save(Visit visit) {

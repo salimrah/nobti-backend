@@ -75,16 +75,15 @@ public enum ActivityName {
     SESSION_ENDED("session.ended", "seconds"),
     SEARCH_DONE("search.done", "results", "category", "sort", "area"),
     SEARCH_NO_RESULT("search.no_result", "category", "area"),
-    BUSINESS_VIEWED("business.viewed", "from", "place", "waitMin", "waitMax"),
-    BUSINESS_LEFT("business.left_without_action", "seconds", "waitMin", "waitMax"),
+    BUSINESS_VIEWED("business.viewed", "from"),
+    BUSINESS_LEFT("business.left_without_action", "seconds", "people", "state"),
     JOIN_STARTED("join.started"),
     JOIN_GIVEN_UP("join.given_up", "seconds"),
     BOOKING_STARTED("booking.started"),
-    BOOKING_GIVEN_UP("booking.given_up", "step", "seconds"),
-    ERROR_SHOWN("error.shown", "code", "page");
+    BOOKING_GIVEN_UP("booking.given_up", "seconds");
 
     /** What the app may send. Everything else only the backend itself can record. */
-    private static final Set<ActivityName> FROM_APP = EnumSet.range(SESSION_STARTED, ERROR_SHOWN);
+    private static final Set<ActivityName> FROM_APP = EnumSet.range(SESSION_STARTED, BOOKING_GIVEN_UP);
 
     private final String code;
     private final Set<String> fields;
