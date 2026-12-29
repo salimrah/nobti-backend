@@ -121,6 +121,7 @@ public class AdminProviderPortAdapter implements AdminProviderPort {
                 provider.getAddress(),
                 provider.getDescription(),
                 provider.getStatus() != null ? provider.getStatus().name() : null,
+                provider.getRejectionReason(),
                 provider.isVerified(),
                 provider.getCreatedAt(),
                 provider.getServices().stream()

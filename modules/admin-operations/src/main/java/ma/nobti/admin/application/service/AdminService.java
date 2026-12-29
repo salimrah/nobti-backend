@@ -126,6 +126,10 @@ public class AdminService {
 
     @Transactional
     public void suspendUser(UUID actorId, String actorLabel, UUID userId, String reason) {
+        // Nobody could undo it when the only administrator does this.
+        if (actorId.equals(userId)) {
+            throw new IllegalArgumentException("You cannot suspend your own account");
+        }
         String previous = adminIdentityPort.findUser(userId).map(AdminIdentityPort.UserState::status).orElse(null);
         adminIdentityPort.suspendUser(userId);
         Map<String, Object> metadata = statusChange(previous, "DISABLED");
@@ -166,6 +170,7 @@ public class AdminService {
                 provider.address(),
                 provider.description(),
                 provider.status(),
+                provider.rejectionReason(),
                 provider.verified(),
                 provider.createdAt(),
                 provider.services().stream()
