@@ -71,6 +71,14 @@ public class ProviderProfileController {
         return ResponseEntity.ok(providerService.getServices(provider.id()));
     }
 
+    @PutMapping("/services/{serviceId}")
+    public ResponseEntity<ProviderServiceResponse> updateService(
+            @AuthenticationPrincipal UserPrincipal user,
+            @PathVariable UUID serviceId,
+            @Valid @RequestBody AddServiceRequest request) {
+        return ResponseEntity.ok(providerService.updateService(user.id(), serviceId, request));
+    }
+
     @DeleteMapping("/services/{serviceId}")
     public ResponseEntity<Void> removeService(
             @AuthenticationPrincipal UserPrincipal user,

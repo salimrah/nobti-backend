@@ -24,6 +24,7 @@ import ma.nobti.provider.domain.event.ProviderCreatedEvent;
 import ma.nobti.provider.domain.event.ProviderRatedEvent;
 import ma.nobti.provider.domain.event.ProviderStatusChangedEvent;
 import ma.nobti.provider.domain.event.ProviderUpdatedEvent;
+import ma.nobti.provider.domain.model.ProviderService;
 import ma.nobti.provider.domain.model.ProviderStatus;
 import ma.nobti.shared.application.dto.PagedResponse;
 import ma.nobti.shared.domain.event.EventBus;
@@ -34,6 +35,7 @@ import ma.nobti.provider.domain.port.ProviderSearchPort;
 import ma.nobti.provider.domain.port.ProviderSubscriptionPort;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -193,6 +195,28 @@ public class ProviderApplicationService {
                 service.getCategory(),
                 service.isActive()
         );
+    }
+
+    /** Appointments that are booked already keep their length. */
+    @Transactional
+    @Caching(evict = {
+            @CacheEvict(value = "providerDetails", allEntries = true),
+            @CacheEvict(value = "services", allEntries = true)})
+    public ProviderServiceResponse updateService(UUID userId, UUID serviceId, AddServiceRequest request) {
+        Provider provider = providerRepository.findByUserId(userId)
+                .orElseThrow(() -> new NotFoundException(ErrorCode.PROVIDER_NOT_FOUND, "No provider profile found"));
+        ProviderService service = provider.findService(serviceId)
+                .filter(ProviderService::isActive)
+                .orElseThrow(() -> new NotFoundException(ErrorCode.PROVIDER_SERVICE_NOT_FOUND, "Service not found"));
+
+        service.update(request.name(), request.duration(), request.price());
+        if (request.category() != null) {
+            service.setCategory(request.category());
+        }
+        providerRepository.save(provider);
+        eventBus.publish(new ProviderUpdatedEvent(provider.getId()));
+        return new ProviderServiceResponse(service.getId(), service.getName(), service.getDuration(),
+                service.getPrice(), service.getCategory(), service.isActive());
     }
 
     @Transactional(readOnly = true)
