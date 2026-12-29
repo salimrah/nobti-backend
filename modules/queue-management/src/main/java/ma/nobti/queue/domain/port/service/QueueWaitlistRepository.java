@@ -16,5 +16,8 @@ public interface QueueWaitlistRepository {
     /** Active entries for a client. */
     List<QueueWaitlistEntry> findActiveByClient(UUID clientId);
 
+    /** Where someone still waits to hear that the queue is open. */
+    List<UUID> findProvidersWithWaiting();
+
     QueueWaitlistEntry save(QueueWaitlistEntry entry);
 }

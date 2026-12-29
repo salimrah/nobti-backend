@@ -1,8 +1,10 @@
 package ma.nobti.provider.interfaces.rest.discovery;
 
+import ma.nobti.provider.application.dto.DayHours;
 import ma.nobti.provider.application.dto.NearbyProviderResponse;
 import ma.nobti.provider.application.dto.ProviderResponse;
 import ma.nobti.provider.application.dto.ProviderServiceResponse;
+import ma.nobti.provider.application.service.BusinessHoursService;
 import ma.nobti.provider.application.service.ProviderApplicationService;
 import ma.nobti.provider.application.service.ProviderDiscoveryService;
 import ma.nobti.shared.application.dto.PagedResponse;
@@ -25,11 +27,14 @@ public class ProviderDiscoveryController {
 
     private final ProviderApplicationService providerService;
     private final ProviderDiscoveryService discoveryService;
+    private final BusinessHoursService businessHoursService;
 
     public ProviderDiscoveryController(ProviderApplicationService providerService,
-                                       ProviderDiscoveryService discoveryService) {
+                                       ProviderDiscoveryService discoveryService,
+                                       BusinessHoursService businessHoursService) {
         this.providerService = providerService;
         this.discoveryService = discoveryService;
+        this.businessHoursService = businessHoursService;
     }
 
     @Operation(summary = "Get all active providers (paginated)")
@@ -48,6 +53,12 @@ public class ProviderDiscoveryController {
     @GetMapping("/{id}/services")
     public ResponseEntity<java.util.List<ProviderServiceResponse>> getProviderServices(@PathVariable UUID id) {
         return ResponseEntity.ok(providerService.getServices(id));
+    }
+
+    @Operation(summary = "Get a provider's opening hours, all seven days from Monday")
+    @GetMapping("/{id}/hours")
+    public ResponseEntity<List<DayHours>> getProviderHours(@PathVariable UUID id) {
+        return ResponseEntity.ok(businessHoursService.getPublicHours(id));
     }
 
     @Operation(summary = "Get customer's favorite providers")

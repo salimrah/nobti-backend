@@ -4,9 +4,12 @@ import lombok.RequiredArgsConstructor;
 import ma.nobti.payment.domain.port.ProviderLookupPort;
 import ma.nobti.queue.application.dto.WaitlistEntryResponse;
 import ma.nobti.queue.domain.model.Queue;
+import ma.nobti.queue.domain.model.QueueStatus;
 import ma.nobti.queue.domain.model.QueueWaitlistEntry;
 import ma.nobti.queue.domain.model.QueueWaitlistStatus;
+import ma.nobti.queue.domain.port.service.BusinessHoursPort;
 import ma.nobti.queue.domain.port.service.ClientDisplayNamePort;
+import ma.nobti.queue.domain.port.service.ProviderQueuePolicyPort;
 import ma.nobti.queue.domain.port.service.QueueNotificationPort;
 import ma.nobti.queue.domain.port.service.QueueRepository;
 import ma.nobti.queue.domain.port.service.QueueWaitlistRepository;
@@ -15,6 +18,7 @@ import ma.nobti.shared.domain.exception.NotFoundException;
 import ma.nobti.shared.domain.exception.ValidationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,6 +44,8 @@ public class QueueWaitlistApplicationService {
     private final QueueNotificationPort notificationPort;
     private final ProviderLookupPort providerLookupPort;
     private final ClientDisplayNamePort clientDisplayNamePort;
+    private final BusinessHoursPort businessHours;
+    private final ProviderQueuePolicyPort queuePolicy;
 
     @Transactional
     public WaitlistEntryResponse joinWaitlist(UUID providerId, UUID clientId) {
@@ -87,6 +93,17 @@ public class QueueWaitlistApplicationService {
         return IntStream.range(0, entries.size())
                 .mapToObj(i -> toResponse(entries.get(i), providerName, names.get(entries.get(i).getClientId()), i + 1))
                 .toList();
+    }
+
+    /** Tells the waitlist if people can join right now, by the opening hours and the queue. */
+    @Transactional
+    // Whoever opens the page now must not read that it is closed.
+    @CacheEvict(value = "providerDetails", key = "#providerId", condition = "#result > 0")
+    public int notifyIfOpen(UUID providerId) {
+        boolean takesPeople = queueRepository.findByProviderId(providerId)
+                .map(queue -> queue.getStatus() == QueueStatus.ACTIVE).orElse(true);
+        return takesPeople && businessHours.isOpenNow(providerId) && queuePolicy.policy(providerId).walkInsEnabled()
+                ? notifyWaitlist(providerId, 20) : 0;
     }
 
     /**

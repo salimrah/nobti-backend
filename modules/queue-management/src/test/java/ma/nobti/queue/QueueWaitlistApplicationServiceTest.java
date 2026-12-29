@@ -2,6 +2,7 @@ package ma.nobti.queue;
 
 import ma.nobti.payment.domain.port.ProviderLookupPort;
 import ma.nobti.queue.application.service.QueueWaitlistApplicationService;
+import ma.nobti.queue.domain.model.Queue;
 import ma.nobti.queue.domain.model.QueueWaitlistEntry;
 import ma.nobti.queue.domain.model.QueueWaitlistStatus;
 import ma.nobti.queue.domain.port.service.ClientDisplayNamePort;
@@ -44,10 +45,14 @@ class QueueWaitlistApplicationServiceTest {
     private final UUID providerId = UUID.randomUUID();
     private final UUID clientId = UUID.randomUUID();
 
+    @Mock ma.nobti.queue.domain.port.service.BusinessHoursPort businessHours;
+    @Mock ma.nobti.queue.domain.port.service.ProviderQueuePolicyPort queuePolicy;
+
     @BeforeEach
     void setUp() {
         service = new QueueWaitlistApplicationService(
-                waitlistRepository, queueRepository, notificationPort, providerLookupPort, clientDisplayNamePort);
+                waitlistRepository, queueRepository, notificationPort, providerLookupPort, clientDisplayNamePort,
+                businessHours, queuePolicy);
     }
 
     private QueueWaitlistEntry savedEntry(UUID forClient) {
@@ -114,6 +119,25 @@ class QueueWaitlistApplicationServiceTest {
         assertThat(second.getStatus()).isEqualTo(QueueWaitlistStatus.WAITING);
         verify(notificationPort).notifyWaitlistOpen(eq(first.getClientId()), eq(providerId), any());
         verify(notificationPort, never()).notifyWaitlistOpen(eq(second.getClientId()), eq(providerId), any());
+    }
+
+    @Test
+    @DisplayName("People hear it only while they can really join")
+    void notifyOnlyWhenOpen() {
+        var policy = new ma.nobti.queue.domain.port.service.ProviderQueuePolicyPort.QueuePolicy(10, true, false);
+        var noWalkIns = new ma.nobti.queue.domain.port.service.ProviderQueuePolicyPort.QueuePolicy(10, false, false);
+        Queue paused = new Queue(providerId);
+        paused.pause();
+        when(queueRepository.findByProviderId(providerId)).thenReturn(Optional.of(paused), Optional.empty());
+        when(businessHours.isOpenNow(providerId)).thenReturn(false, true);
+        when(queuePolicy.policy(providerId)).thenReturn(noWalkIns, policy);
+        when(waitlistRepository.findActiveByProvider(providerId)).thenReturn(List.of(savedEntry(clientId)));
+
+        assertThat(service.notifyIfOpen(providerId)).as("paused").isZero();
+        assertThat(service.notifyIfOpen(providerId)).as("before the hours").isZero();
+        assertThat(service.notifyIfOpen(providerId)).as("no walk-ins").isZero();
+        assertThat(service.notifyIfOpen(providerId)).isOne();
+        verify(notificationPort).notifyWaitlistOpen(eq(clientId), eq(providerId), any());
     }
 
     @Test

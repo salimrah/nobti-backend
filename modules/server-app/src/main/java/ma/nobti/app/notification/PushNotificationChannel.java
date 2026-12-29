@@ -13,11 +13,12 @@ import ma.nobti.shared.domain.port.PushGateway;
 import org.springframework.stereotype.Component;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * Push channel adapter: resolves the user's token and sends through the provider-neutral
+ * Push channel adapter: resolves the tokens of the user's phones and sends through the provider-neutral
  * {@link PushGateway} (FCM today, another provider later).
  */
 @Component
@@ -34,21 +35,33 @@ public class PushNotificationChannel implements NotificationChannelPort {
 
     @Override
     public void send(Notification notification, NotificationDelivery delivery) {
-        String token = tokens.findFcmTokenByUserId(notification.getUserId()).orElse(null);
-        if (token == null) {
+        List<String> phones = tokens.findFcmTokensByUserId(notification.getUserId());
+        if (phones.isEmpty()) {
             throw new NotificationDeliveryException(true, false, "No push token for user", null);
         }
-        try {
-            pushGateway.send(token, notification.getTitle(), notification.getBody(),
-                    asStringMap(notification.getData()));
-        } catch (PushDisabledException e) {
-            throw new NotificationDeliveryException(false, false, e.getMessage(), e);
-        } catch (PushDeliveryException e) {
-            if (e.isInvalidToken()) {
-                tokens.invalidateToken(token);
-                throw new NotificationDeliveryException(true, false, e.getMessage(), e);
+        boolean delivered = false;
+        PushDeliveryException problem = null;
+        for (String token : phones) {
+            try {
+                pushGateway.send(token, notification.getTitle(), notification.getBody(),
+                        asStringMap(notification.getData()));
+                delivered = true;
+            } catch (PushDisabledException e) {
+                throw new NotificationDeliveryException(false, false, e.getMessage(), e);
+            } catch (PushDeliveryException e) {
+                if (e.isInvalidToken()) {
+                    tokens.invalidateToken(token);
+                }
+                // Another try helps only against a problem that is not the phone's own.
+                if (problem == null || problem.isInvalidToken()) {
+                    problem = e;
+                }
             }
-            throw new NotificationDeliveryException(false, true, e.getMessage(), e);
+        }
+        // A new try would send it twice to the phones that have it.
+        if (!delivered) {
+            throw new NotificationDeliveryException(problem.isInvalidToken(), !problem.isInvalidToken(),
+                    problem.getMessage(), problem);
         }
     }
 

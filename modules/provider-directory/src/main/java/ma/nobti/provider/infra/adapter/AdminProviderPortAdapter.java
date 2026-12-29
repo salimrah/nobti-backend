@@ -144,8 +144,8 @@ public class AdminProviderPortAdapter implements AdminProviderPort {
     }
 
     @Override
-    public void rejectProvider(UUID providerId) {
-        providerApplicationService.rejectProvider(providerId);
+    public void rejectProvider(UUID providerId, String reason) {
+        providerApplicationService.rejectProvider(providerId, reason);
     }
 
     @Override

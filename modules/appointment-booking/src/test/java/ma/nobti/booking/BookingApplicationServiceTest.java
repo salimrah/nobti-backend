@@ -181,8 +181,15 @@ class BookingApplicationServiceTest {
                 .thenReturn(new ma.nobti.booking.domain.port.service.ProviderBookingPolicyPort.BookingPolicy(true, 60, PARIS));
 
         assertThatThrownBy(() -> service.cancelAppointment(id, ownerUserId))
-                .isInstanceOf(ma.nobti.shared.domain.exception.ValidationException.class);
+                .isInstanceOfSatisfying(ma.nobti.shared.domain.exception.ValidationException.class, e ->
+                        assertThat(e.getErrorCode()).isEqualTo(
+                                ma.nobti.shared.domain.exception.ErrorCode.APPOINTMENT_TOO_LATE_TO_CANCEL));
         verify(appointmentRepository, never()).save(any());
+
+        when(appointmentRepository.findByUserId(ownerUserId)).thenReturn(List.of(appointment));
+        appointment.setId(id);
+        assertThat(service.getUserAppointments(ownerUserId).getFirst().getCancellableUntil())
+                .isEqualTo(appointment.getStartTime().minusSeconds(3600));
     }
 
     private void openOn(LocalDate date, String from, String to) {

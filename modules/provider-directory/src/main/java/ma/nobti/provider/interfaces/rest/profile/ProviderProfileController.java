@@ -57,6 +57,11 @@ public class ProviderProfileController {
         return ResponseEntity.ok(providerService.updateProvider(user.id(), request));
     }
 
+    @PostMapping("/apply-again")
+    public ResponseEntity<ProviderResponse> applyAgain(@AuthenticationPrincipal UserPrincipal user) {
+        return ResponseEntity.ok(providerService.applyAgain(user.id()));
+    }
+
     @PostMapping("/services")
     public ResponseEntity<ProviderServiceResponse> addService(
             @AuthenticationPrincipal UserPrincipal user,

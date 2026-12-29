@@ -25,7 +25,10 @@ import ma.nobti.provider.domain.event.ProviderRatedEvent;
 import ma.nobti.provider.domain.event.ProviderStatusChangedEvent;
 import ma.nobti.provider.domain.event.ProviderUpdatedEvent;
 import ma.nobti.provider.domain.model.ProviderService;
+import ma.nobti.provider.domain.model.OpeningWeek;
+import ma.nobti.provider.domain.model.ProviderSettings;
 import ma.nobti.provider.domain.model.ProviderStatus;
+import ma.nobti.provider.domain.port.ProviderSettingsRepository;
 import ma.nobti.shared.application.dto.PagedResponse;
 import ma.nobti.shared.domain.event.EventBus;
 import ma.nobti.shared.domain.exception.NotFoundException;
@@ -60,7 +63,10 @@ public class ProviderApplicationService {
     private final ProviderProvisioningPort provisioningPort;
     private final ProviderSubscriptionPort subscriptionPort;
     private final ProviderSearchPort providerSearchPort;
+    private static final ProviderSettings DEFAULT_SETTINGS = ProviderSettings.defaults(null);
+
     private final BusinessHoursRepository businessHoursRepository;
+    private final ProviderSettingsRepository settingsRepository;
     private final EventBus eventBus;
     private final Clock clock;
 
@@ -73,6 +79,7 @@ public class ProviderApplicationService {
             ProviderSubscriptionPort subscriptionPort,
             ProviderSearchPort providerSearchPort,
             BusinessHoursRepository businessHoursRepository,
+            ProviderSettingsRepository settingsRepository,
             EventBus eventBus,
             Clock clock) {
         this.providerRepository = providerRepository;
@@ -83,6 +90,7 @@ public class ProviderApplicationService {
         this.subscriptionPort = subscriptionPort;
         this.providerSearchPort = providerSearchPort;
         this.businessHoursRepository = businessHoursRepository;
+        this.settingsRepository = settingsRepository;
         this.eventBus = eventBus;
         this.clock = clock;
     }
@@ -383,6 +391,7 @@ public class ProviderApplicationService {
                 });
         ProviderStatus oldStatus = provider.getStatus();
         provider.setStatus(ProviderStatus.ACTIVE);
+        provider.setRejectionReason(null);
         provider.setVerified(true);
         provider.setVerificationDate(Instant.now());
         providerRepository.save(provider);
@@ -391,7 +400,7 @@ public class ProviderApplicationService {
     }
 
     @Transactional
-    public void rejectProvider(UUID providerId) {
+    public void rejectProvider(UUID providerId, String reason) {
         log.info("Rejecting provider: {}", providerId);
         Provider provider = providerRepository.findById(providerId)
                 .orElseThrow(() -> {
@@ -400,9 +409,27 @@ public class ProviderApplicationService {
                 });
         ProviderStatus oldStatus = provider.getStatus();
         provider.setStatus(ProviderStatus.REJECTED);
+        provider.setRejectionReason(reason == null || reason.isBlank() ? null : reason.strip());
         providerRepository.save(provider);
         eventBus.publish(new ProviderStatusChangedEvent(providerId, provider.getUserId(), oldStatus, ProviderStatus.REJECTED));
         log.info("Provider rejected: {}", providerId);
+    }
+
+    /** The owner corrected the details; Nobti looks at the business once more. */
+    @Transactional
+    public ProviderResponse applyAgain(UUID userId) {
+        Provider provider = providerRepository.findByUserId(userId)
+                .orElseThrow(() -> new NotFoundException(ErrorCode.PROVIDER_NOT_FOUND, "No provider profile found"));
+        if (provider.getStatus() != ProviderStatus.REJECTED) {
+            throw new IllegalStateException("Only a rejected provider can apply again");
+        }
+        provider.setStatus(ProviderStatus.PENDING);
+        provider.setRejectionReason(null);
+        Provider saved = providerRepository.save(provider);
+        eventBus.publish(new ProviderStatusChangedEvent(
+                saved.getId(), userId, ProviderStatus.REJECTED, ProviderStatus.PENDING));
+        log.info("Provider {} applies again", saved.getId());
+        return toResponse(saved);
     }
 
     @Transactional
@@ -446,9 +473,16 @@ public class ProviderApplicationService {
         Map<UUID, String> tiers = subscriptionPort.tiers(ids);
         Map<UUID, Double> avgRatings = ratingRepository.getAverageRatings(ids);
         Map<UUID, Integer> ratingCounts = ratingRepository.countRatingsByProviderIds(ids);
-        Set<UUID> open = findOpenNow(providers);
+        Map<UUID, List<BusinessHours>> hours = businessHoursRepository.findByProviderIdIn(ids).stream()
+                .collect(Collectors.groupingBy(BusinessHours::getProviderId));
+        Map<UUID, ProviderSettings> settings = settingsRepository.findByProviderIdIn(ids).stream()
+                .collect(Collectors.toMap(ProviderSettings::getProviderId, one -> one));
         return providers.stream()
-                .map(provider -> new ProviderResponse(
+                .map(provider -> {
+                    OpeningWeek week = new OpeningWeek(hours.getOrDefault(provider.getId(), List.of()));
+                    ZonedDateTime now = clock.instant().atZone(ZoneId.of(provider.getTimeZone()));
+                    ProviderSettings rules = settings.getOrDefault(provider.getId(), DEFAULT_SETTINGS);
+                    return new ProviderResponse(
                         provider.getId(),
                         provider.getUserId(),
                         provider.getName(),
@@ -467,24 +501,14 @@ public class ProviderApplicationService {
                         tiers.get(provider.getId()),
                         avgRatings.getOrDefault(provider.getId(), 0.0),
                         ratingCounts.getOrDefault(provider.getId(), 0),
-                        open.contains(provider.getId()),
-                        provider.getTimeZone()))
+                        week.isOpen(now),
+                        provider.getTimeZone(),
+                        week.nextOpening(now),
+                        rules.isAppointmentsEnabled(),
+                        rules.isWalkInsEnabled(),
+                        provider.getRejectionReason());
+                })
                 .toList();
-    }
-
-    /** The providers that are open right now, each by the clock in its own time zone. */
-    private Set<UUID> findOpenNow(List<Provider> providers) {
-        Map<UUID, ZonedDateTime> localTimes = providers.stream().collect(Collectors.toMap(Provider::getId,
-                provider -> clock.instant().atZone(ZoneId.of(provider.getTimeZone())), (first, same) -> first));
-        // One query per weekday: usually a single one, and never more than three on earth at once.
-        return localTimes.keySet().stream()
-                .collect(Collectors.groupingBy(id -> localTimes.get(id).getDayOfWeek()))
-                .entrySet().stream()
-                .flatMap(day -> businessHoursRepository
-                        .findByProviderIdInAndDayOfWeek(day.getValue(), day.getKey().getValue()).stream())
-                .filter(hours -> hours.isOpenNow(localTimes.get(hours.getProviderId()).toLocalTime()))
-                .map(BusinessHours::getProviderId)
-                .collect(Collectors.toSet());
     }
 
     /** The queries have a fixed order; a sort from the URL could name any column, or none that exists. */

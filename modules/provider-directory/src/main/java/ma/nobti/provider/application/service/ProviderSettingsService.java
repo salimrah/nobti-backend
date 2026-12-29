@@ -5,6 +5,7 @@ import ma.nobti.provider.application.dto.ProviderSettingsRequest;
 import ma.nobti.provider.application.dto.ProviderSettingsResponse;
 import ma.nobti.provider.domain.model.ProviderSettings;
 import ma.nobti.provider.domain.port.ProviderSettingsRepository;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +31,7 @@ public class ProviderSettingsService {
     }
 
     @Transactional
+    @CacheEvict(value = "providerDetails", key = "#providerId")
     public ProviderSettingsResponse update(UUID providerId, ProviderSettingsRequest request) {
         ProviderSettings settings = repository.findByProviderId(providerId)
                 .orElseGet(() -> ProviderSettings.defaults(providerId));

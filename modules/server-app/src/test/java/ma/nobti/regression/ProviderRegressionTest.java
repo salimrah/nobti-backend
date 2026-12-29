@@ -30,6 +30,8 @@ class ProviderRegressionTest extends RegressionTestSupport {
 
     @Autowired PlatformTransactionManager transactions;
 
+    @Autowired ma.nobti.provider.application.service.ProviderApplicationService providers;
+
     @Autowired EntityManagerFactory entityManagerFactory;
 
     @Test
@@ -318,6 +320,45 @@ class ProviderRegressionTest extends RegressionTestSupport {
     private List<String> messages(UUID user, String type) {
         return jdbc.queryForList("select body from notification where user_id = ? and type = ?",
                 String.class, user, type);
+    }
+
+    @Test
+    void clientsSeeTheHoursAndWhetherTheyCanBook() {
+        TestProvider provider = newProvider();
+        String page = "/api/v1/providers/" + provider.id();
+        created(call("PUT", "/api/v1/providers/self/hours", provider.token(), Map.of("days", List.of(
+                Map.of("dayOfWeek", LocalDate.now(ZoneOffset.UTC).plusDays(3).getDayOfWeek().getValue(),
+                        "opensAt", "09:00", "closesAt", "10:00", "closed", false)))));
+
+        assertThat(created(call("GET", page + "/hours", null, null)).json()).hasSize(7);
+        var seen = created(call("GET", page, null, null)).json();
+        assertThat(seen.get("openNow").asBoolean()).isFalse();
+        assertThat(java.time.Instant.parse(seen.get("nextOpening").asText())).isAfter(java.time.Instant.now());
+        assertThat(seen.get("appointmentsEnabled").asBoolean()).isTrue();
+
+        created(call("PUT", "/api/v1/providers/self/settings", provider.token(), Map.of("maxPartySize", 10,
+                "walkInsEnabled", false, "appointmentsEnabled", false, "noShowGraceMinutes", 10,
+                "cancellationWindowMinutes", 60, "autoFillEnabled", true, "loyaltyPointsPerVisit", 10)));
+        seen = created(call("GET", page, null, null)).json();
+        assertThat(seen.get("appointmentsEnabled").asBoolean()).isFalse();
+        assertThat(seen.get("walkInsEnabled").asBoolean()).isFalse();
+    }
+
+    @Test
+    void aRejectedProviderReadsWhyAndAppliesAgain() {
+        TestProvider provider = newProvider();
+        assertThat(call("POST", "/api/v1/providers/self/apply-again", provider.token(), null).status()).isEqualTo(409);
+        providers.rejectProvider(provider.id(), " The address is missing. ");
+
+        assertThat(call("GET", "/api/v1/providers/" + provider.id() + "/hours", null, null).status()).isEqualTo(404);
+        var mine = created(call("GET", "/api/v1/providers/self", provider.token(), null));
+        assertThat(mine.text("status")).isEqualTo("REJECTED");
+        assertThat(mine.text("rejectionReason")).isEqualTo("The address is missing.");
+
+        assertThat(created(call("POST", "/api/v1/providers/self/apply-again", provider.token(), null))
+                .text("status")).isEqualTo("PENDING");
+        assertThat(providers.getPendingProviders()).anyMatch(one -> one.id().equals(provider.id())
+                && one.rejectionReason() == null);
     }
 
     @Test

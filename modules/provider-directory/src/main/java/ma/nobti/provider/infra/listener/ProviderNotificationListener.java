@@ -43,7 +43,7 @@ public class ProviderNotificationListener implements EventTaskHandler<ProviderSt
             body = "Your provider profile has been approved. You can now start managing your queue.";
         } else {
             title = "Profile Not Approved";
-            body = "Your provider profile was not approved. Please contact support for more information.";
+            body = "Open Nobti to see why. You can correct it and apply again.";
         }
 
         notifications.send(new NotificationPort.Command(

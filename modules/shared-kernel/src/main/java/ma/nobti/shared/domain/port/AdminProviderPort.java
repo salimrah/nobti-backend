@@ -26,7 +26,7 @@ public interface AdminProviderPort {
 
     void approveProvider(UUID providerId);
 
-    void rejectProvider(UUID providerId);
+    void rejectProvider(UUID providerId, String reason);
 
     void suspendProvider(UUID providerId);
 

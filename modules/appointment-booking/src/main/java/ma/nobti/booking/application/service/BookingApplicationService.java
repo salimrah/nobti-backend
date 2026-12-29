@@ -168,15 +168,19 @@ public class BookingApplicationService {
             throw new AccessDeniedException("Not authorized to cancel this appointment");
         }
 
-        int windowMinutes = bookingPolicy.policy(appointment.getProviderId()).cancellationWindowMinutes();
-        if (windowMinutes > 0 && appointment.getStartTime() != null
-                && clock.instant().isAfter(appointment.getStartTime().minus(Duration.ofMinutes(windowMinutes)))) {
-            throw new ValidationException(ErrorCode.VALIDATION_ERROR, "The cancellation window for this appointment has passed");
+        if (clock.instant().isAfter(cancellableUntil(appointment, bookingPolicy.policy(appointment.getProviderId())))) {
+            throw new ValidationException(ErrorCode.APPOINTMENT_TOO_LATE_TO_CANCEL,
+                    "The cancellation window for this appointment has passed");
         }
 
         appointment.cancel();
         appointmentRepository.save(appointment);
         announcer.announce(Change.CANCELLED_BY_CLIENT, List.of(appointment));
+    }
+
+    /** For the client; the business can cancel longer. */
+    private static Instant cancellableUntil(Appointment appointment, ProviderBookingPolicyPort.BookingPolicy policy) {
+        return appointment.getStartTime().minus(Duration.ofMinutes(policy.cancellationWindowMinutes()));
     }
 
     /** The cancellation window is only for clients: a business that must close can always cancel, and the client is told. */
@@ -320,6 +324,8 @@ public class BookingApplicationService {
     private List<AppointmentResponse> toResponses(List<Appointment> appointments, Map<UUID, String> clientNames) {
         Map<UUID, String> providerNames = names.providerNames(ids(appointments, Appointment::getProviderId));
         Map<UUID, String> serviceNames = names.serviceNames(ids(appointments, Appointment::getServiceId));
+        Map<UUID, ProviderBookingPolicyPort.BookingPolicy> policies = ids(appointments, Appointment::getProviderId)
+                .stream().collect(Collectors.toMap(id -> id, bookingPolicy::policy));
         return appointments.stream()
                 .map(a -> new AppointmentResponse(
                         a.getId().toString(), a.getUserId().toString(),
@@ -329,7 +335,8 @@ public class BookingApplicationService {
                         a.getServiceId() != null ? a.getServiceId().toString() : null,
                         a.getServiceId() != null ? serviceNames.get(a.getServiceId()) : null,
                         a.getStartTime(), a.getEndTime(),
-                        a.getStatus().name(), a.getNotes(), a.getCreatedAt()))
+                        a.getStatus().name(), a.getNotes(), a.getCreatedAt(),
+                        cancellableUntil(a, policies.get(a.getProviderId()))))
                 .toList();
     }
 

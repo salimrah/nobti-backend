@@ -40,6 +40,8 @@ public enum ErrorCode {
     PROVIDER_SERVICE_NOT_FOUND("PRV_003"),
     PROVIDER_PENDING("PRV_004"),
 
+    APPOINTMENT_TOO_LATE_TO_CANCEL("APT_001"),
+
     SUBSCRIPTION_NOT_FOUND("SUB_001"),
     TIER_LIMIT_EXCEEDED("SUB_002"),
 
@@ -95,6 +97,7 @@ public enum ErrorCode {
             case PROVIDER_ALREADY_EXISTS -> "Provider profile already exists for this user";
             case PROVIDER_SERVICE_NOT_FOUND -> "Provider service not found";
             case PROVIDER_PENDING -> "Provider profile is pending approval";
+            case APPOINTMENT_TOO_LATE_TO_CANCEL -> "It is too late to cancel this appointment";
             case SUBSCRIPTION_NOT_FOUND -> "No subscription found for this provider";
             case TIER_LIMIT_EXCEEDED -> "Your current plan does not support this feature";
             case QUESTION_NOT_FOUND -> "Question not found";
