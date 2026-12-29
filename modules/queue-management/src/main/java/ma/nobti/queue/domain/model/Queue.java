@@ -91,12 +91,16 @@ public class Queue {
         this.updatedAt = Instant.now();
     }
 
-    /** Ends the visits that started before the given time, for clients nobody called or checked out. */
-    public int cancelMembersOlderThan(Instant cutoff) {
+    /**
+     * Ends the visits that started before the given time, for clients nobody called or checked out.
+     *
+     * @return the clients whose visit ended
+     */
+    public List<QueueMember> cancelMembersOlderThan(Instant cutoff) {
         List<QueueMember> old = getActiveMembers().stream().filter(m -> m.getCreatedAt().isBefore(cutoff)).toList();
         old.forEach(QueueMember::cancel);
         recalculatePositions();
-        return old.size();
+        return old;
     }
 
     /**

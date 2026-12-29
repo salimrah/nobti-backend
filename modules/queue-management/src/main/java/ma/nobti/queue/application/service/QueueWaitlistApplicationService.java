@@ -13,6 +13,9 @@ import ma.nobti.queue.domain.port.service.ProviderQueuePolicyPort;
 import ma.nobti.queue.domain.port.service.QueueNotificationPort;
 import ma.nobti.queue.domain.port.service.QueueRepository;
 import ma.nobti.queue.domain.port.service.QueueWaitlistRepository;
+import ma.nobti.shared.domain.activity.ActivityEvent;
+import ma.nobti.shared.domain.activity.ActivityLog;
+import ma.nobti.shared.domain.activity.ActivityName;
 import ma.nobti.shared.domain.exception.ErrorCode;
 import ma.nobti.shared.domain.exception.NotFoundException;
 import ma.nobti.shared.domain.exception.ValidationException;
@@ -22,6 +25,7 @@ import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -46,6 +50,7 @@ public class QueueWaitlistApplicationService {
     private final ClientDisplayNamePort clientDisplayNamePort;
     private final BusinessHoursPort businessHours;
     private final ProviderQueuePolicyPort queuePolicy;
+    private final ActivityLog activity;
 
     @Transactional
     public WaitlistEntryResponse joinWaitlist(UUID providerId, UUID clientId) {
@@ -57,6 +62,7 @@ public class QueueWaitlistApplicationService {
             throw new ValidationException(ErrorCode.VALIDATION_ERROR, "You are already on the waitlist");
         }
         QueueWaitlistEntry entry = waitlistRepository.save(new QueueWaitlistEntry(providerId, clientId));
+        activity.record(ActivityEvent.of(ActivityName.WAITLIST_JOINED, providerId, clientId, null));
         return toResponse(entry, providerName(providerId), null, 0);
     }
 
@@ -66,15 +72,27 @@ public class QueueWaitlistApplicationService {
                 .orElseThrow(() -> new NotFoundException(ErrorCode.QUEUE_NOT_FOUND, "No active waitlist entry"));
         entry.cancel();
         waitlistRepository.save(entry);
+        activity.record(of(ActivityName.WAITLIST_LEFT, entry).with("wasTold", entry.getNotifiedAt() != null));
     }
 
-    /** Marks any active waitlist entry as converted (called when the client joins the queue). */
+    private static ActivityEvent of(ActivityName name, QueueWaitlistEntry entry) {
+        return ActivityEvent.of(name, entry.getProviderId(), entry.getClientId(), null)
+                .with("minutes", QueueActivity.minutes(entry.getCreatedAt(), Instant.now()));
+    }
+
+    /**
+     * Marks any active waitlist entry as converted (called when the client joins the queue).
+     *
+     * @return whether the client was on the waitlist
+     */
     @Transactional
-    public void markConverted(UUID providerId, UUID clientId) {
-        waitlistRepository.findActiveByProviderAndClient(providerId, clientId).ifPresent(entry -> {
+    public boolean markConverted(UUID providerId, UUID clientId) {
+        return waitlistRepository.findActiveByProviderAndClient(providerId, clientId).map(entry -> {
             entry.convert();
             waitlistRepository.save(entry);
-        });
+            activity.record(of(ActivityName.WAITLIST_CONVERTED, entry).with("wasTold", entry.getNotifiedAt() != null));
+            return true;
+        }).orElse(false);
     }
 
     @Transactional(readOnly = true)
@@ -122,6 +140,7 @@ public class QueueWaitlistApplicationService {
         for (QueueWaitlistEntry entry : waiting) {
             entry.markNotified();
             waitlistRepository.save(entry);
+            activity.record(of(ActivityName.WAITLIST_TOLD, entry));
             try {
                 notificationPort.notifyWaitlistOpen(entry.getClientId(), providerId, String.valueOf(entry.getId()));
             } catch (Exception e) {

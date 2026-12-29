@@ -1,6 +1,8 @@
 package ma.nobti.queue;
 
+import ma.nobti.queue.application.service.QueueActivity;
 import ma.nobti.queue.application.service.QueueApplicationService;
+import ma.nobti.queue.domain.model.LeaveReason;
 import ma.nobti.queue.domain.model.Queue;
 import ma.nobti.queue.domain.model.QueueMember;
 import ma.nobti.queue.domain.model.QueueMemberStatus;
@@ -12,6 +14,9 @@ import ma.nobti.queue.domain.port.service.QueueNotificationPort;
 import ma.nobti.queue.domain.port.service.QueueRepository;
 import ma.nobti.queue.domain.port.service.ServiceDurationEstimator;
 import ma.nobti.queue.infra.QueueScheduler;
+import ma.nobti.shared.domain.activity.ActivityEvent;
+import ma.nobti.shared.domain.activity.ActivityLog;
+import ma.nobti.shared.domain.activity.ActivityName;
 import ma.nobti.shared.domain.event.EventBus;
 import ma.nobti.shared.domain.exception.ErrorCode;
 import ma.nobti.shared.domain.exception.NotFoundException;
@@ -20,11 +25,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -32,6 +39,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.mockito.stubbing.Answer;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -42,6 +50,7 @@ class QueueApplicationServiceTest {
     @Mock ServiceDurationEstimator durationEstimator;
     @Mock QueueNotificationPort notificationPort;
     @Mock EventBus eventBus;
+    @Mock ActivityLog activity;
     @Mock BusinessHoursPort businessHoursPort;
     @Mock ma.nobti.queue.domain.port.service.ProviderQueuePolicyPort queuePolicy;
     @Mock QueueScheduler queueScheduler;
@@ -60,7 +69,8 @@ class QueueApplicationServiceTest {
                 .thenReturn(new ma.nobti.queue.domain.port.service.ProviderQueuePolicyPort.QueuePolicy(10, true, false));
         service = new QueueApplicationService(queueRepository, memberRepository,
                 durationEstimator, notificationPort, eventBus, businessHoursPort, queuePolicy, queueScheduler,
-                clientDisplayNamePort, serviceNamePort, queueWebSocketService, waitlistService);
+                clientDisplayNamePort, serviceNamePort, queueWebSocketService, waitlistService,
+                new QueueActivity(activity));
         providerId = UUID.randomUUID();
         clientId = UUID.randomUUID();
     }
@@ -329,5 +339,119 @@ class QueueApplicationServiceTest {
         service.changePriority(providerId, second.getId(), QueuePriority.URGENT);
 
         assertThat(second.getPosition()).isOne();
+    }
+
+    private List<ActivityEvent> recorded(ActivityName name) {
+        ArgumentCaptor<ActivityEvent> events = ArgumentCaptor.forClass(ActivityEvent.class);
+        verify(activity, atLeast(0)).record(events.capture());
+        return events.getAllValues().stream().filter(event -> event.name() == name).toList();
+    }
+
+    private Queue lockedQueue(UUID... clients) {
+        var queue = createQueue();
+        for (UUID client : clients) {
+            addMember(queue, client);
+        }
+        lenient().when(queueRepository.lockByProviderId(providerId)).thenReturn(Optional.of(queue));
+        return queue;
+    }
+
+    @Test
+    @DisplayName("Joining records what was promised")
+    void joiningIsRecorded() {
+        var queue = createQueue();
+        addMember(queue, UUID.randomUUID());
+        when(businessHoursPort.isOpenNow(providerId)).thenReturn(true);
+        when(queueRepository.lockOrCreate(providerId)).thenReturn(queue);
+        when(durationEstimator.getDefaultDuration()).thenReturn(Duration.ofMinutes(15));
+        when(queueRepository.save(any(Queue.class))).thenAnswer(withIds());
+        when(waitlistService.markConverted(providerId, clientId)).thenReturn(true);
+
+        var answer = service.joinQueue(providerId, clientId, null, null, null, 2);
+
+        ActivityEvent event = recorded(ActivityName.QUEUE_JOINED).getFirst();
+        assertThat(event.userId()).isEqualTo(clientId);
+        assertThat(event.visitId()).hasToString(answer.memberId());
+        assertThat(event.props()).containsEntry("ahead", 1).containsEntry("partySize", 2)
+                .containsEntry("fromWaitlist", true)
+                .containsEntry("promisedMin", answer.estimate().minMinutes())
+                .containsEntry("promisedMax", answer.estimate().maxMinutes());
+        assertThat(recorded(ActivityName.QUEUE_STATE)).singleElement()
+                .satisfies(state -> assertThat(state.props()).containsEntry("waiting", 2).containsEntry("serving", 0));
+    }
+
+    @Test
+    @DisplayName("Every way out of the queue has its own reason")
+    void reasonsForLeaving() {
+        UUID deleted = UUID.randomUUID();
+        UUID absent = UUID.randomUUID();
+        UUID forgotten = UUID.randomUUID();
+        var queue = lockedQueue(clientId, deleted, absent, forgotten);
+        UUID absentMember = queue.findMemberByClient(absent).orElseThrow().getId();
+
+        service.leaveQueue(providerId, clientId);
+        service.leaveQueue(providerId, deleted, LeaveReason.ACCOUNT_DELETED);
+        service.markNoShow(providerId, absentMember);
+        service.cancelMembersOlderThan(providerId, Instant.now().plusSeconds(1));
+
+        assertThat(recorded(ActivityName.QUEUE_ENDED_EARLY)).extracting(event -> event.props().get("reason"))
+                .containsExactly("LEFT", "ACCOUNT_DELETED", "NO_SHOW", "ABANDONED");
+    }
+
+    @Test
+    @DisplayName("Clients left in a closed queue were not forgotten")
+    void closedQueueIsAReasonOfItsOwn() {
+        lockedQueue(clientId);
+
+        service.closeQueue(providerId);
+        service.cancelMembersOlderThan(providerId, Instant.now().plusSeconds(1));
+
+        assertThat(recorded(ActivityName.QUEUE_CLOSED).getFirst().props()).containsEntry("waiting", 1);
+        assertThat(recorded(ActivityName.QUEUE_ENDED_EARLY).getFirst().props()).containsEntry("reason", "CLOSED");
+    }
+
+    @Test
+    @DisplayName("Next records the end of one visit and the start of the other")
+    void nextIsRecorded() {
+        lockedQueue(clientId, UUID.randomUUID());
+
+        service.advanceQueue(providerId);
+        service.advanceQueue(providerId);
+        service.advanceQueue(providerId);
+
+        assertThat(recorded(ActivityName.QUEUE_TURN_STARTED)).hasSize(2)
+                .allSatisfy(event -> assertThat(event.props()).containsKey("waitedMinutes"));
+        assertThat(recorded(ActivityName.QUEUE_COMPLETED)).extracting(event -> event.props().get("nextStarted"))
+                .containsExactly(true, false);
+        assertThat(recorded(ActivityName.QUEUE_STATE)).hasSize(3);
+    }
+
+    @Test
+    @DisplayName("Pausing twice is recorded once, and opening is not resuming")
+    void statusChangesAreRecorded() {
+        var queue = lockedQueue();
+        when(queueRepository.lockOrCreate(providerId)).thenReturn(queue);
+
+        service.pauseQueue(providerId);
+        service.pauseQueue(providerId);
+        service.resumeQueue(providerId);
+        service.closeQueue(providerId);
+        service.resumeQueue(providerId);
+
+        assertThat(recorded(ActivityName.QUEUE_PAUSED)).hasSize(1);
+        assertThat(recorded(ActivityName.QUEUE_RESUMED)).hasSize(1);
+        assertThat(recorded(ActivityName.QUEUE_OPENED)).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("A refused client is recorded although the change is rolled back")
+    void refusalIsRecordedAnyway() {
+        when(businessHoursPort.isOpenNow(providerId)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.joinQueue(providerId, clientId, null, null, null, 1))
+                .isInstanceOf(ValidationException.class);
+
+        verify(activity).recordAnyway(argThat(event -> event.name() == ActivityName.QUEUE_JOIN_REFUSED
+                && "OUTSIDE_HOURS".equals(event.props().get("reason"))));
     }
 }

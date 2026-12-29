@@ -38,6 +38,8 @@ public class UserDataPurgeAdapter implements UserDataPurgePort {
             "DELETE FROM account_link_events WHERE user_id = ?",
             "DELETE FROM user_consents WHERE user_id = ?",
             "DELETE FROM devices WHERE user_id = ?",
+            // The recorded events stay, but belong to nobody.
+            "DELETE FROM activity.subject WHERE user_id = ?",
             "DELETE FROM user_role WHERE user_id = ?",
             "DELETE FROM user_profile WHERE user_id = ?",
             "DELETE FROM user_view WHERE id = ?",

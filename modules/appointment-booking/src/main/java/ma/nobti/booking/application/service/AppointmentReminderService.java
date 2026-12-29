@@ -29,6 +29,7 @@ public class AppointmentReminderService {
 
     private final AppointmentRepository appointments;
     private final AppointmentAnnouncer announcer;
+    private final AppointmentActivity activity;
     private final Clock clock;
 
     @Transactional
@@ -44,6 +45,8 @@ public class AppointmentReminderService {
                 .toList();
         announcer.announce(Change.DAY_REMINDER, day);
         announcer.announce(Change.SOON_REMINDER, soon);
+        day.forEach(one -> activity.reminderSent(one, "DAY"));
+        soon.forEach(one -> activity.reminderSent(one, "SOON"));
         return day.size() + soon.size();
     }
 

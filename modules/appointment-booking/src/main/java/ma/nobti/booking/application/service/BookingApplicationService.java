@@ -1,6 +1,7 @@
 package ma.nobti.booking.application.service;
 
 import lombok.RequiredArgsConstructor;
+import ma.nobti.booking.application.service.AppointmentActivity.CancelledBy;
 import ma.nobti.booking.application.dto.*;
 import ma.nobti.booking.domain.event.AppointmentChangedEvent.Change;
 import ma.nobti.booking.domain.model.Appointment;
@@ -34,6 +35,7 @@ public class BookingApplicationService {
     private final AppointmentNamesPort names;
     private final BookingClientNamesPort clients;
     private final AppointmentAnnouncer announcer;
+    private final AppointmentActivity activity;
     private final Clock clock;
 
     /** A visit without a chosen service takes this long. Bookable times start at this interval. */
@@ -53,9 +55,13 @@ public class BookingApplicationService {
             slots = offered.stream()
                     .map(slot -> new AvailableSlotsResponse.TimeSlot(
                             slot.start().atZone(zone).toLocalTime(), slot.end().atZone(zone).toLocalTime(),
-                            slot.start().isAfter(clock.instant()) && isFree(slot, booked),
+                            isBookable(slot, booked),
                             slot.start(), slot.end()))
                     .toList();
+            if (!offered.isEmpty() && offered.getLast().start().isAfter(clock.instant())
+                    && offered.stream().noneMatch(slot -> isBookable(slot, booked))) {
+                activity.noFreeTime(pid, date, serviceId, offered.size());
+            }
         }
         return new AvailableSlotsResponse(date, dayNumber(date), zone.getId(), slots);
     }
@@ -70,13 +76,15 @@ public class BookingApplicationService {
             throw new ValidationException(ErrorCode.VALIDATION_ERROR, "Appointments are currently disabled for this provider");
         }
         LocalDate date = request.getStartTime().atZone(policy.zone()).toLocalDate();
-        Period slot = offeredTimes(providerId, date, policy.zone(), visitLength(providerId, serviceId)).stream()
+        List<Period> times = offeredTimes(providerId, date, policy.zone(), visitLength(providerId, serviceId));
+        Period slot = times.stream()
                 .filter(offered -> offered.start().equals(request.getStartTime()))
                 .findFirst()
                 .orElseThrow(() -> new ValidationException(ErrorCode.VALIDATION_ERROR,
                         "The provider does not offer this time"));
         // Two requests can both pass this; the database then refuses the second one, also with 409.
-        if (!isFree(slot, appointmentsDuring(providerId, List.of(slot)))) {
+        List<Appointment> booked = appointmentsDuring(providerId, times);
+        if (!isFree(slot, booked)) {
             throw new IllegalStateException("Time slot is already booked");
         }
 
@@ -86,6 +94,7 @@ public class BookingApplicationService {
         appointment.confirm();
         appointment = appointmentRepository.save(appointment);
         announcer.announce(Change.BOOKED, List.of(appointment));
+        activity.booked(appointment, times.stream().filter(time -> isBookable(time, booked)).count());
 
         return toResponses(List.of(appointment), Map.of()).getFirst();
     }
@@ -149,6 +158,10 @@ public class BookingApplicationService {
                 : appointmentRepository.findOccupying(providerId, times.getFirst().start(), times.getLast().end());
     }
 
+    private boolean isBookable(Period time, List<Appointment> booked) {
+        return time.start().isAfter(clock.instant()) && isFree(time, booked);
+    }
+
     private static boolean isFree(Period time, List<Appointment> booked) {
         return booked.stream().noneMatch(a ->
                 a.getStartTime().isBefore(time.end()) && a.getEndTime().isAfter(time.start()));
@@ -176,6 +189,7 @@ public class BookingApplicationService {
         appointment.cancel();
         appointmentRepository.save(appointment);
         announcer.announce(Change.CANCELLED_BY_CLIENT, List.of(appointment));
+        activity.cancelled(appointment, CancelledBy.CLIENT);
     }
 
     /** For the client; the business can cancel longer. */
@@ -194,6 +208,7 @@ public class BookingApplicationService {
         appointment.cancel();
         appointmentRepository.save(appointment);
         announcer.announce(Change.CANCELLED_BY_PROVIDER, List.of(appointment));
+        activity.cancelled(appointment, CancelledBy.BUSINESS);
     }
 
     @Transactional
@@ -202,6 +217,7 @@ public class BookingApplicationService {
         requireProviderOwns(appointment.getProviderId(), userId);
         appointment.confirm();
         appointmentRepository.save(appointment);
+        activity.confirmed(appointment);
     }
 
     @Transactional
@@ -210,6 +226,7 @@ public class BookingApplicationService {
         requireProviderOwns(appointment.getProviderId(), userId);
         appointment.complete();
         appointmentRepository.save(appointment);
+        activity.completed(appointment, false);
     }
 
     @Transactional
@@ -218,21 +235,24 @@ public class BookingApplicationService {
         requireProviderOwns(appointment.getProviderId(), userId);
         appointment.markNoShow();
         appointmentRepository.save(appointment);
+        activity.noShow(appointment, false);
     }
 
     /** Ignores the cancellation window: the client's account is being deleted. */
     @Transactional
     public void cancelUpcomingOfClient(UUID userId) {
-        announcer.announce(Change.CANCELLED_BY_CLIENT, cancelUpcoming(appointmentRepository.findByUserId(userId)));
+        announcer.announce(Change.CANCELLED_BY_CLIENT, cancelUpcoming(
+                appointmentRepository.findByUserId(userId), CancelledBy.ACCOUNT_DELETED));
     }
 
     @Transactional
     public void cancelUpcomingOfProvider(UUID providerId) {
         announcer.announce(Change.CANCELLED_BY_PROVIDER,
-                cancelUpcoming(appointmentRepository.findByProviderId(providerId)));
+                cancelUpcoming(
+                appointmentRepository.findByProviderId(providerId), CancelledBy.BUSINESS_CLOSED));
     }
 
-    private List<Appointment> cancelUpcoming(List<Appointment> appointments) {
+    private List<Appointment> cancelUpcoming(List<Appointment> appointments, CancelledBy by) {
         List<Appointment> upcoming = appointments.stream()
                 .filter(a -> a.getStatus() == AppointmentStatus.PENDING || a.getStatus() == AppointmentStatus.CONFIRMED)
                 .filter(a -> a.getStartTime().isAfter(clock.instant()))
@@ -240,6 +260,7 @@ public class BookingApplicationService {
         upcoming.forEach(a -> {
             a.cancel();
             appointmentRepository.save(a);
+            activity.cancelled(a, by);
         });
         return upcoming;
     }

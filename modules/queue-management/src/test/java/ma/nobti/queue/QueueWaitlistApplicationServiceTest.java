@@ -38,6 +38,7 @@ class QueueWaitlistApplicationServiceTest {
     @Mock QueueRepository queueRepository;
     @Mock QueueNotificationPort notificationPort;
     @Mock ProviderLookupPort providerLookupPort;
+    @Mock ma.nobti.shared.domain.activity.ActivityLog activity;
     @Mock ClientDisplayNamePort clientDisplayNamePort;
 
     private QueueWaitlistApplicationService service;
@@ -52,7 +53,7 @@ class QueueWaitlistApplicationServiceTest {
     void setUp() {
         service = new QueueWaitlistApplicationService(
                 waitlistRepository, queueRepository, notificationPort, providerLookupPort, clientDisplayNamePort,
-                businessHours, queuePolicy);
+                businessHours, queuePolicy, activity);
     }
 
     private QueueWaitlistEntry savedEntry(UUID forClient) {

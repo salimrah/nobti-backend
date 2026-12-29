@@ -5,6 +5,7 @@ plugins {
 
 dependencies {
     implementation(project(":account-statement"))
+    implementation(project(":activity-log"))
     implementation(project(":admin-operations"))
     implementation(project(":appointment-booking"))
     implementation(project(":employee-management"))
