@@ -31,7 +31,7 @@ public class ProviderSubscriptionAdapter implements ProviderSubscriptionPort {
     public int maxServices(UUID providerId) {
         return subscriptions.findByProviderId(providerId)
                 .map(ProviderSubscription::getMaxServices)
-                .orElse(1);
+                .orElse(SubscriptionTier.FREE.maxServices());
     }
 
     @Override

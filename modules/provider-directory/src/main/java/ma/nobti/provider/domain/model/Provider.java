@@ -107,8 +107,9 @@ public class Provider {
         this.updatedAt = Instant.now();
     }
 
+    /** Stops offering it. The service itself stays, because appointments and payments refer to it. */
     public void removeService(UUID serviceId) {
-        this.services.removeIf(s -> s.getId().equals(serviceId));
+        findService(serviceId).ifPresent(ProviderService::deactivate);
         this.updatedAt = Instant.now();
     }
 
