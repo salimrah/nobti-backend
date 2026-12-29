@@ -23,6 +23,12 @@ class ArchiveRegressionTest extends RegressionTestSupport {
     @Autowired ArchiveJob job;
     @MockitoBean ArchiveStore store;
 
+    /** Without the lock that keeps a second server from doing the same. */
+    private void night() {
+        jdbc.update("update shedlock set lock_until = now() - interval '1 day' where name = 'activity-archive'");
+        job.everyNight();
+    }
+
     private UUID event(String source, String age) {
         UUID id = UUID.randomUUID();
         jdbc.update("insert into activity.event (event_id, name, occurred_at, source, subject_id, session_id) values "
@@ -46,7 +52,7 @@ class ArchiveRegressionTest extends RegressionTestSupport {
         UUID server = event("server", "14 months");
         UUID oldServer = event("server", "25 months");
 
-        job.everyNight();
+        night();
 
         assertThat(hasPerson(oldApp)).isFalse();
         assertThat(hasPerson(server)).isTrue();
@@ -59,18 +65,18 @@ class ArchiveRegressionTest extends RegressionTestSupport {
     void aDayIsWrittenAgainOnlyWhenSomethingNewCame() {
         String file = fileOf(event("server", "3 days"));
         doThrow(new IllegalStateException("no storage")).when(store).put(any(), any());
-        job.everyNight();
+        night();
         org.mockito.Mockito.reset(store);
 
-        job.everyNight();
+        night();
         verify(store).put(eq(file), any());
         clearInvocations(store);
 
-        job.everyNight();
+        night();
         verify(store, never()).put(eq(file), any());
 
         event("server", "3 days");
-        job.everyNight();
+        night();
         verify(store, atLeastOnce()).put(contains(file), any());
     }
 
