@@ -13,9 +13,15 @@ import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.HttpMediaTypeException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice
@@ -154,6 +160,31 @@ public class GlobalExceptionHandler {
                 null
         );
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
+    }
+
+    /** A body that cannot be read, such as broken JSON or an unknown value, is the caller's mistake. */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorResponse> handleUnreadableBody(HttpMessageNotReadableException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(ErrorResponse.of("VALIDATION_ERROR", "The request body could not be read", null));
+    }
+
+    /**
+     * Requests that do not fit the endpoint: a wrong method or content type, a missing parameter or
+     * file, a file that is too large. Spring knows the right status (4xx); the generic handler would
+     * answer 500 and raise an alarm.
+     */
+    @ExceptionHandler({
+            HttpRequestMethodNotSupportedException.class,
+            HttpMediaTypeException.class,
+            ServletRequestBindingException.class,
+            MissingServletRequestPartException.class,
+            MaxUploadSizeExceededException.class})
+    public ResponseEntity<ErrorResponse> handleUnfittingRequest(Exception ex) {
+        org.springframework.web.ErrorResponse known = (org.springframework.web.ErrorResponse) ex;
+        return ResponseEntity.status(known.getStatusCode())
+                .headers(known.getHeaders())
+                .body(ErrorResponse.of("REQUEST_ERROR", known.getBody().getDetail(), null));
     }
 
     @ExceptionHandler(NoResourceFoundException.class)
