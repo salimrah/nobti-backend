@@ -19,19 +19,20 @@ public class ProviderServiceDurationAdapter implements ServiceDurationEstimator 
     @Override
     public Duration estimate(UUID providerId, String serviceId) {
         if (serviceId == null) return DEFAULT_DURATION;
+        UUID id;
         try {
-            UUID uuid = UUID.fromString(serviceId);
-            Object result = entityManager.createNativeQuery(
-                    "SELECT duration FROM provider_service WHERE id = ?")
-                    .setParameter(1, uuid)
-                    .getSingleResult();
-            if (result instanceof String s) {
-                return Duration.parse(s);
-            }
-            return DEFAULT_DURATION;
-        } catch (Exception e) {
-            return DEFAULT_DURATION;
+            id = UUID.fromString(serviceId);
+        } catch (IllegalArgumentException e) {
+            return DEFAULT_DURATION; // the id comes from the client, so it can be anything
         }
+        return entityManager.createQuery("SELECT s.duration FROM ProviderService s "
+                        + "WHERE s.id = :id AND s.provider.id = :providerId", Duration.class)
+                .setParameter("id", id)
+                .setParameter("providerId", providerId)
+                .getResultList().stream()
+                .filter(Duration::isPositive)
+                .findFirst()
+                .orElse(DEFAULT_DURATION);
     }
 
     @Override

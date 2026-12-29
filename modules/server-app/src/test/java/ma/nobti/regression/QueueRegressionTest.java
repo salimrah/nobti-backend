@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -135,6 +136,40 @@ class QueueRegressionTest extends RegressionTestSupport {
         String insights = created(call("GET", "/api/v1/providers/" + provider.id() + "/wait-insights",
                 provider.token(), null)).body();
         assertThat(insights).contains("\"totalDataPoints\":2", "\"averageWaitMinutes\":10.0");
+    }
+
+    @Test
+    void theWaitFollowsTheLengthOfTheChosenService() {
+        TestProvider provider = newProvider();
+        String hour = service(provider, "PT1H");
+        String quarter = service(provider, "PT15M");
+        String ofAnother = service(newProvider(), "PT2H");
+
+        created(join(provider, newUser(), hour));
+        TestUser second = newUser();
+        assertWait(created(join(provider, second, quarter)), 60);
+        assertWait(created(join(provider, newUser(), ofAnother)), 75);
+        assertWait(created(join(provider, newUser())), 105);
+
+        // The message tells the wait, not the place in the line.
+        eventually(() -> assertThat(jdbc.queryForList(
+                "select body from notification where user_id = ? and type = 'queue.estimated_wait'",
+                String.class, second.id())).containsExactly("Estimated wait: 60 min."));
+    }
+
+    private String service(TestProvider provider, String duration) {
+        return created(call("POST", "/api/v1/providers/self/services", provider.token(),
+                Map.of("name", "Cut", "duration", duration, "price", 50, "category", "Hair"))).text("id");
+    }
+
+    private Response join(TestProvider provider, TestUser client, String serviceId) {
+        return call("POST", "/api/v1/queues/providers/" + provider.id() + "/join?serviceId=" + serviceId,
+                client.token(), null);
+    }
+
+    /** The clock went on a little since the client joined. */
+    private static void assertWait(Response joined, int minutes) {
+        assertThat(joined.json().get("estimatedWaitMinutes").asInt()).isBetween(minutes - 1, minutes);
     }
 
     @Test

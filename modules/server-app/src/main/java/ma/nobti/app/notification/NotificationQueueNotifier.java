@@ -33,7 +33,9 @@ public class NotificationQueueNotifier implements QueueNotificationPort {
     public void notifyEstimatedWait(UUID clientId, UUID providerId, int estimatedWaitMinutes, String reference) {
         send(clientId, "queue.estimated_wait", 1,
                 "Queue update",
-                "Estimated wait: " + estimatedWaitMinutes + " min.",
+                estimatedWaitMinutes > 0
+                        ? "Estimated wait: " + estimatedWaitMinutes + " min."
+                        : "It's almost your turn.",
                 Map.of("type", "estimated_wait", "providerId", providerId.toString(),
                         "minutes", estimatedWaitMinutes),
                 "queue.wait:" + clientId + ":" + reference);

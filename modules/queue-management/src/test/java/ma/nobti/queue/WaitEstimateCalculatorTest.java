@@ -5,9 +5,19 @@ import ma.nobti.queue.application.service.WaitEstimateCalculator;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 class WaitEstimateCalculatorTest {
+
+    @Test
+    void minutesAreRoundedUpAndNeverNegative() {
+        Instant now = Instant.now();
+        assertThat(WaitEstimateCalculator.minutesUntil(now.plusSeconds(30 * 60))).isEqualTo(30);
+        assertThat(WaitEstimateCalculator.minutesUntil(now.plusSeconds(20))).isEqualTo(1);
+        assertThat(WaitEstimateCalculator.minutesUntil(now.minusSeconds(200))).isZero();
+    }
 
     @Test
     @DisplayName("No history yields a LOW-confidence, wide, non-negative range")

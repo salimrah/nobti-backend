@@ -403,7 +403,7 @@ public class QueueApplicationService {
         queue.getActiveMembers().stream()
                 .filter(m -> m.getStatus() == QueueMemberStatus.WAITING)
                 .forEach(m -> queueSchedulingPort.rescheduleTurnReminder(
-                        m.getClientId(), queue.getProviderId(), m.getPosition(), m.getEstimatedStartTime()));
+                        m.getClientId(), queue.getProviderId(), m.getEstimatedStartTime()));
     }
 
     private Map<UUID, String> clientNames(Collection<QueueMember> members) {
