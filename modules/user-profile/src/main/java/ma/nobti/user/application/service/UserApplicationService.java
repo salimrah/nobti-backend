@@ -116,10 +116,16 @@ public class UserApplicationService {
         );
     }
 
+    /** @param languages the Accept-Language of the phone; its messages are in that language from now on */
     @Transactional
-    public void saveFcmToken(UUID userId, FcmTokenRequest request) {
+    public void saveFcmToken(UUID userId, FcmTokenRequest request, String languages) {
         log.info("Saving FCM token for user: {}", userId);
         deviceCommandPort.registerDevice(userId, request.fcmToken(), request.platform());
+        userProfileRepository.findByUserId(userId).ifPresent(profile -> {
+            if (profile.chooseLanguage(languages)) {
+                userProfileRepository.save(profile);
+            }
+        });
     }
 
     @Transactional

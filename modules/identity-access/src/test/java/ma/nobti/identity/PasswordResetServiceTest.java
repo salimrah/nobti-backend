@@ -1,6 +1,5 @@
 package ma.nobti.identity;
 
-import ma.nobti.shared.domain.Brand;
 import ma.nobti.shared.domain.event.EventBus;
 import ma.nobti.identity.domain.service.EmailOwnershipService;
 import ma.nobti.identity.domain.model.CredentialPassword;
@@ -21,6 +20,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
 import java.util.Optional;
+import java.util.Locale;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -36,6 +36,7 @@ class PasswordResetServiceTest {
     @Mock PasswordHasher passwordHasher;
     @Mock PasswordPolicy passwordPolicy;
     @Mock EmailQueue emails;
+    @Mock EmailTexts emailTexts;
     @Mock AuditService auditService;
     @Mock HashService hashService;
     @Mock TokenPort tokens;
@@ -45,9 +46,11 @@ class PasswordResetServiceTest {
 
     @BeforeEach
     void setUp() {
+        lenient().when(emailTexts.get(anyString(), any(), any()))
+                .thenAnswer(call -> call.getArgument(0) + " " + call.getArgument(2));
         service = new PasswordResetService(users, credentialPasswords, verificationChallenges,
                 passwordHasher, passwordPolicy, emails, auditService, hashService, tokens,
-                new EmailOwnershipService(users, credentialPasswords, eventBus), new Brand("TestName", "example.com"));
+                new EmailOwnershipService(users, credentialPasswords, eventBus), emailTexts);
     }
 
     @Test
@@ -59,10 +62,10 @@ class PasswordResetServiceTest {
         when(hashService.hash(email)).thenReturn(emailHash);
         when(users.findByEmailHash(emailHash)).thenReturn(Optional.of(user));
 
-        service.requestReset(email);
+        service.requestReset(email, Locale.FRENCH);
 
         verify(verificationChallenges).save(any(VerificationChallenge.class));
-        verify(emails).add(eq(email), anyString(), anyString());
+        verify(emails).add(email, "reset.subject fr", "reset.body fr");
         verify(auditService).record(user.getId(), "PASSWORD_RESET_REQUESTED", null, null);
     }
 
@@ -73,7 +76,7 @@ class PasswordResetServiceTest {
         when(hashService.hash(email)).thenReturn("unknown-hash");
         when(users.findByEmailHash("unknown-hash")).thenReturn(Optional.empty());
 
-        service.requestReset(email);
+        service.requestReset(email, Locale.FRENCH);
 
         verify(verificationChallenges, never()).save(any());
         verify(emails, never()).add(anyString(), anyString(), anyString());

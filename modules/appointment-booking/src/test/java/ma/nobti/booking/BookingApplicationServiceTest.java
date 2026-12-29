@@ -8,16 +8,20 @@ import java.time.Clock;
 import ma.nobti.booking.application.dto.CreateAppointmentRequest;
 import ma.nobti.booking.application.dto.AvailableSlotsResponse;
 import ma.nobti.booking.application.service.BookingApplicationService;
+import ma.nobti.booking.domain.event.AppointmentCancelledByProviderEvent;
 import ma.nobti.booking.domain.model.Appointment;
 import ma.nobti.booking.domain.model.AppointmentStatus;
 import ma.nobti.booking.domain.model.AvailabilitySlot;
 import ma.nobti.booking.domain.port.AppointmentRepository;
 import ma.nobti.booking.domain.port.AvailabilitySlotRepository;
 import ma.nobti.payment.domain.port.ProviderLookupPort;
+import ma.nobti.shared.domain.event.EventBus;
+import ma.nobti.shared.domain.exception.ValidationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
@@ -48,6 +52,8 @@ class BookingApplicationServiceTest {
     @org.mockito.Mock ma.nobti.booking.domain.port.service.AppointmentNamesPort names;
     @org.mockito.Mock ma.nobti.booking.domain.port.service.BookingClientNamesPort clients;
 
+    @Mock EventBus eventBus;
+
     private BookingApplicationService service;
 
     private final UUID providerId = UUID.randomUUID();
@@ -59,7 +65,7 @@ class BookingApplicationServiceTest {
     void setUp() {
         org.mockito.Mockito.lenient().when(bookingPolicy.policy(org.mockito.ArgumentMatchers.any()))
                 .thenReturn(new ma.nobti.booking.domain.port.service.ProviderBookingPolicyPort.BookingPolicy(true, 0, PARIS));
-        service = new BookingApplicationService(appointmentRepository, availabilitySlotRepository, providerLookupPort, bookingPolicy, names, clients, Clock.systemUTC());
+        service = new BookingApplicationService(appointmentRepository, availabilitySlotRepository, providerLookupPort, bookingPolicy, names, clients, eventBus, Clock.systemUTC());
     }
 
     private Appointment appointment() {
@@ -121,6 +127,44 @@ class BookingApplicationServiceTest {
 
         assertThat(slot.isActive()).isTrue();
         verify(availabilitySlotRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("The business can cancel inside the cancellation window, and the client is told")
+    void cancelByProviderTellsTheClient() {
+        lenient().when(bookingPolicy.policy(providerId))
+                .thenReturn(new ma.nobti.booking.domain.port.service.ProviderBookingPolicyPort.BookingPolicy(true, 60, PARIS));
+        when(names.providerNames(java.util.Set.of(providerId))).thenReturn(java.util.Map.of(providerId, "Atlas"));
+        Appointment appointment = appointment();
+        UUID id = UUID.randomUUID();
+        when(appointmentRepository.findById(id)).thenReturn(Optional.of(appointment));
+        when(providerLookupPort.findProviderIdByUserId(ownerUserId)).thenReturn(Optional.of(providerId));
+
+        service.cancelByProvider(id, ownerUserId);
+
+        assertThat(appointment.getStatus()).isEqualTo(AppointmentStatus.CANCELLED);
+        var event = ArgumentCaptor.forClass(AppointmentCancelledByProviderEvent.class);
+        verify(eventBus).publish(event.capture());
+        assertThat(event.getValue().clientId()).isEqualTo(appointment.getUserId());
+        assertThat(event.getValue().providerName()).isEqualTo("Atlas");
+        assertThat(event.getValue().timeZone()).isEqualTo("Europe/Paris");
+    }
+
+    @Test
+    @DisplayName("A foreign business cannot cancel, and an appointment that is over stays as it is")
+    void cancelByProviderIsRefused() {
+        UUID id = UUID.randomUUID();
+        when(providerLookupPort.findProviderIdByUserId(otherUserId)).thenReturn(Optional.of(otherProviderId));
+        when(providerLookupPort.findProviderIdByUserId(ownerUserId)).thenReturn(Optional.of(providerId));
+        when(appointmentRepository.findById(id)).thenReturn(Optional.of(appointment()));
+        assertThatThrownBy(() -> service.cancelByProvider(id, otherUserId)).isInstanceOf(AccessDeniedException.class);
+
+        when(appointmentRepository.findById(id)).thenReturn(Optional.of(new Appointment(UUID.randomUUID(), providerId,
+                null, Instant.now().minusSeconds(7200), Instant.now().minusSeconds(3600), null)));
+        assertThatThrownBy(() -> service.cancelByProvider(id, ownerUserId)).isInstanceOf(ValidationException.class);
+
+        verify(appointmentRepository, never()).save(any());
+        verify(eventBus, never()).publish(any());
     }
 
     @Test

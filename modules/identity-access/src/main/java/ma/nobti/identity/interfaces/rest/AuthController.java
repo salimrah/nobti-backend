@@ -54,13 +54,13 @@ public class AuthController {
     }
 
     @PostMapping("/signup")
-    public ResponseEntity<SignupResponse> signup(@Valid @RequestBody SignupRequest req) {
+    public ResponseEntity<SignupResponse> signup(@Valid @RequestBody SignupRequest req, Locale locale) {
         // Every request sends an email to the address.
         if (!rateLimiter.tryConsume("rl:signup:" + req.email().trim().toLowerCase(java.util.Locale.ROOT), 1)) {
             throw new TooManyRequestsException("Too many requests. Try again later.");
         }
         var result = signupService.signup(
-                new SignupService.SignupData(req.email(), req.password(), req.firstName(), req.lastName()));
+                new SignupService.SignupData(req.email(), req.password(), req.firstName(), req.lastName()), locale);
         return ResponseEntity.created(URI.create("/auth/session"))
                 .body(new SignupResponse(result.userId(), result.email(), result.emailVerified()));
     }
@@ -87,11 +87,11 @@ public class AuthController {
     }
 
     @PostMapping("/forgot-password")
-    public ResponseEntity<Void> forgotPassword(@Valid @RequestBody ForgotPasswordRequest req) {
+    public ResponseEntity<Void> forgotPassword(@Valid @RequestBody ForgotPasswordRequest req, Locale locale) {
         if (!rateLimiter.tryConsume("rl:forgot:pw:" + req.email().toLowerCase(java.util.Locale.ROOT), 1)) {
             throw new TooManyRequestsException("Too many requests. Try again later.");
         }
-        passwordResetService.requestReset(req.email());
+        passwordResetService.requestReset(req.email(), locale);
         return ResponseEntity.accepted().build();
     }
 
@@ -108,11 +108,11 @@ public class AuthController {
     }
 
     @PostMapping("/resend-verification")
-    public ResponseEntity<Void> resendVerification(@Valid @RequestBody ResendVerificationRequest req) {
+    public ResponseEntity<Void> resendVerification(@Valid @RequestBody ResendVerificationRequest req, Locale locale) {
         if (!rateLimiter.tryConsume("rl:resend:verify:" + req.email().toLowerCase(java.util.Locale.ROOT), 1)) {
             throw new TooManyRequestsException("Too many requests. Try again later.");
         }
-        signupService.resendVerification(req.email());
+        signupService.resendVerification(req.email(), locale);
         return ResponseEntity.accepted().build();
     }
 

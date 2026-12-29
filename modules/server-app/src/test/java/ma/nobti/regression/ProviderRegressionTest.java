@@ -232,6 +232,65 @@ class ProviderRegressionTest extends RegressionTestSupport {
     }
 
     @Test
+    void theBusinessCancelsAndTheClientIsToldInTheirLanguage() {
+        TestProvider provider = newProvider();
+        UUID service = newService(provider, 50);
+        LocalDate date = LocalDate.now(ZoneOffset.UTC).plusDays(5);
+        created(call("PUT", "/api/v1/providers/self", provider.token(),
+                Map.of("name", "Atlas", "category", "Hair", "timeZone", "Asia/Tokyo")));
+        created(call("POST", "/api/v1/providers/self/availability", provider.token(),
+                Map.of("specificDate", date.toString(), "startTime", "09:00", "endTime", "10:00")));
+        TestUser client = newUser();
+        created(call("POST", "/api/v1/users/me/device", client.token(),
+                Map.of("fcmToken", "phone-" + client.id(), "platform", "ios"),
+                "Content-Type", "application/json", "Accept-Language", "fr-FR,fr;q=0.9"));
+        Instant start = date.atTime(0, 0).toInstant(ZoneOffset.UTC);
+        String id = created(book(provider, client, service, start, Duration.ofMinutes(30))).text("id");
+
+        String cancel = "/api/v1/providers/self/appointments/" + id + "/cancel";
+        assertThat(call("PUT", cancel, client.token(), null).status()).isEqualTo(403);
+        assertThat(call("PUT", cancel, newProvider().token(), null).status()).isEqualTo(403);
+        created(call("PUT", cancel, provider.token(), null));
+        assertThat(call("PUT", cancel, provider.token(), null).status()).as("only once").isEqualTo(409);
+
+        String day = date.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        eventually(() -> assertThat(jdbc.queryForList(
+                "select title || ' | ' || body from notification where user_id = ? and type = 'appointment.cancelled'",
+                String.class, client.id()))
+                .containsExactly("Rendez-vous annulé | Atlas a annulé votre rendez-vous du " + day + " à 09:00."));
+        created(book(provider, service, start, Duration.ofMinutes(30)));
+    }
+
+    @Test
+    void everyMessageHasAllFourLanguages() {
+        assertThat(jdbc.queryForList("select template_key from notification_template where active "
+                + "and locale in ('en', 'fr', 'es', 'ar') and template_key !~ '^(test|versioned)' "
+                + "group by template_key having count(distinct locale) < 4", String.class)).isEmpty();
+    }
+
+    @Test
+    void aServiceIsChangedOnlyByItsBusiness() {
+        TestProvider provider = newProvider();
+        UUID service = newService(provider, 50);
+        String path = "/api/v1/providers/self/services/" + service;
+        Map<String, Object> change = Map.of("name", "Long cut", "duration", "PT45M", "price", 80);
+
+        assertThat(call("PUT", path, newProvider().token(), change).status()).isEqualTo(404);
+        Response changed = created(call("PUT", path, provider.token(), change));
+
+        assertThat(changed.text("id")).isEqualTo(service.toString());
+        var seen = created(call("GET", "/api/v1/providers/" + provider.id() + "/services", newUser().token(), null))
+                .json().get(0);
+        assertThat(seen.get("name").asText()).isEqualTo("Long cut");
+        assertThat(seen.get("duration").asText()).isEqualTo("PT45M");
+        assertThat(seen.get("price").asInt()).isEqualTo(80);
+        assertThat(seen.get("category").asText()).isEqualTo("Hair");
+
+        created(call("DELETE", path, provider.token(), null));
+        assertThat(call("PUT", path, provider.token(), change).status()).as("removed").isEqualTo(404);
+    }
+
+    @Test
     void aFreeBusinessOffersTenServices() {
         TestProvider provider = newProvider();
         for (int i = 0; i < 10; i++) {

@@ -1,5 +1,6 @@
 package ma.nobti.app.events;
 
+import ma.nobti.booking.domain.event.AppointmentCancelledByProviderEvent;
 import ma.nobti.identity.infrastructure.email.EmailTaskHandler;
 import ma.nobti.provider.domain.event.ProviderCreatedEvent;
 import ma.nobti.provider.domain.event.ProviderRatedEvent;
@@ -32,6 +33,7 @@ class EventTaskPayloadTest {
                 new ClientLeftQueueEvent(ID, ID, ID),
                 new ClientServiceCompletedEvent(ID, ID, ID, "service"),
                 new QueueAdvancedEvent(ID, ID),
+                new AppointmentCancelledByProviderEvent(ID, ID, ID, "Name", Instant.now(), "Africa/Casablanca"),
                 new ProviderCreatedEvent(ID, ID),
                 new ProviderUpdatedEvent(ID),
                 new ProviderStatusChangedEvent(ID, ID, ProviderStatus.PENDING, ProviderStatus.ACTIVE),

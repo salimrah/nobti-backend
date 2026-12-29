@@ -13,6 +13,7 @@ import ma.nobti.notification.domain.port.NotificationEventRepository;
 import ma.nobti.notification.domain.port.NotificationPort;
 import ma.nobti.notification.domain.port.NotificationPreferencePort;
 import ma.nobti.notification.domain.port.NotificationPreferencePort.QuietHours;
+import ma.nobti.notification.domain.port.NotificationRecipientPort;
 import ma.nobti.notification.domain.port.NotificationRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -48,6 +49,7 @@ class NotificationApplicationServiceTest {
     @Mock NotificationPreferencePort preferences;
     @Mock NotificationDigestEntryRepository digestEntries;
     @Mock NotificationTemplateRenderer renderer;
+    @Mock NotificationRecipientPort recipients;
 
     private NotificationApplicationService service;
     private final UUID userId = UUID.randomUUID();
@@ -55,7 +57,7 @@ class NotificationApplicationServiceTest {
     @BeforeEach
     void setUp() {
         service = new NotificationApplicationService(
-                notifications, deliveries, events, preferences, renderer, digestEntries);
+                notifications, deliveries, events, preferences, renderer, digestEntries, recipients);
         lenient().when(renderer.render(any(), any(), any(), any(), any())).thenAnswer(invocation ->
                 new NotificationTemplateRenderer.Rendered(
                         invocation.getArgument(3), invocation.getArgument(4), null, null));
@@ -76,6 +78,16 @@ class NotificationApplicationServiceTest {
         return new NotificationPort.Command(
                 userId, "test.event", category, 1,
                 "Title", "Body", Map.of("k", "v"), "dedupe-key", "en", channels, null, null);
+    }
+
+    @Test
+    void writesInTheLanguageOfTheReader() {
+        when(recipients.language(userId)).thenReturn(java.util.Optional.of("ar"));
+
+        service.send(new NotificationPort.Command(userId, "test.event", NotificationPort.Category.TRANSACTIONAL, 1,
+                "Title", "Body", Map.of(), null, null, Set.of(NotificationPort.Channel.PUSH), null, null));
+
+        verify(renderer).render("test.event", "ar", Map.of(), "Title", "Body");
     }
 
     @Test

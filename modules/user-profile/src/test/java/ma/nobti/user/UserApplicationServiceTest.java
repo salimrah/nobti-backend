@@ -142,9 +142,25 @@ class UserApplicationServiceTest {
     void saveFcmToken() {
         var request = new FcmTokenRequest("fcm-token-123", "ios");
 
-        service.saveFcmToken(userId, request);
+        service.saveFcmToken(userId, request, null);
 
         verify(deviceCommandPort).registerDevice(userId, "fcm-token-123", "ios");
+    }
+
+    @Test
+    @DisplayName("Save FCM token — messages follow the language of the phone")
+    void saveFcmToken_takesTheLanguage() {
+        var profile = new UserProfile(userId, "Sara", null);
+        when(userProfileRepository.findByUserId(userId)).thenReturn(Optional.of(profile));
+
+        service.saveFcmToken(userId, new FcmTokenRequest("t", "ios"), "de, ar-MA;q=0.9, fr;q=0.8");
+
+        assertThat(profile.getPreferredLanguage()).isEqualTo("ar");
+        verify(userProfileRepository).save(profile);
+        assertThat(profile.chooseLanguage("ar")).isFalse();
+        assertThat(profile.chooseLanguage("de")).isFalse();
+        assertThat(profile.chooseLanguage("not a language!;q=x")).isFalse();
+        assertThat(profile.getPreferredLanguage()).isEqualTo("ar");
     }
 
     @Test
