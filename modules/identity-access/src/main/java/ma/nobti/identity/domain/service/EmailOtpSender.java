@@ -1,6 +1,5 @@
 package ma.nobti.identity.domain.service;
 
-import ma.nobti.shared.domain.Brand;
 import lombok.RequiredArgsConstructor;
 import ma.nobti.identity.domain.model.OtpChannel;
 import ma.nobti.shared.DomainService;
@@ -17,7 +16,7 @@ public class EmailOtpSender implements OtpSender {
     private static final Logger log = LoggerFactory.getLogger(EmailOtpSender.class);
     private final EmailSender emailSender;
     private final OtpTemplateEngine otpTemplateEngine;
-    private final Brand brand;
+    private final EmailTexts emailTexts;
 
     @Override
     public OtpChannel channel() {
@@ -28,6 +27,6 @@ public class EmailOtpSender implements OtpSender {
     public void sendOtp(String destination, String code, Locale locale) {
         Map<String, Object> variables = Map.of("code", code);
         String body = otpTemplateEngine.render("otp-email", variables, locale);
-        emailSender.send(destination, "Your " + brand.name() + " verification code", body);
+        emailSender.send(destination, emailTexts.get("otp.subject", Map.of(), locale), body);
     }
 }

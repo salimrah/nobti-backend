@@ -10,6 +10,7 @@ import ma.nobti.user.application.dto.UpdateProfileRequest;
 import ma.nobti.user.application.dto.UserDataExportResponse;
 import ma.nobti.user.application.dto.UserResponse;
 import ma.nobti.user.application.service.UserApplicationService;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -47,8 +48,9 @@ public class UserController {
     @PostMapping("/me/device")
     public ResponseEntity<Void> saveFcmToken(
             @AuthenticationPrincipal UserPrincipal user,
+            @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false) String languages,
             @Valid @RequestBody FcmTokenRequest request) {
-        userService.saveFcmToken(user.id(), request);
+        userService.saveFcmToken(user.id(), request, languages);
         return ResponseEntity.ok().build();
     }
 

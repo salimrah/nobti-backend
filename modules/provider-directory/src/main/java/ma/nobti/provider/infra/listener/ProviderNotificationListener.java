@@ -48,7 +48,8 @@ public class ProviderNotificationListener implements EventTaskHandler<ProviderSt
 
         notifications.send(new NotificationPort.Command(
                 event.userId(),
-                "provider.status_changed",
+                // The type also chooses the text in notification_template.
+                event.newStatus() == ProviderStatus.ACTIVE ? "provider.approved" : "provider.rejected",
                 NotificationPort.Category.TRANSACTIONAL,
                 2,
                 title,

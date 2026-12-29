@@ -1,6 +1,5 @@
 package ma.nobti.identity.domain.service;
 
-import ma.nobti.shared.domain.Brand;
 import lombok.RequiredArgsConstructor;
 import ma.nobti.identity.domain.model.*;
 import ma.nobti.identity.domain.port.UserProfileProvisioningPort;
@@ -20,6 +19,7 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 
 @DomainService
@@ -40,10 +40,10 @@ public class SignupService {
     private final HashService hashService;
     private final UserRolePort userRolePort;
     private final EmailOwnershipService emailOwnership;
-    private final Brand brand;
+    private final EmailTexts emailTexts;
 
     @Transactional
-    public SignupResult signup(SignupData data) {
+    public SignupResult signup(SignupData data, Locale locale) {
         passwordPolicy.validate(data.password());
 
         String emailNorm = data.email().trim().toLowerCase(Locale.ROOT);
@@ -54,7 +54,7 @@ public class SignupService {
 
         if (users.findByEmailHash(emailHash).isPresent()) {
             // Only the owner of the address may learn that it has an account.
-            sendAccountExistsEmail(emailNorm);
+            sendEmail(emailNorm, "exists", Map.of(), locale);
             return new SignupResult(UUID.randomUUID(), emailNorm, false);
         }
 
@@ -86,8 +86,7 @@ public class SignupService {
                 .expiresAt(Instant.now().plusSeconds(86400))
                 .build());
 
-        String firstNameForEmail = data.firstName() != null ? data.firstName() : "User";
-        sendVerificationEmail(emailNorm, firstNameForEmail, verificationCode);
+        sendEmail(emailNorm, "verify", Map.of("code", verificationCode), locale);
 
         auditService.record(user.getId(), "SIGNUP", null, null);
         eventBus.publish(new UserSignedUpEvent(user.getId().toString(), emailNorm, user.getPhone(), user.getStatus(), user.getOnboardingStatus()));
@@ -125,7 +124,7 @@ public class SignupService {
     }
 
     @Transactional
-    public void resendVerification(String email) {
+    public void resendVerification(String email, Locale locale) {
         String emailNorm = email.trim().toLowerCase(Locale.ROOT);
         String emailHash = hashService.hash(emailNorm);
 
@@ -144,7 +143,7 @@ public class SignupService {
                 .expiresAt(Instant.now().plusSeconds(86400))
                 .build());
 
-        sendVerificationEmail(emailNorm, null, verificationCode);
+        sendEmail(emailNorm, "verify", Map.of("code", verificationCode), locale);
     }
 
     private String generateVerificationCode() {
@@ -153,32 +152,9 @@ public class SignupService {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes).substring(0, 32);
     }
 
-    private void sendVerificationEmail(String email, String firstName, String code) {
-        String name = firstName != null ? firstName : "User";
-        String subject = "Verify your " + brand.name() + " account";
-        String body = """
-                Hi %s,
-
-                Your verification code is: %s
-
-                This code expires in 24 hours.
-
-                If you didn't create a %s account, please ignore this email.
-                """.formatted(name, code, brand.name());
-
-        emails.add(email, subject, body);
-    }
-
-    private void sendAccountExistsEmail(String email) {
-        emails.add(email, "You already have a " + brand.name() + " account", """
-                Hi,
-
-                Someone tried to create a %s account with this email address, but there already is one.
-
-                If it was you, log in instead. You can choose a new password with "Forgot password".
-
-                If it was not you, you can ignore this email.
-                """.formatted(brand.name()));
+    private void sendEmail(String email, String text, Map<String, Object> variables, Locale locale) {
+        emails.add(email, emailTexts.get(text + ".subject", variables, locale),
+                emailTexts.get(text + ".body", variables, locale));
     }
 
     public record SignupData(String email, String password, String firstName, String lastName) {}

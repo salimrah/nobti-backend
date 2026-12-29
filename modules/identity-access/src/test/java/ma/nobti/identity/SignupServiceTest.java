@@ -1,6 +1,5 @@
 package ma.nobti.identity;
 
-import ma.nobti.shared.domain.Brand;
 import ma.nobti.identity.domain.service.EmailOwnershipService;
 import ma.nobti.identity.domain.model.User;
 import ma.nobti.identity.domain.model.CredentialPassword;
@@ -27,6 +26,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
 import java.util.Optional;
+import java.util.Locale;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -43,6 +43,7 @@ class SignupServiceTest {
     @Mock PasswordPolicy passwordPolicy;
     @Mock VerificationChallengeRepository verificationChallenges;
     @Mock EmailQueue emails;
+    @Mock EmailTexts emailTexts;
     @Mock AuditService auditService;
     @Mock EventBus eventBus;
     @Mock UserProfileProvisioningPort userProfileProvisioning;
@@ -53,10 +54,12 @@ class SignupServiceTest {
 
     @BeforeEach
     void setUp() {
+        lenient().when(emailTexts.get(anyString(), any(), any()))
+                .thenAnswer(call -> call.getArgument(0) + " " + call.getArgument(2));
         service = new SignupService(users, credentialPasswords, passwordHasher, passwordPolicy,
                 verificationChallenges, emails, auditService, eventBus,
                 userProfileProvisioning, hashService, userRolePort,
-                new EmailOwnershipService(users, credentialPasswords, eventBus), new Brand("TestName", "example.com"));
+                new EmailOwnershipService(users, credentialPasswords, eventBus), emailTexts);
     }
 
     @Test
@@ -70,7 +73,7 @@ class SignupServiceTest {
         when(users.save(any())).thenReturn(user);
         when(passwordHasher.hash(any())).thenReturn("hashed-pw");
 
-        var result = service.signup(data);
+        var result = service.signup(data, Locale.FRENCH);
 
         assertThat(result.email()).isEqualTo("test@example.com");
         assertThat(result.userId()).isEqualTo(user.getId());
@@ -79,7 +82,7 @@ class SignupServiceTest {
         verify(userRolePort).assignRole(user.getId(), "USER");
         verify(credentialPasswords).save(any(CredentialPassword.class));
         verify(verificationChallenges).save(any(VerificationChallenge.class));
-        verify(emails).add(eq("test@example.com"), anyString(), anyString());
+        verify(emails).add("test@example.com", "verify.subject fr", "verify.body fr");
         verify(eventBus).publish(any(UserSignedUpEvent.class));
     }
 
@@ -91,13 +94,13 @@ class SignupServiceTest {
         when(hashService.hash("taken@example.com")).thenReturn(emailHash);
         when(users.findByEmailHash(emailHash)).thenReturn(Optional.of(mock(User.class)));
 
-        var result = service.signup(data);
+        var result = service.signup(data, Locale.FRENCH);
 
         assertThat(result.userId()).isNotNull();
         assertThat(result.email()).isEqualTo("taken@example.com");
         assertThat(result.emailVerified()).isFalse();
         verify(passwordHasher).hash("Str0ng!Pass");
-        verify(emails).add(eq("taken@example.com"), eq("You already have a TestName account"), anyString());
+        verify(emails).add(eq("taken@example.com"), eq("exists.subject fr"), eq("exists.body fr"));
         verify(users, never()).save(any());
     }
 
@@ -112,7 +115,7 @@ class SignupServiceTest {
         when(users.save(any())).thenReturn(user);
         when(passwordHasher.hash(any())).thenReturn("hashed-pw");
 
-        service.signup(data);
+        service.signup(data, Locale.FRENCH);
 
         verify(userProfileProvisioning).createProfile(user.getId(), null, null, null);
         verify(userRolePort).assignRole(user.getId(), "USER");
@@ -181,10 +184,10 @@ class SignupServiceTest {
         when(hashService.hash(email)).thenReturn(emailHash);
         when(users.findByEmailHash(emailHash)).thenReturn(Optional.of(user));
 
-        service.resendVerification(email);
+        service.resendVerification(email, Locale.FRENCH);
 
         verify(verificationChallenges).save(any(VerificationChallenge.class));
-        verify(emails).add(eq(email), anyString(), anyString());
+        verify(emails).add(email, "verify.subject fr", "verify.body fr");
     }
 
     @Test
@@ -194,7 +197,7 @@ class SignupServiceTest {
         when(hashService.hash("test@example.com")).thenReturn("hash");
         when(users.findByEmailHash("hash")).thenReturn(Optional.of(user));
 
-        service.resendVerification("test@example.com");
+        service.resendVerification("test@example.com", Locale.FRENCH);
 
         verify(verificationChallenges, never()).save(any());
         verify(emails, never()).add(anyString(), anyString(), anyString());

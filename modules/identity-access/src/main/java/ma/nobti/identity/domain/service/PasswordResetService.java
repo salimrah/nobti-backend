@@ -1,6 +1,5 @@
 package ma.nobti.identity.domain.service;
 
-import ma.nobti.shared.domain.Brand;
 import ma.nobti.shared.domain.model.UserStatus;
 import lombok.RequiredArgsConstructor;
 import ma.nobti.identity.domain.model.User;
@@ -16,6 +15,7 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Locale;
+import java.util.Map;
 
 @org.springframework.stereotype.Service
 @RequiredArgsConstructor
@@ -33,10 +33,10 @@ public class PasswordResetService {
     private final HashService hashService;
     private final TokenPort tokens;
     private final EmailOwnershipService emailOwnership;
-    private final Brand brand;
+    private final EmailTexts emailTexts;
 
     @Transactional
-    public void requestReset(String email) {
+    public void requestReset(String email, Locale locale) {
         String emailNorm = email.trim().toLowerCase(Locale.ROOT);
         String emailHash = hashService.hash(emailNorm);
 
@@ -54,7 +54,9 @@ public class PasswordResetService {
                 .expiresAt(Instant.now().plusSeconds(3600))
                 .build());
 
-        sendResetEmail(emailNorm, token);
+        Map<String, Object> variables = Map.of("code", token);
+        emails.add(emailNorm, emailTexts.get("reset.subject", variables, locale),
+                emailTexts.get("reset.body", variables, locale));
 
         auditService.record(user.getId(), "PASSWORD_RESET_REQUESTED", null, null);
     }
@@ -96,22 +98,5 @@ public class PasswordResetService {
         byte[] bytes = new byte[32];
         SECURE_RANDOM.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-    }
-
-    private void sendResetEmail(String email, String token) {
-        String subject = "Reset your " + brand.name() + " password";
-        String body = """
-                You requested a password reset.
-
-                Use the following code in the app to reset your password:
-
-                %s
-
-                This code expires in 1 hour.
-
-                If you didn't request this, please ignore this email.
-                """.formatted(token);
-
-        emails.add(email, subject, body);
     }
 }

@@ -15,6 +15,7 @@ import ma.nobti.notification.domain.port.NotificationDigestEntryRepository;
 import ma.nobti.notification.domain.port.NotificationEventRepository;
 import ma.nobti.notification.domain.port.NotificationPort;
 import ma.nobti.notification.domain.port.NotificationPreferencePort;
+import ma.nobti.notification.domain.port.NotificationRecipientPort;
 import ma.nobti.notification.domain.port.NotificationRepository;
 import ma.nobti.shared.application.dto.PagedResponse;
 import org.springframework.data.domain.Page;
@@ -46,6 +47,7 @@ public class NotificationApplicationService implements NotificationPort {
     private final NotificationPreferencePort preferences;
     private final NotificationTemplateRenderer renderer;
     private final NotificationDigestEntryRepository digestEntries;
+    private final NotificationRecipientPort recipients;
 
     /**
      * Runs in its own transaction: feature modules call this from {@code AFTER_COMMIT} listeners,
@@ -64,8 +66,10 @@ public class NotificationApplicationService implements NotificationPort {
         NotificationCategory category = command.category() == null
                 ? NotificationCategory.TRANSACTIONAL
                 : NotificationCategory.valueOf(command.category().name());
+        String locale = command.locale() != null ? command.locale()
+                : recipients.language(command.userId()).orElse(null);
         NotificationTemplateRenderer.Rendered rendered = renderer.render(
-                command.type(), command.locale(), command.data(), command.title(), command.body());
+                command.type(), locale, command.data(), command.title(), command.body());
         Notification notification = Notification.create(
                 command.userId(),
                 command.type(),
@@ -75,7 +79,7 @@ public class NotificationApplicationService implements NotificationPort {
                 rendered.body(),
                 command.data(),
                 command.dedupeKey(),
-                command.locale());
+                locale);
         notification.setTemplateKey(rendered.templateKey());
         notification.setTemplateVersion(rendered.templateVersion());
         notification = notifications.saveNotification(notification);
