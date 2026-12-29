@@ -28,6 +28,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class LoyaltyApplicationServiceTest {
 
+    @Mock ma.nobti.shared.domain.activity.ActivityLog activity;
     @Mock LoyaltyPointsRepository pointsRepository;
     @Mock LoyaltyPointsTransactionRepository txnRepository;
     @Mock LoyaltyRewardRepository rewardRepository;
@@ -42,7 +43,8 @@ class LoyaltyApplicationServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new LoyaltyApplicationService(pointsRepository, txnRepository, rewardRepository, redemptionRepository, providerLookupPort);
+        service = new LoyaltyApplicationService(pointsRepository, txnRepository, rewardRepository, redemptionRepository, providerLookupPort,
+                activity);
     }
 
     @Test

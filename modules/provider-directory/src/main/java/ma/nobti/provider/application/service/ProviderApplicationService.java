@@ -36,6 +36,9 @@ import ma.nobti.shared.domain.exception.BusinessException;
 import ma.nobti.shared.domain.exception.ErrorCode;
 import ma.nobti.provider.domain.port.ProviderSearchPort;
 import ma.nobti.provider.domain.port.ProviderSubscriptionPort;
+import ma.nobti.shared.domain.activity.ActivityEvent;
+import ma.nobti.shared.domain.activity.ActivityLog;
+import ma.nobti.shared.domain.activity.ActivityName;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.Caching;
@@ -68,6 +71,7 @@ public class ProviderApplicationService {
     private final BusinessHoursRepository businessHoursRepository;
     private final ProviderSettingsRepository settingsRepository;
     private final EventBus eventBus;
+    private final ActivityLog activity;
     private final Clock clock;
 
     public ProviderApplicationService(
@@ -81,6 +85,7 @@ public class ProviderApplicationService {
             BusinessHoursRepository businessHoursRepository,
             ProviderSettingsRepository settingsRepository,
             EventBus eventBus,
+            ActivityLog activity,
             Clock clock) {
         this.providerRepository = providerRepository;
         this.ratingRepository = ratingRepository;
@@ -92,6 +97,7 @@ public class ProviderApplicationService {
         this.businessHoursRepository = businessHoursRepository;
         this.settingsRepository = settingsRepository;
         this.eventBus = eventBus;
+        this.activity = activity;
         this.clock = clock;
     }
 
@@ -114,6 +120,8 @@ public class ProviderApplicationService {
         subscriptionPort.createFree(saved.getId());
         provisioningPort.onProviderCreated(saved.getUserId(), request.firstName(), request.lastName());
         eventBus.publish(new ProviderCreatedEvent(saved.getId(), saved.getUserId()));
+        activity.record(ActivityEvent.of(ActivityName.BUSINESS_REGISTERED, saved.getId(), null, null)
+                .with("category", saved.getCategory()));
         log.info("Provider created: {} for user: {}", saved.getId(), userId);
         return toResponse(saved);
     }
@@ -194,6 +202,9 @@ public class ProviderApplicationService {
 
         // The newest is last. Its name does not find it, because two services can have the same one.
         var service = saved.getActiveServices().getLast();
+        activity.record(ActivityEvent.of(ActivityName.SERVICE_ADDED, saved.getId(), null, null)
+                .with("serviceId", service.getId()).with("price", service.getPrice())
+                .with("minutes", minutes(service)));
 
         return new ProviderServiceResponse(
                 service.getId(),
@@ -203,6 +214,10 @@ public class ProviderApplicationService {
                 service.getCategory(),
                 service.isActive()
         );
+    }
+
+    private static Long minutes(ProviderService service) {
+        return service.getDuration() == null ? null : service.getDuration().toMinutes();
     }
 
     /** Appointments that are booked already keep their length. */
@@ -217,7 +232,10 @@ public class ProviderApplicationService {
                 .filter(ProviderService::isActive)
                 .orElseThrow(() -> new NotFoundException(ErrorCode.PROVIDER_SERVICE_NOT_FOUND, "Service not found"));
 
+        ActivityEvent change = ActivityEvent.of(ActivityName.SERVICE_CHANGED, provider.getId(), null, null)
+                .with("serviceId", serviceId).with("oldPrice", service.getPrice()).with("oldMinutes", minutes(service));
         service.update(request.name(), request.duration(), request.price());
+        activity.record(change.with("price", service.getPrice()).with("minutes", minutes(service)));
         if (request.category() != null) {
             service.setCategory(request.category());
         }
@@ -254,6 +272,7 @@ public class ProviderApplicationService {
         provider.removeService(serviceId);
         Provider saved = providerRepository.save(provider);
         eventBus.publish(new ProviderUpdatedEvent(saved.getId()));
+        activity.record(ActivityEvent.of(ActivityName.SERVICE_REMOVED, saved.getId(), null, null).with("serviceId", serviceId));
         log.info("Service {} removed from provider {}", serviceId, saved.getId());
     }
 
@@ -315,6 +334,9 @@ public class ProviderApplicationService {
             ratingRepository.save(new ProviderRating(providerId, customerId, value, comment));
         }
         eventBus.publish(new ProviderRatedEvent(providerId, customerId, value));
+        activity.record(ActivityEvent.of(ActivityName.REVIEW_WRITTEN, providerId, customerId, null)
+                .with("stars", value).with("length", comment == null ? 0 : comment.length())
+                .with("isChange", existing.isPresent()));
         log.info("Rating saved for provider {} by customer {}", providerId, customerId);
     }
 
@@ -337,8 +359,10 @@ public class ProviderApplicationService {
         var existing = favoriteRepository.findByProviderIdAndCustomerId(providerId, customerId);
         if (favorite && existing.isEmpty()) {
             favoriteRepository.save(new ProviderFavorite(providerId, customerId));
+            activity.record(ActivityEvent.of(ActivityName.FAVORITE_ADDED, providerId, customerId, null));
         } else if (!favorite && existing.isPresent()) {
             favoriteRepository.deleteByProviderIdAndCustomerId(providerId, customerId);
+            activity.record(ActivityEvent.of(ActivityName.FAVORITE_REMOVED, providerId, customerId, null));
         }
         log.debug("Favorite toggled for provider {} by customer {}: {}", providerId, customerId, favorite);
     }

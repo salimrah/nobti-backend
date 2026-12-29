@@ -1,6 +1,7 @@
 package ma.nobti.shared.domain.activity;
 
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -37,7 +38,53 @@ public enum ActivityName {
     APPOINTMENT_NO_SHOW("appointment.no_show", "dayReminder", "soonReminder", "answeredLater"),
     APPOINTMENT_OUTCOME_UNKNOWN("appointment.outcome_unknown"),
     APPOINTMENT_NO_FREE_TIME("appointment.no_free_time", "day", "serviceId", "timesThatDay"),
-    APPOINTMENT_REMINDER_SENT("appointment.reminder_sent", "kind");
+    APPOINTMENT_REMINDER_SENT("appointment.reminder_sent", "kind"),
+
+    FAVORITE_ADDED("favorite.added"),
+    FAVORITE_REMOVED("favorite.removed"),
+    POINTS_EARNED("points.earned", "points"),
+    POINTS_USED("points.used", "points", "rewardId"),
+    REVIEW_WRITTEN("review.written", "stars", "length", "isChange"),
+    QUESTION_ASKED("question.asked"),
+    QUESTION_ANSWERED("question.answered", "minutes"),
+
+    BUSINESS_REGISTERED("business.registered", "category"),
+    BUSINESS_APPROVED("business.approved"),
+    BUSINESS_REJECTED("business.rejected"),
+    BUSINESS_SENT_AGAIN("business.sent_again"),
+    BUSINESS_SUSPENDED("business.suspended"),
+    BUSINESS_REACTIVATED("business.reactivated"),
+    SERVICE_ADDED("service.added", "serviceId", "price", "minutes"),
+    SERVICE_CHANGED("service.changed", "serviceId", "oldPrice", "price", "oldMinutes", "minutes"),
+    SERVICE_REMOVED("service.removed", "serviceId"),
+    HOURS_CHANGED("hours.changed", "old", "new"),
+    SETTINGS_CHANGED("settings.changed", "old", "new"),
+    STAFF_ADDED("staff.added", "staffId", "staff"),
+    STAFF_REMOVED("staff.removed", "staffId", "staff"),
+    PROMOTION_STARTED("promotion.started", "percent", "from", "to", "limit"),
+    PROMOTION_ENDED("promotion.ended", "used"),
+    ANNOUNCEMENT_PUBLISHED("announcement.published", "important"),
+
+    ACCOUNT_CREATED("account.created"),
+    ACCOUNT_DELETED("account.deleted"),
+    LOGIN_DONE("login.done", "way"),
+    LOGIN_FAILED("login.failed", "way"),
+
+    // From the app, only with permission. "area" is a square of about 5 km.
+    SESSION_STARTED("session.started", "appVersion", "platform", "language"),
+    SESSION_ENDED("session.ended", "seconds"),
+    SEARCH_DONE("search.done", "results", "category", "sort", "area"),
+    SEARCH_NO_RESULT("search.no_result", "category", "area"),
+    BUSINESS_VIEWED("business.viewed", "from", "place", "waitMin", "waitMax"),
+    BUSINESS_LEFT("business.left_without_action", "seconds", "waitMin", "waitMax"),
+    JOIN_STARTED("join.started"),
+    JOIN_GIVEN_UP("join.given_up", "seconds"),
+    BOOKING_STARTED("booking.started"),
+    BOOKING_GIVEN_UP("booking.given_up", "step", "seconds"),
+    ERROR_SHOWN("error.shown", "code", "page");
+
+    /** What the app may send. Everything else only the backend itself can record. */
+    private static final Set<ActivityName> FROM_APP = EnumSet.range(SESSION_STARTED, ERROR_SHOWN);
 
     private final String code;
     private final Set<String> fields;
@@ -50,6 +97,10 @@ public enum ActivityName {
     /** As it is stored. */
     public String code() {
         return code;
+    }
+
+    public boolean isFromApp() {
+        return FROM_APP.contains(this);
     }
 
     public boolean allows(String field) {

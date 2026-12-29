@@ -21,6 +21,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class ProviderSettingsServiceTest {
 
+    @Mock ma.nobti.shared.domain.activity.ActivityLog activity;
     @Mock ProviderSettingsRepository repository;
 
     private ProviderSettingsService service;
@@ -28,7 +29,7 @@ class ProviderSettingsServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new ProviderSettingsService(repository);
+        service = new ProviderSettingsService(repository, activity);
     }
 
     @Test
@@ -75,5 +76,24 @@ class ProviderSettingsServiceTest {
                 .notificationLocale()).isEqualTo("en");
         assertThat(service.update(providerId, new ProviderSettingsRequest(10, true, true, 10, 60, true, 10, " "))
                 .notificationLocale()).isEqualTo("en");
+    }
+
+    @Test
+    @DisplayName("Only a real change is recorded, with the old and the new values")
+    void changesAreRecorded() {
+        when(repository.findByProviderId(providerId)).thenReturn(Optional.of(ProviderSettings.defaults(providerId)));
+        when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        var same = service.get(providerId);
+
+        service.update(providerId, new ProviderSettingsRequest(same.maxPartySize(), true, true,
+                same.noShowGraceMinutes(), same.cancellationWindowMinutes(), same.autoFillEnabled(),
+                same.loyaltyPointsPerVisit(), "ar"));
+        org.mockito.Mockito.verifyNoInteractions(activity);
+
+        service.update(providerId, new ProviderSettingsRequest(3, true, true, same.noShowGraceMinutes(),
+                same.cancellationWindowMinutes(), same.autoFillEnabled(), same.loyaltyPointsPerVisit(), "ar"));
+        org.mockito.Mockito.verify(activity).record(org.mockito.ArgumentMatchers.argThat(event ->
+                event.props().get("old").toString().contains("maxPartySize=" + same.maxPartySize())
+                        && event.props().get("new").toString().contains("maxPartySize=3")));
     }
 }

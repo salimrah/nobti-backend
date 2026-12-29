@@ -38,25 +38,18 @@ public class ActivityEventStore {
     private final BusinessContextPort businesses;
     private final ObjectMapper json;
     private final VisitStore visits;
+    private final Subjects subjects;
 
     public void save(List<ActivityEvent> events) {
-        Map<UUID, UUID> subjects = new HashMap<>();
+        Map<UUID, UUID> people = new HashMap<>();
         events.stream().map(ActivityEvent::userId).filter(Objects::nonNull).distinct()
-                .forEach(user -> subjects.put(user, subjectOf(user)));
+                .forEach(user -> people.put(user, subjects.of(user)));
         jdbc.batchUpdate(INSERT, events.stream().map(event -> new Object[]{
                 event.id(), event.name().code(), Timestamp.from(event.occurredAt()), event.providerId(),
-                event.userId() == null ? null : subjects.get(event.userId()), event.visitId(), toJson(propsOf(event))
+                event.userId() == null ? null : people.get(event.userId()), event.visitId(), toJson(propsOf(event))
         }).toList(), new int[]{java.sql.Types.OTHER, java.sql.Types.VARCHAR, java.sql.Types.TIMESTAMP,
                 java.sql.Types.OTHER, java.sql.Types.OTHER, java.sql.Types.OTHER, java.sql.Types.VARCHAR});
         visits.refresh(events.stream().map(ActivityEvent::visitId).filter(Objects::nonNull).collect(Collectors.toSet()));
-    }
-
-    /** Null for an erased account, whose link must not come back. */
-    private UUID subjectOf(UUID userId) {
-        jdbc.update("insert into activity.subject (user_id) select id from users where id = ? and purged_at is null "
-                + "on conflict do nothing", userId);
-        return jdbc.queryForList("select subject_id from activity.subject where user_id = ?", UUID.class, userId)
-                .stream().findFirst().orElse(null);
     }
 
     Map<String, Object> propsOf(ActivityEvent event) {
@@ -73,7 +66,8 @@ public class ActivityEventStore {
         if (business == null) {
             return props;
         }
-        if (business.isHealth()) {
+        // Only when it is about a person: the price list of a clinic is no secret.
+        if (business.isHealth() && event.userId() != null) {
             props.keySet().removeAll(HIDDEN_FOR_HEALTH);
         }
         add(event, props, "staff", business.staff());

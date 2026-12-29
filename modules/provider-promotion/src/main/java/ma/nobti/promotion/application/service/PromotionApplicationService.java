@@ -5,6 +5,9 @@ import ma.nobti.promotion.application.dto.CreatePromotionRequest;
 import ma.nobti.promotion.application.dto.PromotionResponse;
 import ma.nobti.promotion.domain.model.Promotion;
 import ma.nobti.promotion.domain.port.PromotionRepository;
+import ma.nobti.shared.domain.activity.ActivityEvent;
+import ma.nobti.shared.domain.activity.ActivityLog;
+import ma.nobti.shared.domain.activity.ActivityName;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,6 +20,7 @@ import java.util.UUID;
 public class PromotionApplicationService {
 
     private final PromotionRepository promotionRepository;
+    private final ActivityLog activity;
 
     @Transactional(readOnly = true)
     public List<PromotionResponse> getProviderPromotions(UUID providerId) {
@@ -44,6 +48,9 @@ public class PromotionApplicationService {
             request.getMaxRedemptions(), serviceIds
         );
         promotion = promotionRepository.save(promotion);
+        activity.record(ActivityEvent.of(ActivityName.PROMOTION_STARTED, providerId, null, null)
+                .with("percent", promotion.getDiscountPercent()).with("from", promotion.getValidFrom())
+                .with("to", promotion.getValidTo()).with("limit", promotion.getMaxRedemptions()));
         return toResponse(promotion);
     }
 
@@ -56,6 +63,8 @@ public class PromotionApplicationService {
         }
         promotion.deactivate();
         promotionRepository.save(promotion);
+        activity.record(ActivityEvent.of(ActivityName.PROMOTION_ENDED, providerId, null, null)
+                .with("used", promotion.getCurrentRedemptions()));
     }
 
     public static PromotionResponse toResponse(Promotion p) {
