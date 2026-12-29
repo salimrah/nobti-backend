@@ -10,6 +10,7 @@ import ma.nobti.queue.domain.event.ClientJoinedQueueEvent;
 import ma.nobti.queue.domain.event.ClientLeftQueueEvent;
 import ma.nobti.queue.domain.event.ClientServiceCompletedEvent;
 import ma.nobti.queue.domain.event.ClientTurnStartedEvent;
+import ma.nobti.queue.domain.event.QueueAdvancedEvent;
 import ma.nobti.shared.infra.event.task.EventTasks;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -30,6 +31,7 @@ class EventTaskPayloadTest {
                 new ClientTurnStartedEvent(ID, ID, ID),
                 new ClientLeftQueueEvent(ID, ID, ID),
                 new ClientServiceCompletedEvent(ID, ID, ID, "service"),
+                new QueueAdvancedEvent(ID, ID),
                 new ProviderCreatedEvent(ID, ID),
                 new ProviderUpdatedEvent(ID),
                 new ProviderStatusChangedEvent(ID, ID, ProviderStatus.PENDING, ProviderStatus.ACTIVE),

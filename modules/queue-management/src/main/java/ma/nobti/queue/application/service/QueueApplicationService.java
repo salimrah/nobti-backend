@@ -9,6 +9,7 @@ import ma.nobti.queue.domain.event.ClientJoinedQueueEvent;
 import ma.nobti.queue.domain.event.ClientLeftQueueEvent;
 import ma.nobti.queue.domain.event.ClientServiceCompletedEvent;
 import ma.nobti.queue.domain.event.ClientTurnStartedEvent;
+import ma.nobti.queue.domain.event.QueueAdvancedEvent;
 import ma.nobti.queue.domain.model.Queue;
 import ma.nobti.queue.domain.model.QueueMember;
 import ma.nobti.queue.domain.model.QueueMemberStatus;
@@ -202,6 +203,7 @@ public class QueueApplicationService {
         queue.changePriority(memberId, priority);
         queueRepository.save(queue);
         rescheduleReminders(queue);
+        eventBus.publish(new QueueAdvancedEvent(providerId, queue.getId()));
     }
 
     /** Marks a waiting client as notified; false if they were called, left or notified in the meantime. */
@@ -222,7 +224,13 @@ public class QueueApplicationService {
     @CacheEvict(value = "queueStatus", key = "#providerId")
     public int cancelMembersOlderThan(UUID providerId, Instant cutoff) {
         return queueRepository.lockByProviderId(providerId)
-                .map(queue -> queue.cancelMembersOlderThan(cutoff))
+                .map(queue -> {
+                    int cancelled = queue.cancelMembersOlderThan(cutoff);
+                    if (cancelled > 0) {
+                        eventBus.publish(new QueueAdvancedEvent(providerId, queue.getId()));
+                    }
+                    return cancelled;
+                })
                 .orElse(0);
     }
 
@@ -244,6 +252,7 @@ public class QueueApplicationService {
             eventBus.publish(new ClientServiceCompletedEvent(
                     providerId, completed.getClientId(), queue.getId(), completed.getServiceId()));
         }
+        eventBus.publish(new QueueAdvancedEvent(providerId, queue.getId()));
 
         rescheduleReminders(queue);
 

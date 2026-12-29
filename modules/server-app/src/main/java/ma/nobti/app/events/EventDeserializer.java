@@ -14,6 +14,7 @@ import ma.nobti.queue.domain.event.ClientJoinedQueueEvent;
 import ma.nobti.queue.domain.event.ClientLeftQueueEvent;
 import ma.nobti.queue.domain.event.ClientServiceCompletedEvent;
 import ma.nobti.queue.domain.event.ClientTurnStartedEvent;
+import ma.nobti.queue.domain.event.QueueAdvancedEvent;
 import ma.nobti.shared.domain.event.AccountDeletionRequested;
 import ma.nobti.shared.domain.event.DomainEvent;
 import ma.nobti.shared.domain.event.UserOnboardingCompletedEvent;
@@ -44,6 +45,7 @@ public class EventDeserializer {
                 Map.entry("queue.client.left", json -> deserialize(json, ClientLeftQueueEvent.class)),
                 Map.entry("queue.client.turn.started", json -> deserialize(json, ClientTurnStartedEvent.class)),
                 Map.entry("queue.client.service.completed", json -> deserialize(json, ClientServiceCompletedEvent.class)),
+                Map.entry("queue.advanced", json -> deserialize(json, QueueAdvancedEvent.class)),
                 Map.entry("provider.created", json -> deserialize(json, ProviderCreatedEvent.class)),
                 Map.entry("provider.updated", json -> deserialize(json, ProviderUpdatedEvent.class)),
                 Map.entry("provider.rated", json -> deserialize(json, ProviderRatedEvent.class)),
