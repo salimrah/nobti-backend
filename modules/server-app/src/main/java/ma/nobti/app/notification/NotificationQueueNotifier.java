@@ -31,7 +31,8 @@ public class NotificationQueueNotifier implements QueueNotificationPort {
 
     @Override
     public void notifyEstimatedWait(UUID clientId, UUID providerId, int estimatedWaitMinutes, String reference) {
-        send(clientId, "queue.estimated_wait", 1,
+        // The type also chooses the text in notification_template.
+        send(clientId, estimatedWaitMinutes > 0 ? "queue.estimated_wait" : "queue.turn_soon", 1,
                 "Queue update",
                 estimatedWaitMinutes > 0
                         ? "Estimated wait: " + estimatedWaitMinutes + " min."

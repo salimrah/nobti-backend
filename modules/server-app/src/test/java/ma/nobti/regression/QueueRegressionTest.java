@@ -145,7 +145,8 @@ class QueueRegressionTest extends RegressionTestSupport {
         String quarter = service(provider, "PT15M");
         String ofAnother = service(newProvider(), "PT2H");
 
-        created(join(provider, newUser(), hour));
+        TestUser first = newUser();
+        created(join(provider, first, hour));
         TestUser second = newUser();
         assertWait(created(join(provider, second, quarter)), 60);
         assertWait(created(join(provider, newUser(), ofAnother)), 75);
@@ -155,6 +156,9 @@ class QueueRegressionTest extends RegressionTestSupport {
         eventually(() -> assertThat(jdbc.queryForList(
                 "select body from notification where user_id = ? and type = 'queue.estimated_wait'",
                 String.class, second.id())).containsExactly("Estimated wait: 60 min."));
+        eventually(() -> assertThat(jdbc.queryForList(
+                "select body from notification where user_id = ? and type = 'queue.turn_soon'",
+                String.class, first.id())).containsExactly("It's almost your turn."));
     }
 
     private String service(TestProvider provider, String duration) {

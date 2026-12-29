@@ -60,6 +60,7 @@ class NotificationQueueNotifierTest {
 
         ArgumentCaptor<NotificationPort.Command> captor = ArgumentCaptor.forClass(NotificationPort.Command.class);
         verify(notifications).send(captor.capture());
+        assertThat(captor.getValue().type()).isEqualTo("queue.turn_soon");
         assertThat(captor.getValue().body()).isEqualTo("It's almost your turn.");
     }
 }
