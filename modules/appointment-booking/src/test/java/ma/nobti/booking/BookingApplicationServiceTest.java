@@ -45,6 +45,9 @@ class BookingApplicationServiceTest {
 
     private static final ZoneId PARIS = ZoneId.of("Europe/Paris");
 
+    @org.mockito.Mock ma.nobti.booking.domain.port.service.AppointmentNamesPort names;
+    @org.mockito.Mock ma.nobti.booking.domain.port.service.BookingClientNamesPort clients;
+
     private BookingApplicationService service;
 
     private final UUID providerId = UUID.randomUUID();
@@ -56,7 +59,7 @@ class BookingApplicationServiceTest {
     void setUp() {
         org.mockito.Mockito.lenient().when(bookingPolicy.policy(org.mockito.ArgumentMatchers.any()))
                 .thenReturn(new ma.nobti.booking.domain.port.service.ProviderBookingPolicyPort.BookingPolicy(true, 0, PARIS));
-        service = new BookingApplicationService(appointmentRepository, availabilitySlotRepository, providerLookupPort, bookingPolicy, Clock.systemUTC());
+        service = new BookingApplicationService(appointmentRepository, availabilitySlotRepository, providerLookupPort, bookingPolicy, names, clients, Clock.systemUTC());
     }
 
     private Appointment appointment() {

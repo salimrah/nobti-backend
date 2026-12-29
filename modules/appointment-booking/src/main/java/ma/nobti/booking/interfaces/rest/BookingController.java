@@ -4,7 +4,6 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import ma.nobti.booking.application.dto.*;
 import ma.nobti.booking.application.service.BookingApplicationService;
-import ma.nobti.booking.domain.model.Appointment;
 import ma.nobti.payment.domain.port.ProviderLookupPort;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -49,11 +48,7 @@ public class BookingController {
 
     @GetMapping("/appointments/me")
     public ResponseEntity<List<AppointmentResponse>> getMyAppointments(@AuthenticationPrincipal(expression = "id") UUID userId) {
-        List<Appointment> appointments = bookingService.getUserAppointments(userId);
-        List<AppointmentResponse> response = appointments.stream()
-            .map(a -> BookingApplicationService.toResponse(a, null, null))
-            .toList();
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(bookingService.getUserAppointments(userId));
     }
 
     @GetMapping("/providers/self/appointments")
@@ -62,11 +57,7 @@ public class BookingController {
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date
     ) {
         UUID providerId = getProviderIdForUser(userId);
-        List<Appointment> appointments = bookingService.getProviderAppointments(providerId, date);
-        List<AppointmentResponse> response = appointments.stream()
-            .map(a -> BookingApplicationService.toResponse(a, null, null))
-            .toList();
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(bookingService.getProviderAppointments(providerId, date));
     }
 
     @PutMapping("/appointments/{id}/cancel")

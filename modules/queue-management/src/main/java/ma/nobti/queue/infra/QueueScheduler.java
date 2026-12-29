@@ -25,7 +25,7 @@ public class QueueScheduler implements QueueSchedulingPort {
         this.scheduler = scheduler;
     }
 
-    public void scheduleTurnReminder(UUID clientId, UUID providerId, int position, Instant reminderTime) {
+    public void scheduleTurnReminder(UUID clientId, UUID providerId, Instant estimatedStartTime, Instant reminderTime) {
         String jobKey = "reminder-" + clientId;
         String triggerKey = "reminder-trigger-" + clientId;
 
@@ -35,7 +35,7 @@ public class QueueScheduler implements QueueSchedulingPort {
             JobDataMap data = new JobDataMap();
             data.put("clientId", clientId.toString());
             data.put("providerId", providerId.toString());
-            data.put("position", position);
+            data.put(TurnReminderJob.ESTIMATED_START, estimatedStartTime.toString());
 
             JobDetail job = JobBuilder.newJob(TurnReminderJob.class)
                     .withIdentity(jobKey)
@@ -67,11 +67,11 @@ public class QueueScheduler implements QueueSchedulingPort {
         }
     }
 
-    public void rescheduleTurnReminder(UUID clientId, UUID providerId, int position, Instant estimatedStartTime) {
+    public void rescheduleTurnReminder(UUID clientId, UUID providerId, Instant estimatedStartTime) {
         Instant reminderTime = estimatedStartTime.minus(reminderBeforeMinutes, ChronoUnit.MINUTES);
 
         if (reminderTime.isAfter(Instant.now())) {
-            scheduleTurnReminder(clientId, providerId, position, reminderTime);
+            scheduleTurnReminder(clientId, providerId, estimatedStartTime, reminderTime);
             log.info("Rescheduled turn reminder for client {} at {}", clientId, reminderTime);
         } else {
             cancelTurnReminder(clientId);

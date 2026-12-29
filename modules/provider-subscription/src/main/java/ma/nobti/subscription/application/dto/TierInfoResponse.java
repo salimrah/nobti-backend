@@ -14,7 +14,7 @@ public record TierInfoResponse(
     public static List<TierInfoResponse> getAllTiers() {
         return List.of(
                 new TierInfoResponse(SubscriptionTier.FREE, "Free", "Basic listing to get started", 0,
-                        List.of("Basic profile", "1 service", "Standard queue access")),
+                        List.of("Basic profile", "Up to " + SubscriptionTier.FREE.maxServices() + " services", "Standard queue access")),
                 new TierInfoResponse(SubscriptionTier.BASIC, "Basic", "Complete profile for growing businesses", 199,
                         List.of("Full profile", "Unlimited services", "Basic analytics", "Business hours")),
                 new TierInfoResponse(SubscriptionTier.PREMIUM, "Premium", "Stand out with promotions and priority", 499,

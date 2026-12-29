@@ -74,6 +74,41 @@ class WebSocketRegressionTest extends RegressionTestSupport {
     }
 
     @Test
+    void everyoneInTheLineHearsThatItMoved() throws Exception {
+        TestProvider provider = newProvider();
+        created(join(provider, newUser()));
+        TestUser last = newUser();
+        String member = created(join(provider, last)).text("memberId");
+        var places = new LinkedBlockingQueue<String>();
+        StompSession session = connect(last.token());
+        session.subscribe("/topic/queues/" + provider.id(), new StompFrameHandler() {
+            @Override
+            public Type getPayloadType(StompHeaders headers) {
+                return byte[].class;
+            }
+
+            @Override
+            public void handleFrame(StompHeaders headers, Object payload) {
+                String text = new String((byte[]) payload, StandardCharsets.UTF_8);
+                assertThat(text).doesNotContain("clientId");
+                // Asks at once: the change must be saved by now.
+                places.add(text + call("GET", "/api/v1/queues/providers/" + provider.id() + "/my-position",
+                        last.token(), null).body());
+            }
+        });
+        Thread.sleep(300); // SUBSCRIBE has no acknowledgement on the simple broker
+
+        created(call("PUT", "/api/v1/providers/self/priority-queue?enabled=true", provider.token(), null));
+        created(call("PUT", "/api/v1/queues/providers/self/members/" + member + "/priority?priority=URGENT",
+                provider.token(), null));
+        assertThat(places.poll(5, TimeUnit.SECONDS)).contains("queue.advanced", "\"position\":1");
+
+        created(call("POST", "/api/v1/queues/providers/self/next", provider.token(), null));
+        assertThat(places.poll(5, TimeUnit.SECONDS)).contains("queue.advanced", "\"status\":\"ACTIVE\"");
+        session.disconnect();
+    }
+
+    @Test
     void loggedOutTokensCannotConnect() throws Exception {
         TestUser user = newUser();
         connect(user.token()).disconnect();

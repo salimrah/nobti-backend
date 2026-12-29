@@ -7,6 +7,8 @@ import ma.nobti.booking.domain.model.AppointmentStatus;
 import ma.nobti.booking.domain.model.AvailabilitySlot;
 import ma.nobti.booking.domain.port.AppointmentRepository;
 import ma.nobti.booking.domain.port.AvailabilitySlotRepository;
+import ma.nobti.booking.domain.port.service.AppointmentNamesPort;
+import ma.nobti.booking.domain.port.service.BookingClientNamesPort;
 import ma.nobti.booking.domain.port.service.ProviderBookingPolicyPort;
 import ma.nobti.payment.domain.port.ProviderLookupPort;
 import ma.nobti.shared.domain.exception.ErrorCode;
@@ -17,6 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.*;
 import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -26,6 +30,8 @@ public class BookingApplicationService {
     private final AvailabilitySlotRepository availabilitySlotRepository;
     private final ProviderLookupPort providerLookupPort;
     private final ProviderBookingPolicyPort bookingPolicy;
+    private final AppointmentNamesPort names;
+    private final BookingClientNamesPort clients;
     private final Clock clock;
 
     /** A visit without a chosen service takes this long. Bookable times start at this interval. */
@@ -78,7 +84,7 @@ public class BookingApplicationService {
         appointment.confirm();
         appointment = appointmentRepository.save(appointment);
 
-        return toResponse(appointment, null, null);
+        return toResponses(List.of(appointment), Map.of()).getFirst();
     }
 
     private Duration visitLength(UUID providerId, UUID serviceId) {
@@ -227,11 +233,17 @@ public class BookingApplicationService {
         }
     }
 
-    public List<Appointment> getUserAppointments(UUID userId) {
-        return appointmentRepository.findByUserId(userId);
+    public List<AppointmentResponse> getUserAppointments(UUID userId) {
+        return toResponses(appointmentRepository.findByUserId(userId), Map.of());
     }
 
-    public List<Appointment> getProviderAppointments(UUID providerId, LocalDate date) {
+    /** For the business itself: with the names of the clients. */
+    public List<AppointmentResponse> getProviderAppointments(UUID providerId, LocalDate date) {
+        List<Appointment> appointments = findProviderAppointments(providerId, date);
+        return toResponses(appointments, clients.clientNames(ids(appointments, Appointment::getUserId)));
+    }
+
+    private List<Appointment> findProviderAppointments(UUID providerId, LocalDate date) {
         if (date != null) {
             ZoneId zone = bookingPolicy.policy(providerId).zone();
             Instant start = date.atStartOfDay(zone).toInstant();
@@ -285,14 +297,23 @@ public class BookingApplicationService {
         availabilitySlotRepository.save(slot);
     }
 
-    public static AppointmentResponse toResponse(Appointment a, String providerName, String serviceName) {
-        return new AppointmentResponse(
-            a.getId().toString(), a.getUserId().toString(), a.getProviderId().toString(),
-            providerName,
-            a.getServiceId() != null ? a.getServiceId().toString() : null,
-            serviceName,
-            a.getStartTime(), a.getEndTime(),
-            a.getStatus().name(), a.getNotes(), a.getCreatedAt()
-        );
+    private List<AppointmentResponse> toResponses(List<Appointment> appointments, Map<UUID, String> clientNames) {
+        Map<UUID, String> providerNames = names.providerNames(ids(appointments, Appointment::getProviderId));
+        Map<UUID, String> serviceNames = names.serviceNames(ids(appointments, Appointment::getServiceId));
+        return appointments.stream()
+                .map(a -> new AppointmentResponse(
+                        a.getId().toString(), a.getUserId().toString(),
+                        clientNames.get(a.getUserId()),
+                        a.getProviderId().toString(),
+                        providerNames.get(a.getProviderId()),
+                        a.getServiceId() != null ? a.getServiceId().toString() : null,
+                        a.getServiceId() != null ? serviceNames.get(a.getServiceId()) : null,
+                        a.getStartTime(), a.getEndTime(),
+                        a.getStatus().name(), a.getNotes(), a.getCreatedAt()))
+                .toList();
+    }
+
+    private static Set<UUID> ids(List<Appointment> appointments, Function<Appointment, UUID> id) {
+        return appointments.stream().map(id).filter(Objects::nonNull).collect(Collectors.toSet());
     }
 }

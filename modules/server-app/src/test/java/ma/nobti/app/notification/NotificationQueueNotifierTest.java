@@ -52,4 +52,15 @@ class NotificationQueueNotifierTest {
                 .containsExactly("queue.estimated_wait", "queue.waitlist_open");
         assertThat(captor.getAllValues().get(0).body()).contains("15");
     }
+
+    @Test
+    @DisplayName("Nobody is told to wait 0 minutes")
+    void noWait() {
+        notifier.notifyEstimatedWait(clientId, providerId, 0, "visit-1");
+
+        ArgumentCaptor<NotificationPort.Command> captor = ArgumentCaptor.forClass(NotificationPort.Command.class);
+        verify(notifications).send(captor.capture());
+        assertThat(captor.getValue().type()).isEqualTo("queue.turn_soon");
+        assertThat(captor.getValue().body()).isEqualTo("It's almost your turn.");
+    }
 }

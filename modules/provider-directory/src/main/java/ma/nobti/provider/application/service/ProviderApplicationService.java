@@ -182,10 +182,8 @@ public class ProviderApplicationService {
         Provider saved = providerRepository.save(provider);
         eventBus.publish(new ProviderUpdatedEvent(saved.getId()));
 
-        var service = provider.getActiveServices().stream()
-                .filter(s -> s.getName().equals(request.name()))
-                .findFirst()
-                .orElseThrow();
+        // The newest is last. Its name does not find it, because two services can have the same one.
+        var service = saved.getActiveServices().getLast();
 
         return new ProviderServiceResponse(
                 service.getId(),

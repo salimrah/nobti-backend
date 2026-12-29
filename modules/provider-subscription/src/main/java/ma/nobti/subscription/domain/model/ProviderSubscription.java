@@ -98,10 +98,7 @@ public class ProviderSubscription {
     }
 
     public int getMaxServices() {
-        return switch (this.tier) {
-            case FREE -> 1;
-            case BASIC, PREMIUM, ENTERPRISE -> Integer.MAX_VALUE;
-        };
+        return tier.maxServices();
     }
 
     public boolean hasAnalyticsAccess() {

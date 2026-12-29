@@ -15,6 +15,7 @@ import ma.nobti.queue.domain.event.ClientJoinedQueueEvent;
 import ma.nobti.queue.domain.event.ClientLeftQueueEvent;
 import ma.nobti.queue.domain.event.ClientServiceCompletedEvent;
 import ma.nobti.queue.domain.event.ClientTurnStartedEvent;
+import ma.nobti.queue.domain.event.QueueAdvancedEvent;
 import ma.nobti.shared.infra.event.EventIdempotencyStore;
 import ma.nobti.shared.domain.event.AccountDeletionRequested;
 import ma.nobti.shared.domain.event.DomainEvent;
@@ -50,6 +51,7 @@ public class RabbitMqEventConsumer {
             Map.entry("queue.client.left", ClientLeftQueueEvent.class),
             Map.entry("queue.client.turn.started", ClientTurnStartedEvent.class),
             Map.entry("queue.client.service.completed", ClientServiceCompletedEvent.class),
+            Map.entry("queue.advanced", QueueAdvancedEvent.class),
             Map.entry("provider.created", ProviderCreatedEvent.class),
             Map.entry("provider.updated", ProviderUpdatedEvent.class),
             Map.entry("provider.rated", ProviderRatedEvent.class),

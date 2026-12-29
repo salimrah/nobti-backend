@@ -3,6 +3,7 @@ package ma.nobti.queue.infra.listener;
 import ma.nobti.shared.domain.event.DomainEvent;
 import java.util.List;
 import ma.nobti.shared.infra.event.task.EventTaskHandler;
+import ma.nobti.queue.application.service.WaitEstimateCalculator;
 import ma.nobti.queue.domain.event.ClientJoinedQueueEvent;
 import ma.nobti.queue.domain.event.ClientLeftQueueEvent;
 import ma.nobti.queue.domain.event.ClientTurnStartedEvent;
@@ -58,13 +59,13 @@ public class QueueEventListener implements EventTaskHandler<DomainEvent> {
         log.info("Client {} joined queue for provider {} at position {}, estimated start: {}",
                 event.clientId(), event.providerId(), event.position(), event.estimatedStartTime());
 
-        notificationPort.notifyEstimatedWait(event.clientId(), event.providerId(), event.position(),
-                event.eventId().toString());
+        notificationPort.notifyEstimatedWait(event.clientId(), event.providerId(),
+                WaitEstimateCalculator.minutesUntil(event.estimatedStartTime()), event.eventId().toString());
 
         Instant reminderTime = event.estimatedStartTime().minus(reminderBeforeMinutes, ChronoUnit.MINUTES);
 
         if (reminderTime.isAfter(Instant.now())) {
-            queueScheduler.scheduleTurnReminder(event.clientId(), event.providerId(), event.position(), reminderTime);
+            queueScheduler.scheduleTurnReminder(event.clientId(), event.providerId(), event.estimatedStartTime(), reminderTime);
             log.info("Scheduled turn reminder for client {} at {} ({} min before turn)",
                     event.clientId(), reminderTime, reminderBeforeMinutes);
         } else {

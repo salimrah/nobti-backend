@@ -2,6 +2,9 @@ package ma.nobti.queue.application.service;
 
 import ma.nobti.queue.application.dto.WaitEstimate;
 
+import java.time.Duration;
+import java.time.Instant;
+
 /**
  * Turns a point estimate of the remaining wait into an honest range with a confidence level.
  * <p>
@@ -12,6 +15,12 @@ import ma.nobti.queue.application.dto.WaitEstimate;
 public final class WaitEstimateCalculator {
 
     private WaitEstimateCalculator() {
+    }
+
+    /** Whole minutes from now, rounded up, so that a wait of 29:59 is not told as 29 minutes. */
+    public static int minutesUntil(Instant start) {
+        long seconds = Duration.between(Instant.now(), start).toSeconds();
+        return (int) Math.max(0, Math.ceilDiv(seconds, 60));
     }
 
     public static WaitEstimate forMember(int estimatedMinutes, int sampleSize, int waitingAhead) {

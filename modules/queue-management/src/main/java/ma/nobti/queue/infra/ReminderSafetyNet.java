@@ -1,6 +1,7 @@
 package ma.nobti.queue.infra;
 
 import ma.nobti.queue.application.service.QueueApplicationService;
+import ma.nobti.queue.application.service.WaitEstimateCalculator;
 import ma.nobti.queue.domain.model.QueueMember;
 import ma.nobti.queue.domain.model.QueueMemberStatus;
 import ma.nobti.queue.domain.port.service.QueueMemberRepository;
@@ -57,7 +58,8 @@ public class ReminderSafetyNet {
                 if (!queueService.markNotified(member.getQueue().getProviderId(), member.getId())) {
                     continue;
                 }
-                notificationPort.notifyEstimatedWait(member.getClientId(), member.getQueue().getProviderId(), member.getPosition(),
+                notificationPort.notifyEstimatedWait(member.getClientId(), member.getQueue().getProviderId(),
+                        WaitEstimateCalculator.minutesUntil(member.getEstimatedStartTime()),
                         TurnReminderJob.reference(member.getQueue().getProviderId()));
                 log.info("Safety net: sent reminder to client {} (position {}, estimated start {})",
                         member.getClientId(), member.getPosition(), member.getEstimatedStartTime());
