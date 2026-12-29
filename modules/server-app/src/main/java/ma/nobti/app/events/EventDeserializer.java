@@ -1,6 +1,7 @@
 package ma.nobti.app.events;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import ma.nobti.booking.domain.event.AppointmentCancelledByProviderEvent;
 import ma.nobti.identity.domain.event.OtpFailedEvent;
 import ma.nobti.identity.domain.event.OtpInitiatedEvent;
 import ma.nobti.identity.domain.event.OtpVerifiedEvent;
@@ -46,6 +47,7 @@ public class EventDeserializer {
                 Map.entry("queue.client.turn.started", json -> deserialize(json, ClientTurnStartedEvent.class)),
                 Map.entry("queue.client.service.completed", json -> deserialize(json, ClientServiceCompletedEvent.class)),
                 Map.entry("queue.advanced", json -> deserialize(json, QueueAdvancedEvent.class)),
+                Map.entry("appointment.cancelled_by_provider", json -> deserialize(json, AppointmentCancelledByProviderEvent.class)),
                 Map.entry("provider.created", json -> deserialize(json, ProviderCreatedEvent.class)),
                 Map.entry("provider.updated", json -> deserialize(json, ProviderUpdatedEvent.class)),
                 Map.entry("provider.rated", json -> deserialize(json, ProviderRatedEvent.class)),

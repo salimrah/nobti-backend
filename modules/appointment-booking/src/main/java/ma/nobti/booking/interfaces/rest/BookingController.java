@@ -69,6 +69,15 @@ public class BookingController {
         return ResponseEntity.ok().build();
     }
 
+    @PutMapping("/providers/self/appointments/{id}/cancel")
+    public ResponseEntity<Void> cancelAsProvider(
+        @AuthenticationPrincipal(expression = "id") UUID userId,
+        @PathVariable UUID id
+    ) {
+        bookingService.cancelByProvider(id, userId);
+        return ResponseEntity.ok().build();
+    }
+
     @PutMapping("/appointments/{id}/confirm")
     public ResponseEntity<Void> confirmAppointment(
         @AuthenticationPrincipal(expression = "id") UUID userId,

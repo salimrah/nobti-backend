@@ -2,6 +2,7 @@ package ma.nobti.booking.application.service;
 
 import lombok.RequiredArgsConstructor;
 import ma.nobti.booking.application.dto.*;
+import ma.nobti.booking.domain.event.AppointmentCancelledByProviderEvent;
 import ma.nobti.booking.domain.model.Appointment;
 import ma.nobti.booking.domain.model.AppointmentStatus;
 import ma.nobti.booking.domain.model.AvailabilitySlot;
@@ -11,6 +12,7 @@ import ma.nobti.booking.domain.port.service.AppointmentNamesPort;
 import ma.nobti.booking.domain.port.service.BookingClientNamesPort;
 import ma.nobti.booking.domain.port.service.ProviderBookingPolicyPort;
 import ma.nobti.payment.domain.port.ProviderLookupPort;
+import ma.nobti.shared.domain.event.EventBus;
 import ma.nobti.shared.domain.exception.ErrorCode;
 import ma.nobti.shared.domain.exception.ValidationException;
 import org.springframework.security.access.AccessDeniedException;
@@ -32,6 +34,7 @@ public class BookingApplicationService {
     private final ProviderBookingPolicyPort bookingPolicy;
     private final AppointmentNamesPort names;
     private final BookingClientNamesPort clients;
+    private final EventBus eventBus;
     private final Clock clock;
 
     /** A visit without a chosen service takes this long. Bookable times start at this interval. */
@@ -175,6 +178,29 @@ public class BookingApplicationService {
         appointmentRepository.save(appointment);
     }
 
+    /** The cancellation window is only for clients: a business that must close can always cancel, and the client is told. */
+    @Transactional
+    public void cancelByProvider(UUID appointmentId, UUID userId) {
+        Appointment appointment = findAppointment(appointmentId);
+        requireProviderOwns(appointment.getProviderId(), userId);
+        if (!appointment.getEndTime().isAfter(clock.instant())) {
+            throw new ValidationException(ErrorCode.VALIDATION_ERROR, "This appointment is already over");
+        }
+        appointment.cancel();
+        appointmentRepository.save(appointment);
+        tellClients(appointment.getProviderId(), List.of(appointment));
+    }
+
+    private void tellClients(UUID providerId, List<Appointment> cancelled) {
+        if (cancelled.isEmpty()) {
+            return;
+        }
+        String name = names.providerNames(Set.of(providerId)).getOrDefault(providerId, "");
+        String zone = bookingPolicy.policy(providerId).zone().getId();
+        cancelled.forEach(a -> eventBus.publish(new AppointmentCancelledByProviderEvent(
+                a.getId(), a.getUserId(), providerId, name, a.getStartTime(), zone)));
+    }
+
     @Transactional
     public void confirmAppointment(UUID appointmentId, UUID userId) {
         Appointment appointment = findAppointment(appointmentId);
@@ -207,17 +233,19 @@ public class BookingApplicationService {
 
     @Transactional
     public void cancelUpcomingOfProvider(UUID providerId) {
-        cancelUpcoming(appointmentRepository.findByProviderId(providerId));
+        tellClients(providerId, cancelUpcoming(appointmentRepository.findByProviderId(providerId)));
     }
 
-    private void cancelUpcoming(List<Appointment> appointments) {
-        appointments.stream()
+    private List<Appointment> cancelUpcoming(List<Appointment> appointments) {
+        List<Appointment> upcoming = appointments.stream()
                 .filter(a -> a.getStatus() == AppointmentStatus.PENDING || a.getStatus() == AppointmentStatus.CONFIRMED)
                 .filter(a -> a.getStartTime().isAfter(clock.instant()))
-                .forEach(a -> {
-                    a.cancel();
-                    appointmentRepository.save(a);
-                });
+                .toList();
+        upcoming.forEach(a -> {
+            a.cancel();
+            appointmentRepository.save(a);
+        });
+        return upcoming;
     }
 
     private Appointment findAppointment(UUID appointmentId) {
