@@ -19,7 +19,8 @@ import static org.mockito.Mockito.when;
 class ActivityEventStoreTest {
 
     private final BusinessContextPort businesses = mock(BusinessContextPort.class);
-    private final ActivityEventStore store = new ActivityEventStore(mock(JdbcTemplate.class), businesses, new ObjectMapper());
+    private final ActivityEventStore store = new ActivityEventStore(mock(JdbcTemplate.class), businesses, new ObjectMapper(),
+            mock(VisitStore.class));
     private final ActivityEvent joined = ActivityEvent.of(ActivityName.QUEUE_JOINED, UUID.randomUUID(), null, null)
             .with("serviceId", "s").with("staffId", "e").with("ahead", 2);
 

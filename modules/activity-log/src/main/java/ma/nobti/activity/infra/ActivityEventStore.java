@@ -19,6 +19,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /** Writes events with a random number instead of the person. */
 @Component
@@ -36,6 +37,7 @@ public class ActivityEventStore {
     private final JdbcTemplate jdbc;
     private final BusinessContextPort businesses;
     private final ObjectMapper json;
+    private final VisitStore visits;
 
     public void save(List<ActivityEvent> events) {
         Map<UUID, UUID> subjects = new HashMap<>();
@@ -46,6 +48,7 @@ public class ActivityEventStore {
                 event.userId() == null ? null : subjects.get(event.userId()), event.visitId(), toJson(propsOf(event))
         }).toList(), new int[]{java.sql.Types.OTHER, java.sql.Types.VARCHAR, java.sql.Types.TIMESTAMP,
                 java.sql.Types.OTHER, java.sql.Types.OTHER, java.sql.Types.OTHER, java.sql.Types.VARCHAR});
+        visits.refresh(events.stream().map(ActivityEvent::visitId).filter(Objects::nonNull).collect(Collectors.toSet()));
     }
 
     /** Null for an erased account, whose link must not come back. */
