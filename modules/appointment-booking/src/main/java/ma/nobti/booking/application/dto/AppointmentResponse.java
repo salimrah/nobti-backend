@@ -21,4 +21,6 @@ public class AppointmentResponse {
     private String status;
     private String notes;
     private Instant createdAt;
+    /** Until when the client can cancel. */
+    private Instant cancellableUntil;
 }

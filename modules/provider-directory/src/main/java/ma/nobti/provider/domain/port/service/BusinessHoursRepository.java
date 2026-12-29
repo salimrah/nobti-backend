@@ -15,7 +15,7 @@ public interface BusinessHoursRepository {
 
     Optional<BusinessHours> findByProviderIdAndDayOfWeek(UUID providerId, int dayOfWeek);
 
-    List<BusinessHours> findByProviderIdInAndDayOfWeek(Collection<UUID> providerIds, int dayOfWeek);
+    List<BusinessHours> findByProviderIdIn(Collection<UUID> providerIds);
 
     void deleteByProviderId(UUID providerId);
 }

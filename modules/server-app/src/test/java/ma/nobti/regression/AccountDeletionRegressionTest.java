@@ -83,8 +83,13 @@ class AccountDeletionRegressionTest extends RegressionTestSupport {
         created(call("POST", "/api/v1/providers/" + salon.id() + "/questions", user.token(),
                 Map.of("question", "Are you open?")));
         created(call("POST", "/api/v1/providers/self/employees", user.token(), Map.of("name", "Sam", "role", "Barber")));
+        jdbc.update("insert into appointment(user_id, provider_id, start_time, end_time, status) "
+                + "values (?, ?, now() + interval '3 days', now() + interval '73 hours', 'CONFIRMED')",
+                user.owner().id(), salon.id());
         created(call("DELETE", "/api/v1/users/me", user.token(), null));
         UUID id = user.owner().id();
+        eventually(() -> assertThat(count("select count(*) from notification where user_id = ? "
+                + "and type = 'appointment.cancelled_by_client'", salon.owner().id())).isOne());
         // The purge comes 30 days after the deletion, when the follow-up work is long done.
         eventually(() -> assertThat(count("select count(*) from event_task where payload like ?", "%" + id + "%"))
                 .isZero());

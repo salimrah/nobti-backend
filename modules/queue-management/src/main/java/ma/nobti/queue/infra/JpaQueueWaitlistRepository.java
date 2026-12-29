@@ -30,4 +30,8 @@ public interface JpaQueueWaitlistRepository
             + "AND e.status IN (ma.nobti.queue.domain.model.QueueWaitlistStatus.WAITING, ma.nobti.queue.domain.model.QueueWaitlistStatus.NOTIFIED) "
             + "ORDER BY e.createdAt ASC")
     List<QueueWaitlistEntry> findActiveByClient(@Param("clientId") UUID clientId);
+
+    @Query("SELECT DISTINCT e.providerId FROM QueueWaitlistEntry e "
+            + "WHERE e.status = ma.nobti.queue.domain.model.QueueWaitlistStatus.WAITING")
+    List<UUID> findProvidersWithWaiting();
 }

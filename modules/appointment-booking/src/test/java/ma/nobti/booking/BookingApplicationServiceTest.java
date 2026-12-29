@@ -7,8 +7,9 @@ import java.time.Duration;
 import java.time.Clock;
 import ma.nobti.booking.application.dto.CreateAppointmentRequest;
 import ma.nobti.booking.application.dto.AvailableSlotsResponse;
+import ma.nobti.booking.application.service.AppointmentAnnouncer;
 import ma.nobti.booking.application.service.BookingApplicationService;
-import ma.nobti.booking.domain.event.AppointmentCancelledByProviderEvent;
+import ma.nobti.booking.domain.event.AppointmentChangedEvent;
 import ma.nobti.booking.domain.model.Appointment;
 import ma.nobti.booking.domain.model.AppointmentStatus;
 import ma.nobti.booking.domain.model.AvailabilitySlot;
@@ -65,7 +66,8 @@ class BookingApplicationServiceTest {
     void setUp() {
         org.mockito.Mockito.lenient().when(bookingPolicy.policy(org.mockito.ArgumentMatchers.any()))
                 .thenReturn(new ma.nobti.booking.domain.port.service.ProviderBookingPolicyPort.BookingPolicy(true, 0, PARIS));
-        service = new BookingApplicationService(appointmentRepository, availabilitySlotRepository, providerLookupPort, bookingPolicy, names, clients, eventBus, Clock.systemUTC());
+        service = new BookingApplicationService(appointmentRepository, availabilitySlotRepository, providerLookupPort, bookingPolicy, names, clients,
+                new AppointmentAnnouncer(names, clients, bookingPolicy, providerLookupPort, eventBus), Clock.systemUTC());
     }
 
     private Appointment appointment() {
@@ -143,11 +145,12 @@ class BookingApplicationServiceTest {
         service.cancelByProvider(id, ownerUserId);
 
         assertThat(appointment.getStatus()).isEqualTo(AppointmentStatus.CANCELLED);
-        var event = ArgumentCaptor.forClass(AppointmentCancelledByProviderEvent.class);
+        var event = ArgumentCaptor.forClass(AppointmentChangedEvent.class);
         verify(eventBus).publish(event.capture());
-        assertThat(event.getValue().clientId()).isEqualTo(appointment.getUserId());
-        assertThat(event.getValue().providerName()).isEqualTo("Atlas");
-        assertThat(event.getValue().timeZone()).isEqualTo("Europe/Paris");
+        assertThat(event.getValue().change()).isEqualTo(AppointmentChangedEvent.Change.CANCELLED_BY_PROVIDER);
+        assertThat(event.getValue().details().clientId()).isEqualTo(appointment.getUserId());
+        assertThat(event.getValue().details().providerName()).isEqualTo("Atlas");
+        assertThat(event.getValue().details().timeZone()).isEqualTo("Europe/Paris");
     }
 
     @Test
@@ -178,8 +181,15 @@ class BookingApplicationServiceTest {
                 .thenReturn(new ma.nobti.booking.domain.port.service.ProviderBookingPolicyPort.BookingPolicy(true, 60, PARIS));
 
         assertThatThrownBy(() -> service.cancelAppointment(id, ownerUserId))
-                .isInstanceOf(ma.nobti.shared.domain.exception.ValidationException.class);
+                .isInstanceOfSatisfying(ma.nobti.shared.domain.exception.ValidationException.class, e ->
+                        assertThat(e.getErrorCode()).isEqualTo(
+                                ma.nobti.shared.domain.exception.ErrorCode.APPOINTMENT_TOO_LATE_TO_CANCEL));
         verify(appointmentRepository, never()).save(any());
+
+        when(appointmentRepository.findByUserId(ownerUserId)).thenReturn(List.of(appointment));
+        appointment.setId(id);
+        assertThat(service.getUserAppointments(ownerUserId).getFirst().getCancellableUntil())
+                .isEqualTo(appointment.getStartTime().minusSeconds(3600));
     }
 
     private void openOn(LocalDate date, String from, String to) {

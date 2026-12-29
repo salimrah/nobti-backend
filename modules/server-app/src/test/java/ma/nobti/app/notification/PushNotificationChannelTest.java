@@ -15,7 +15,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Map;
-import java.util.Optional;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -58,7 +58,7 @@ class PushNotificationChannelTest {
     void sendsThroughGateway() {
         Notification n = notification();
         NotificationDelivery d = delivery(n);
-        when(tokens.findFcmTokenByUserId(userId)).thenReturn(Optional.of("token-1"));
+        when(tokens.findFcmTokensByUserId(userId)).thenReturn(List.of("token-1"));
 
         channel.send(n, d);
 
@@ -70,7 +70,7 @@ class PushNotificationChannelTest {
     void missingTokenIsInvalid() {
         Notification n = notification();
         NotificationDelivery d = delivery(n);
-        when(tokens.findFcmTokenByUserId(userId)).thenReturn(Optional.empty());
+        when(tokens.findFcmTokensByUserId(userId)).thenReturn(List.of());
 
         assertThatThrownBy(() -> channel.send(n, d))
                 .isInstanceOf(NotificationDeliveryException.class)
@@ -82,12 +82,39 @@ class PushNotificationChannelTest {
     void invalidTokenIsRemoved() {
         Notification n = notification();
         NotificationDelivery d = delivery(n);
-        when(tokens.findFcmTokenByUserId(userId)).thenReturn(Optional.of("token-1"));
+        when(tokens.findFcmTokensByUserId(userId)).thenReturn(List.of("token-1"));
         doThrow(new PushDeliveryException(true, "UNREGISTERED", null))
                 .when(pushGateway).send(any(), any(), any(), any());
 
         assertThatThrownBy(() -> channel.send(n, d))
                 .isInstanceOf(NotificationDeliveryException.class);
         verify(tokens).invalidateToken("token-1");
+    }
+
+    @Test
+    @DisplayName("Every phone of the user gets it, also when one of them fails")
+    void sendsToAllPhones() {
+        Notification n = notification();
+        when(tokens.findFcmTokensByUserId(userId)).thenReturn(List.of("old", "phone", "tablet"));
+        doThrow(new PushDeliveryException(true, "UNREGISTERED", null)).when(pushGateway).send(eq("old"), any(), any(), any());
+
+        channel.send(n, delivery(n));
+
+        verify(pushGateway).send(eq("phone"), any(), any(), any());
+        verify(pushGateway).send(eq("tablet"), any(), any(), any());
+        verify(tokens).invalidateToken("old");
+    }
+
+    @Test
+    @DisplayName("It is tried again when no phone got it and one had a passing problem")
+    void retriesWhenNobodyGotIt() {
+        Notification n = notification();
+        when(tokens.findFcmTokensByUserId(userId)).thenReturn(List.of("old", "phone"));
+        doThrow(new PushDeliveryException(true, "UNREGISTERED", null)).when(pushGateway).send(eq("old"), any(), any(), any());
+        doThrow(new PushDeliveryException(false, "UNAVAILABLE", null)).when(pushGateway).send(eq("phone"), any(), any(), any());
+
+        assertThatThrownBy(() -> channel.send(n, delivery(n)))
+                .isInstanceOfSatisfying(NotificationDeliveryException.class,
+                        e -> assertThat(e.isInvalidRecipient()).isFalse());
     }
 }

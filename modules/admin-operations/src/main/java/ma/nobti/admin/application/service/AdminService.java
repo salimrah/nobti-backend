@@ -126,6 +126,10 @@ public class AdminService {
 
     @Transactional
     public void suspendUser(UUID actorId, String actorLabel, UUID userId, String reason) {
+        // Nobody could undo it when the only administrator does this.
+        if (actorId.equals(userId)) {
+            throw new IllegalArgumentException("You cannot suspend your own account");
+        }
         String previous = adminIdentityPort.findUser(userId).map(AdminIdentityPort.UserState::status).orElse(null);
         adminIdentityPort.suspendUser(userId);
         Map<String, Object> metadata = statusChange(previous, "DISABLED");
@@ -166,6 +170,7 @@ public class AdminService {
                 provider.address(),
                 provider.description(),
                 provider.status(),
+                provider.rejectionReason(),
                 provider.verified(),
                 provider.createdAt(),
                 provider.services().stream()
@@ -177,30 +182,33 @@ public class AdminService {
 
     @Transactional
     public void suspendProvider(UUID actorId, String actorLabel, UUID providerId) {
-        changeProviderStatus(actorId, actorLabel, providerId, "PROVIDER_SUSPENDED", "INACTIVE");
+        changeProviderStatus(actorId, actorLabel, providerId, "PROVIDER_SUSPENDED", "INACTIVE", null);
     }
 
     @Transactional
     public void reactivateProvider(UUID actorId, String actorLabel, UUID providerId) {
-        changeProviderStatus(actorId, actorLabel, providerId, "PROVIDER_REACTIVATED", "ACTIVE");
+        changeProviderStatus(actorId, actorLabel, providerId, "PROVIDER_REACTIVATED", "ACTIVE", null);
     }
 
     @Transactional
     public void approveProvider(UUID actorId, String actorLabel, UUID providerId) {
-        changeProviderStatus(actorId, actorLabel, providerId, "PROVIDER_APPROVED", "ACTIVE");
+        changeProviderStatus(actorId, actorLabel, providerId, "PROVIDER_APPROVED", "ACTIVE", null);
     }
 
     @Transactional
-    public void rejectProvider(UUID actorId, String actorLabel, UUID providerId) {
-        changeProviderStatus(actorId, actorLabel, providerId, "PROVIDER_REJECTED", "REJECTED");
+    public void rejectProvider(UUID actorId, String actorLabel, UUID providerId, String reason) {
+        changeProviderStatus(actorId, actorLabel, providerId, "PROVIDER_REJECTED", "REJECTED", reason);
     }
 
     private void changeProviderStatus(UUID actorId, String actorLabel, UUID providerId,
-                                      String action, String newStatus) {
+                                      String action, String newStatus, String reason) {
         AdminProviderPort.ProviderState before = adminProviderPort.findProvider(providerId)
                 .orElseThrow(() -> new NoSuchElementException("Provider not found"));
         Map<String, Object> metadata = statusChange(before.status(), newStatus);
         metadata.put("name", before.name());
+        if (reason != null && !reason.isBlank()) {
+            metadata.put("reason", reason.strip());
+        }
         switch (newStatus) {
             case "ACTIVE" -> {
                 if ("PROVIDER_REACTIVATED".equals(action)) {
@@ -210,7 +218,7 @@ public class AdminService {
                 }
             }
             case "INACTIVE" -> adminProviderPort.suspendProvider(providerId);
-            default -> adminProviderPort.rejectProvider(providerId);
+            default -> adminProviderPort.rejectProvider(providerId, reason);
         }
         auditService.record(actorId, resolveActor(actorId, actorLabel), action, "PROVIDER", providerId, metadata);
     }

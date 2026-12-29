@@ -3,11 +3,13 @@ package ma.nobti.provider.application.service;
 import ma.nobti.provider.application.dto.BusinessHoursRequest;
 import ma.nobti.provider.application.dto.DayHours;
 import ma.nobti.provider.domain.model.BusinessHours;
+import ma.nobti.provider.domain.model.Provider;
 import ma.nobti.provider.domain.port.service.BusinessHoursRepository;
 import ma.nobti.provider.domain.port.service.ProviderRepository;
 import ma.nobti.shared.domain.exception.NotFoundException;
 import ma.nobti.shared.domain.exception.ErrorCode;
 import ma.nobti.shared.domain.exception.ValidationException;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,6 +35,7 @@ public class BusinessHoursService {
     }
 
     @Transactional
+    @CacheEvict(value = "providerDetails", key = "#providerId")
     public List<DayHours> setBusinessHours(UUID providerId, BusinessHoursRequest request) {
         providerRepository.findById(providerId)
                 .orElseThrow(() -> new NotFoundException(ErrorCode.PROVIDER_NOT_FOUND, "Provider not found"));
@@ -74,6 +77,14 @@ public class BusinessHoursService {
                     return new DayHours(dayNum, DAY_NAMES.get(dayNum), null, null, true);
                 })
                 .toList();
+    }
+
+    /** For everyone, so only while the provider is active. */
+    @Transactional(readOnly = true)
+    public List<DayHours> getPublicHours(UUID providerId) {
+        providerRepository.findById(providerId).filter(Provider::isActive)
+                .orElseThrow(() -> new NotFoundException(ErrorCode.PROVIDER_NOT_FOUND, "Provider not found"));
+        return getBusinessHours(providerId);
     }
 
     private DayHours toResponse(BusinessHours hours) {

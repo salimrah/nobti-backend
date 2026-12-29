@@ -2,6 +2,7 @@ package ma.nobti.provider.application.dto;
 
 import ma.nobti.provider.domain.model.ProviderStatus;
 
+import java.time.Instant;
 import java.util.UUID;
 
 public record ProviderResponse(
@@ -24,5 +25,11 @@ public record ProviderResponse(
         double averageRating,
         int ratingCount,
         boolean openNow,
-        String timeZone
+        String timeZone,
+        /** Null while it is open by its hours, or if it never opens. */
+        Instant nextOpening,
+        boolean appointmentsEnabled,
+        boolean walkInsEnabled,
+        /** Only while the provider is rejected, which only the owner can see. */
+        String rejectionReason
 ) {}

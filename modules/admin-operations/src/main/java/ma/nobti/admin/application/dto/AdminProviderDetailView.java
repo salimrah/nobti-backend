@@ -16,6 +16,7 @@ public record AdminProviderDetailView(
         String address,
         String description,
         String status,
+        String rejectionReason,
         boolean verified,
         Instant createdAt,
         List<Service> services) {

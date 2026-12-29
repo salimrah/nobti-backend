@@ -26,7 +26,7 @@ public interface AdminProviderPort {
 
     void approveProvider(UUID providerId);
 
-    void rejectProvider(UUID providerId);
+    void rejectProvider(UUID providerId, String reason);
 
     void suspendProvider(UUID providerId);
 
@@ -46,8 +46,8 @@ public interface AdminProviderPort {
     }
 
     record ProviderDetail(UUID id, UUID userId, String name, String category, String address,
-                          String description, String status, boolean verified, Instant createdAt,
-                          List<ServiceRow> services) {
+                          String description, String status, String rejectionReason, boolean verified,
+                          Instant createdAt, List<ServiceRow> services) {
     }
 
     record ServiceRow(UUID id, String name, String category, long durationMinutes,

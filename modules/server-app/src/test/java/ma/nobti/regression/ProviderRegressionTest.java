@@ -10,6 +10,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.core.io.ClassPathResource;
 import com.jayway.jsonpath.JsonPath;
 import jakarta.persistence.EntityManagerFactory;
+import ma.nobti.booking.application.service.AppointmentReminderService;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
@@ -28,6 +29,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class ProviderRegressionTest extends RegressionTestSupport {
 
     @Autowired PlatformTransactionManager transactions;
+
+    @Autowired ma.nobti.provider.application.service.ProviderApplicationService providers;
 
     @Autowired EntityManagerFactory entityManagerFactory;
 
@@ -259,6 +262,103 @@ class ProviderRegressionTest extends RegressionTestSupport {
                 String.class, client.id()))
                 .containsExactly("Rendez-vous annulé | Atlas a annulé votre rendez-vous du " + day + " à 09:00."));
         created(book(provider, service, start, Duration.ofMinutes(30)));
+    }
+
+    @Autowired AppointmentReminderService reminders;
+
+    @Test
+    void theOwnerHearsAboutBookingsAndTheClientIsRemindedTwice() {
+        TestProvider provider = newProvider();
+        UUID service = newService(provider, 50);
+        LocalDate date = LocalDate.now(ZoneOffset.UTC).plusDays(5);
+        created(call("PUT", "/api/v1/providers/self", provider.token(),
+                Map.of("name", "Atlas", "category", "Hair", "timeZone", "Etc/UTC")));
+        created(call("POST", "/api/v1/providers/self/availability", provider.token(),
+                Map.of("specificDate", date.toString(), "startTime", "09:00", "endTime", "10:00")));
+        TestUser client = newUser();
+        UUID id = UUID.fromString(created(book(provider, client, service,
+                date.atTime(9, 0).toInstant(ZoneOffset.UTC), Duration.ofMinutes(30))).text("id"));
+        String day = date.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        eventually(() -> assertThat(messages(provider.owner().id(), "appointment.booked"))
+                .containsExactly(day + ", 09:00 · Test User · Cut"));
+        assertThat(messages(client.id(), "appointment.booked")).isEmpty();
+
+        reminders.remind();
+        assertThat(reminded(id)).as("five days before").isZero();
+        move(id, "23 hours", "1 hour");
+        reminders.remind();
+        assertThat(reminded(id)).as("just booked").isZero();
+        move(id, "23 hours", "3 days");
+        reminders.remind();
+        reminders.remind();
+        move(id, "110 minutes", "3 days");
+        reminders.remind();
+        reminders.remind();
+        eventually(() -> assertThat(messages(client.id(), "appointment.reminder"))
+                .hasSize(2).allMatch(text -> text.startsWith("Atlas: ")));
+
+        created(call("PUT", "/api/v1/appointments/" + id + "/cancel", client.token(), null));
+        eventually(() -> assertThat(messages(provider.owner().id(), "appointment.cancelled_by_client"))
+                .singleElement().asString().endsWith(" · Test User · Cut"));
+        jdbc.update("update appointment set day_reminder_at = null, soon_reminder_at = null where id = ?", id);
+        reminders.remind();
+        assertThat(reminded(id)).as("cancelled").isZero();
+    }
+
+    private void move(UUID appointment, String startsIn, String bookedAgo) {
+        jdbc.update("update appointment set start_time = (now() at time zone 'utc') + cast(? as interval), "
+                + "end_time = (now() at time zone 'utc') + cast(? as interval) + interval '30 minutes', "
+                + "created_at = (now() at time zone 'utc') - cast(? as interval) where id = ?",
+                startsIn, startsIn, bookedAgo, appointment);
+    }
+
+    private long reminded(UUID appointment) {
+        return count("select count(*) from appointment where id = ? "
+                + "and (day_reminder_at is not null or soon_reminder_at is not null)", appointment);
+    }
+
+    private List<String> messages(UUID user, String type) {
+        return jdbc.queryForList("select body from notification where user_id = ? and type = ?",
+                String.class, user, type);
+    }
+
+    @Test
+    void clientsSeeTheHoursAndWhetherTheyCanBook() {
+        TestProvider provider = newProvider();
+        String page = "/api/v1/providers/" + provider.id();
+        created(call("PUT", "/api/v1/providers/self/hours", provider.token(), Map.of("days", List.of(
+                Map.of("dayOfWeek", LocalDate.now(ZoneOffset.UTC).plusDays(3).getDayOfWeek().getValue(),
+                        "opensAt", "09:00", "closesAt", "10:00", "closed", false)))));
+
+        assertThat(created(call("GET", page + "/hours", null, null)).json()).hasSize(7);
+        var seen = created(call("GET", page, null, null)).json();
+        assertThat(seen.get("openNow").asBoolean()).isFalse();
+        assertThat(java.time.Instant.parse(seen.get("nextOpening").asText())).isAfter(java.time.Instant.now());
+        assertThat(seen.get("appointmentsEnabled").asBoolean()).isTrue();
+
+        created(call("PUT", "/api/v1/providers/self/settings", provider.token(), Map.of("maxPartySize", 10,
+                "walkInsEnabled", false, "appointmentsEnabled", false, "noShowGraceMinutes", 10,
+                "cancellationWindowMinutes", 60, "autoFillEnabled", true, "loyaltyPointsPerVisit", 10)));
+        seen = created(call("GET", page, null, null)).json();
+        assertThat(seen.get("appointmentsEnabled").asBoolean()).isFalse();
+        assertThat(seen.get("walkInsEnabled").asBoolean()).isFalse();
+    }
+
+    @Test
+    void aRejectedProviderReadsWhyAndAppliesAgain() {
+        TestProvider provider = newProvider();
+        assertThat(call("POST", "/api/v1/providers/self/apply-again", provider.token(), null).status()).isEqualTo(409);
+        providers.rejectProvider(provider.id(), " The address is missing. ");
+
+        assertThat(call("GET", "/api/v1/providers/" + provider.id() + "/hours", null, null).status()).isEqualTo(404);
+        var mine = created(call("GET", "/api/v1/providers/self", provider.token(), null));
+        assertThat(mine.text("status")).isEqualTo("REJECTED");
+        assertThat(mine.text("rejectionReason")).isEqualTo("The address is missing.");
+
+        assertThat(created(call("POST", "/api/v1/providers/self/apply-again", provider.token(), null))
+                .text("status")).isEqualTo("PENDING");
+        assertThat(providers.getPendingProviders()).anyMatch(one -> one.id().equals(provider.id())
+                && one.rejectionReason() == null);
     }
 
     @Test

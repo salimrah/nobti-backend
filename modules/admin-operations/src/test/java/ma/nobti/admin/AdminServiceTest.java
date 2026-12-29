@@ -109,6 +109,15 @@ class AdminServiceTest {
     }
 
     @Test
+    @DisplayName("An administrator cannot suspend the own account")
+    void suspendBlocksSelf() {
+        assertThatThrownBy(() -> service.suspendUser(actor, "ops", actor, "test"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("own");
+        verify(identity, never()).suspendUser(any());
+    }
+
+    @Test
     @DisplayName("Bulk actions skip the acting administrator")
     void bulkSkipsSelf() {
         var results = service.bulkUserAction(actor, "ops",

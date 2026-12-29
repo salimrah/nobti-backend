@@ -55,6 +55,10 @@ public class Provider {
     @Column(nullable = false, length = 20)
     private ProviderStatus status;
 
+    /** Why Nobti did not approve it. */
+    @Column(name = "rejection_reason", length = 500)
+    private String rejectionReason;
+
     @Column(nullable = false)
     private boolean verified;
 

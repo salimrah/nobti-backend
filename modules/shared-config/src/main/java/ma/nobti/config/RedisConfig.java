@@ -109,7 +109,8 @@ public class RedisConfig implements CachingConfigurer {
 
         Map<String, RedisCacheConfiguration> cacheConfigurations = new HashMap<>();
         cacheConfigurations.put("providers", defaultCacheConfig(serializer, Duration.ofMinutes(10)));
-        cacheConfigurations.put("providerDetails", defaultCacheConfig(serializer, Duration.ofMinutes(10)));
+        // Short, because it says whether the provider is open now.
+        cacheConfigurations.put("providerDetails", defaultCacheConfig(serializer, Duration.ofMinutes(1)));
         cacheConfigurations.put("queueStatus", defaultCacheConfig(serializer, Duration.ofSeconds(30)));
         cacheConfigurations.put("services", defaultCacheConfig(serializer, Duration.ofMinutes(5)));
         cacheConfigurations.put("ratings", defaultCacheConfig(serializer, Duration.ofMinutes(5)));

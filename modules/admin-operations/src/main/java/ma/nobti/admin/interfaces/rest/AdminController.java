@@ -2,6 +2,7 @@ package ma.nobti.admin.interfaces.rest;
 
 import jakarta.validation.Valid;
 import ma.nobti.admin.application.dto.AdminAccountView;
+import ma.nobti.admin.application.dto.RejectProviderRequest;
 import ma.nobti.admin.application.dto.AdminApiKeyView;
 import ma.nobti.admin.application.dto.BulkActionResult;
 import ma.nobti.admin.application.dto.BulkUserActionRequest;
@@ -218,8 +219,10 @@ public class AdminController {
 
     @PutMapping("/providers/{providerId}/reject")
     public ResponseEntity<Void> rejectProvider(@AuthenticationPrincipal UserPrincipal principal,
-                                               @PathVariable UUID providerId) {
-        adminService.rejectProvider(principal.id(), principal.email(), providerId);
+                                               @PathVariable UUID providerId,
+                                               @Valid @RequestBody(required = false) RejectProviderRequest request) {
+        adminService.rejectProvider(principal.id(), principal.email(), providerId,
+                request == null ? null : request.reason());
         return ResponseEntity.ok().build();
     }
 
