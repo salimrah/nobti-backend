@@ -10,6 +10,8 @@ import java.time.Instant;
 public class AppointmentResponse {
     private String id;
     private String userId;
+    /** Only in the answers for the business. */
+    private String clientName;
     private String providerId;
     private String providerName;
     private String serviceId;

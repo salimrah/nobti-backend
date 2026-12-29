@@ -201,8 +201,56 @@ class ProviderRegressionTest extends RegressionTestSupport {
                 .as("provider is not active").isEqualTo(400);
     }
 
+    @Test
+    void appointmentsHaveNamesAndOnlyTheBusinessSeesTheClient() {
+        TestProvider provider = newProvider();
+        UUID service = newService(provider, 50);
+        LocalDate date = LocalDate.now(ZoneOffset.UTC).plusDays(5);
+        created(call("POST", "/api/v1/providers/self/availability", provider.token(),
+                Map.of("specificDate", date.toString(), "startTime", "09:00", "endTime", "10:00")));
+        TestUser client = newUser();
+        String slots = created(call("GET", "/api/v1/providers/" + provider.id() + "/slots?date=" + date
+                + "&serviceId=" + service, client.token(), null)).body();
+        Instant start = Instant.parse(JsonPath.<String>read(slots, "$.slots[0].startsAt"));
+
+        Response booked = created(book(provider, client, service, start, Duration.ofMinutes(30)));
+        assertThat(booked.text("serviceName")).isEqualTo("Cut");
+        // The name stays when the service is not offered any more.
+        created(call("DELETE", "/api/v1/providers/self/services/" + service, provider.token(), null));
+        assertThat(created(call("GET", "/api/v1/providers/" + provider.id(), client.token(), null)).body())
+                .doesNotContain(service.toString());
+
+        var own = created(call("GET", "/api/v1/appointments/me", client.token(), null)).json().get(0);
+        assertThat(own.get("providerName").asText()).startsWith("Provider ");
+        assertThat(own.get("serviceName").asText()).isEqualTo("Cut");
+        assertThat(own.path("clientName").asText("")).isEmpty();
+
+        var seen = created(call("GET", "/api/v1/providers/self/appointments?date=" + date, provider.token(), null))
+                .json().get(0);
+        assertThat(seen.get("clientName").asText()).isEqualTo("Test User");
+        assertThat(seen.get("serviceName").asText()).isEqualTo("Cut");
+    }
+
+    @Test
+    void aFreeBusinessOffersTenServices() {
+        TestProvider provider = newProvider();
+        for (int i = 0; i < 10; i++) {
+            newService(provider, 50);
+        }
+
+        Response eleventh = call("POST", "/api/v1/providers/self/services", provider.token(),
+                Map.of("name", "Cut", "duration", "PT30M", "price", 50, "category", "Hair"));
+
+        assertThat(eleventh.isSuccess()).isFalse();
+        assertThat(eleventh.text("errorCode")).isEqualTo("SUB_002");
+    }
+
     private Response book(TestProvider provider, UUID service, Instant start, Duration length) {
-        return call("POST", "/api/v1/providers/" + provider.id() + "/appointments", newUser().token(),
+        return book(provider, newUser(), service, start, length);
+    }
+
+    private Response book(TestProvider provider, TestUser client, UUID service, Instant start, Duration length) {
+        return call("POST", "/api/v1/providers/" + provider.id() + "/appointments", client.token(),
                 Map.of("providerId", provider.id().toString(), "serviceId", service.toString(),
                         "startTime", start.toString(), "endTime", start.plus(length).toString()));
     }
