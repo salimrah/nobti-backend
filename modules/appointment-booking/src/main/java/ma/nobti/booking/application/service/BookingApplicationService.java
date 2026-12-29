@@ -284,7 +284,10 @@ public class BookingApplicationService {
 
     /** For the business itself: with the names of the clients. */
     public List<AppointmentResponse> getProviderAppointments(UUID providerId, LocalDate date) {
-        List<Appointment> appointments = findProviderAppointments(providerId, date);
+        return forBusiness(findProviderAppointments(providerId, date));
+    }
+
+    List<AppointmentResponse> forBusiness(List<Appointment> appointments) {
         return toResponses(appointments, clients.clientNames(ids(appointments, Appointment::getUserId)));
     }
 

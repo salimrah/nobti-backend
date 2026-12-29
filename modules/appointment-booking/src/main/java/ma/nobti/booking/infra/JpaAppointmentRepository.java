@@ -49,4 +49,21 @@ public interface JpaAppointmentRepository extends JpaRepository<Appointment, UUI
     @Query("UPDATE Appointment a SET a.soonReminderAt = :now WHERE a.id = :id AND a.soonReminderAt IS NULL "
             + "AND a.status IN ('PENDING', 'CONFIRMED')")
     int claimSoonReminder(@Param("id") UUID id, @Param("now") Instant now);
+
+    @Override
+    @Query("SELECT a FROM Appointment a WHERE a.providerId = :pid AND a.status = 'CONFIRMED' "
+            + "AND a.endTime > :after AND a.endTime <= :before ORDER BY a.startTime DESC LIMIT 50")
+    List<Appointment> findUnanswered(@Param("pid") UUID providerId, @Param("after") Instant endedAfter,
+                                     @Param("before") Instant endedBefore);
+
+    @Override
+    @Query("SELECT a FROM Appointment a WHERE a.outcomeUnknownAt IS NULL AND a.status = 'CONFIRMED' "
+            + "AND a.endTime <= :before ORDER BY a.endTime LIMIT 1000")
+    List<Appointment> findNewlyUnknown(@Param("before") Instant endedBefore);
+
+    @Override
+    @Modifying
+    @Query("UPDATE Appointment a SET a.outcomeUnknownAt = :now WHERE a.id = :id AND a.outcomeUnknownAt IS NULL "
+            + "AND a.status = 'CONFIRMED'")
+    int claimOutcomeUnknown(@Param("id") UUID id, @Param("now") Instant now);
 }

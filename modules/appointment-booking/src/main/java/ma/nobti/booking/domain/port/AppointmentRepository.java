@@ -23,6 +23,15 @@ public interface AppointmentRepository {
     List<Appointment> findForDayReminder(Instant after, Instant until);
     List<Appointment> findForSoonReminder(Instant after, Instant until);
 
+    /** Those that ended in the period and nobody said whether the client came, the latest first. */
+    List<Appointment> findUnanswered(UUID providerId, Instant endedAfter, Instant endedBefore);
+
+    /** The same for all businesses, without those that are already marked as unknown. */
+    List<Appointment> findNewlyUnknown(Instant endedBefore);
+
+    /** 1 for the caller that may record it. */
+    int claimOutcomeUnknown(UUID id, Instant now);
+
     /** 1 for the caller that may send it; 0 if it was sent, or the appointment is cancelled by now. */
     int claimDayReminder(UUID id, Instant now);
     int claimSoonReminder(UUID id, Instant now);
