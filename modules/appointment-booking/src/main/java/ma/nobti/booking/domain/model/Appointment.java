@@ -43,6 +43,11 @@ public class Appointment {
     @Column(length = 500)
     private String notes;
 
+    /** When the client was reminded; null means not yet. */
+    private Instant dayReminderAt;
+
+    private Instant soonReminderAt;
+
     @Column(nullable = false)
     private Instant createdAt;
 

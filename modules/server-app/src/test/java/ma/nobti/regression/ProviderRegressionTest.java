@@ -10,6 +10,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.core.io.ClassPathResource;
 import com.jayway.jsonpath.JsonPath;
 import jakarta.persistence.EntityManagerFactory;
+import ma.nobti.booking.application.service.AppointmentReminderService;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
@@ -259,6 +260,64 @@ class ProviderRegressionTest extends RegressionTestSupport {
                 String.class, client.id()))
                 .containsExactly("Rendez-vous annulé | Atlas a annulé votre rendez-vous du " + day + " à 09:00."));
         created(book(provider, service, start, Duration.ofMinutes(30)));
+    }
+
+    @Autowired AppointmentReminderService reminders;
+
+    @Test
+    void theOwnerHearsAboutBookingsAndTheClientIsRemindedTwice() {
+        TestProvider provider = newProvider();
+        UUID service = newService(provider, 50);
+        LocalDate date = LocalDate.now(ZoneOffset.UTC).plusDays(5);
+        created(call("PUT", "/api/v1/providers/self", provider.token(),
+                Map.of("name", "Atlas", "category", "Hair", "timeZone", "Etc/UTC")));
+        created(call("POST", "/api/v1/providers/self/availability", provider.token(),
+                Map.of("specificDate", date.toString(), "startTime", "09:00", "endTime", "10:00")));
+        TestUser client = newUser();
+        UUID id = UUID.fromString(created(book(provider, client, service,
+                date.atTime(9, 0).toInstant(ZoneOffset.UTC), Duration.ofMinutes(30))).text("id"));
+        String day = date.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        eventually(() -> assertThat(messages(provider.owner().id(), "appointment.booked"))
+                .containsExactly(day + ", 09:00 · Test User · Cut"));
+        assertThat(messages(client.id(), "appointment.booked")).isEmpty();
+
+        reminders.remind();
+        assertThat(reminded(id)).as("five days before").isZero();
+        move(id, "23 hours", "1 hour");
+        reminders.remind();
+        assertThat(reminded(id)).as("just booked").isZero();
+        move(id, "23 hours", "3 days");
+        reminders.remind();
+        reminders.remind();
+        move(id, "110 minutes", "3 days");
+        reminders.remind();
+        reminders.remind();
+        eventually(() -> assertThat(messages(client.id(), "appointment.reminder"))
+                .hasSize(2).allMatch(text -> text.startsWith("Atlas: ")));
+
+        created(call("PUT", "/api/v1/appointments/" + id + "/cancel", client.token(), null));
+        eventually(() -> assertThat(messages(provider.owner().id(), "appointment.cancelled_by_client"))
+                .singleElement().asString().endsWith(" · Test User · Cut"));
+        jdbc.update("update appointment set day_reminder_at = null, soon_reminder_at = null where id = ?", id);
+        reminders.remind();
+        assertThat(reminded(id)).as("cancelled").isZero();
+    }
+
+    private void move(UUID appointment, String startsIn, String bookedAgo) {
+        jdbc.update("update appointment set start_time = (now() at time zone 'utc') + cast(? as interval), "
+                + "end_time = (now() at time zone 'utc') + cast(? as interval) + interval '30 minutes', "
+                + "created_at = (now() at time zone 'utc') - cast(? as interval) where id = ?",
+                startsIn, startsIn, bookedAgo, appointment);
+    }
+
+    private long reminded(UUID appointment) {
+        return count("select count(*) from appointment where id = ? "
+                + "and (day_reminder_at is not null or soon_reminder_at is not null)", appointment);
+    }
+
+    private List<String> messages(UUID user, String type) {
+        return jdbc.queryForList("select body from notification where user_id = ? and type = ?",
+                String.class, user, type);
     }
 
     @Test

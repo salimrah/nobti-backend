@@ -21,6 +21,12 @@ public class ProviderLookupAdapter implements ProviderLookupPort {
     }
 
     @Override
+    public Optional<UUID> findUserIdByProviderId(UUID providerId) {
+        return providerRepository.findById(providerId)
+            .map(provider -> provider.getUserId());
+    }
+
+    @Override
     public Optional<String> findProviderName(UUID providerId) {
         return providerRepository.findById(providerId)
             .map(provider -> provider.getName());

@@ -55,6 +55,10 @@ public class UserDataPurgeAdapter implements UserDataPurgePort {
             "DELETE FROM notification_digest_entry WHERE user_id = ?",
             "DELETE FROM notification_event WHERE notification_id IN (SELECT id FROM notification WHERE user_id = ?)",
             "DELETE FROM notification WHERE user_id = ?",
+            // Messages to a business with the name of the client.
+            "DELETE FROM notification_event WHERE notification_id IN "
+                    + "(SELECT id FROM notification WHERE data->>'clientId' = CAST(? AS uuid)::text)",
+            "DELETE FROM notification WHERE data->>'clientId' = CAST(? AS uuid)::text",
             "DELETE FROM review_media WHERE review_id IN (SELECT id FROM provider_rating WHERE customer_id = ?)",
             "UPDATE provider_rating SET comment = NULL WHERE customer_id = ?",
             "UPDATE appointment SET notes = NULL WHERE user_id = ?",

@@ -2,7 +2,7 @@ package ma.nobti.app.events;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import ma.nobti.booking.domain.event.AppointmentCancelledByProviderEvent;
+import ma.nobti.booking.domain.event.AppointmentChangedEvent;
 import ma.nobti.identity.domain.event.OtpFailedEvent;
 import ma.nobti.identity.domain.event.OtpInitiatedEvent;
 import ma.nobti.identity.domain.event.OtpVerifiedEvent;
@@ -53,7 +53,7 @@ public class RabbitMqEventConsumer {
             Map.entry("queue.client.turn.started", ClientTurnStartedEvent.class),
             Map.entry("queue.client.service.completed", ClientServiceCompletedEvent.class),
             Map.entry("queue.advanced", QueueAdvancedEvent.class),
-            Map.entry("appointment.cancelled_by_provider", AppointmentCancelledByProviderEvent.class),
+            Map.entry("appointment.changed", AppointmentChangedEvent.class),
             Map.entry("provider.created", ProviderCreatedEvent.class),
             Map.entry("provider.updated", ProviderUpdatedEvent.class),
             Map.entry("provider.rated", ProviderRatedEvent.class),

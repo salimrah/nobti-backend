@@ -4,6 +4,7 @@ import ma.nobti.booking.domain.model.Appointment;
 import ma.nobti.booking.domain.model.AppointmentStatus;
 import ma.nobti.booking.domain.port.AppointmentRepository;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -26,4 +27,26 @@ public interface JpaAppointmentRepository extends JpaRepository<Appointment, UUI
 
     @Query("SELECT a FROM Appointment a WHERE a.providerId = :pid AND a.status <> 'CANCELLED' AND a.startTime < :to AND a.endTime > :from")
     List<Appointment> findOccupying(@Param("pid") UUID providerId, @Param("from") Instant from, @Param("to") Instant to);
+
+    @Override
+    @Query("SELECT a FROM Appointment a WHERE a.dayReminderAt IS NULL AND a.status IN ('PENDING', 'CONFIRMED') "
+            + "AND a.startTime > :after AND a.startTime <= :until ORDER BY a.startTime")
+    List<Appointment> findForDayReminder(@Param("after") Instant after, @Param("until") Instant until);
+
+    @Override
+    @Modifying
+    @Query("UPDATE Appointment a SET a.dayReminderAt = :now WHERE a.id = :id AND a.dayReminderAt IS NULL "
+            + "AND a.status IN ('PENDING', 'CONFIRMED')")
+    int claimDayReminder(@Param("id") UUID id, @Param("now") Instant now);
+
+    @Override
+    @Query("SELECT a FROM Appointment a WHERE a.soonReminderAt IS NULL AND a.status IN ('PENDING', 'CONFIRMED') "
+            + "AND a.startTime > :after AND a.startTime <= :until ORDER BY a.startTime")
+    List<Appointment> findForSoonReminder(@Param("after") Instant after, @Param("until") Instant until);
+
+    @Override
+    @Modifying
+    @Query("UPDATE Appointment a SET a.soonReminderAt = :now WHERE a.id = :id AND a.soonReminderAt IS NULL "
+            + "AND a.status IN ('PENDING', 'CONFIRMED')")
+    int claimSoonReminder(@Param("id") UUID id, @Param("now") Instant now);
 }

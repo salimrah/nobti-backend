@@ -18,4 +18,12 @@ public interface AppointmentRepository {
     List<Appointment> findByProviderId(UUID providerId);
     /** Appointments that take up time in the period, also when they began before it. */
     List<Appointment> findOccupying(UUID providerId, Instant from, Instant to);
+
+    /** Those that begin in the period and whose client got no reminder yet. */
+    List<Appointment> findForDayReminder(Instant after, Instant until);
+    List<Appointment> findForSoonReminder(Instant after, Instant until);
+
+    /** 1 for the caller that may send it; 0 if it was sent, or the appointment is cancelled by now. */
+    int claimDayReminder(UUID id, Instant now);
+    int claimSoonReminder(UUID id, Instant now);
 }

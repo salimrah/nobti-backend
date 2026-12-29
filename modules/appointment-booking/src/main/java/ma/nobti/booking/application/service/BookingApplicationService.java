@@ -2,7 +2,7 @@ package ma.nobti.booking.application.service;
 
 import lombok.RequiredArgsConstructor;
 import ma.nobti.booking.application.dto.*;
-import ma.nobti.booking.domain.event.AppointmentCancelledByProviderEvent;
+import ma.nobti.booking.domain.event.AppointmentChangedEvent.Change;
 import ma.nobti.booking.domain.model.Appointment;
 import ma.nobti.booking.domain.model.AppointmentStatus;
 import ma.nobti.booking.domain.model.AvailabilitySlot;
@@ -12,7 +12,6 @@ import ma.nobti.booking.domain.port.service.AppointmentNamesPort;
 import ma.nobti.booking.domain.port.service.BookingClientNamesPort;
 import ma.nobti.booking.domain.port.service.ProviderBookingPolicyPort;
 import ma.nobti.payment.domain.port.ProviderLookupPort;
-import ma.nobti.shared.domain.event.EventBus;
 import ma.nobti.shared.domain.exception.ErrorCode;
 import ma.nobti.shared.domain.exception.ValidationException;
 import org.springframework.security.access.AccessDeniedException;
@@ -34,7 +33,7 @@ public class BookingApplicationService {
     private final ProviderBookingPolicyPort bookingPolicy;
     private final AppointmentNamesPort names;
     private final BookingClientNamesPort clients;
-    private final EventBus eventBus;
+    private final AppointmentAnnouncer announcer;
     private final Clock clock;
 
     /** A visit without a chosen service takes this long. Bookable times start at this interval. */
@@ -86,6 +85,7 @@ public class BookingApplicationService {
         );
         appointment.confirm();
         appointment = appointmentRepository.save(appointment);
+        announcer.announce(Change.BOOKED, List.of(appointment));
 
         return toResponses(List.of(appointment), Map.of()).getFirst();
     }
@@ -176,6 +176,7 @@ public class BookingApplicationService {
 
         appointment.cancel();
         appointmentRepository.save(appointment);
+        announcer.announce(Change.CANCELLED_BY_CLIENT, List.of(appointment));
     }
 
     /** The cancellation window is only for clients: a business that must close can always cancel, and the client is told. */
@@ -188,17 +189,7 @@ public class BookingApplicationService {
         }
         appointment.cancel();
         appointmentRepository.save(appointment);
-        tellClients(appointment.getProviderId(), List.of(appointment));
-    }
-
-    private void tellClients(UUID providerId, List<Appointment> cancelled) {
-        if (cancelled.isEmpty()) {
-            return;
-        }
-        String name = names.providerNames(Set.of(providerId)).getOrDefault(providerId, "");
-        String zone = bookingPolicy.policy(providerId).zone().getId();
-        cancelled.forEach(a -> eventBus.publish(new AppointmentCancelledByProviderEvent(
-                a.getId(), a.getUserId(), providerId, name, a.getStartTime(), zone)));
+        announcer.announce(Change.CANCELLED_BY_PROVIDER, List.of(appointment));
     }
 
     @Transactional
@@ -228,12 +219,13 @@ public class BookingApplicationService {
     /** Ignores the cancellation window: the client's account is being deleted. */
     @Transactional
     public void cancelUpcomingOfClient(UUID userId) {
-        cancelUpcoming(appointmentRepository.findByUserId(userId));
+        announcer.announce(Change.CANCELLED_BY_CLIENT, cancelUpcoming(appointmentRepository.findByUserId(userId)));
     }
 
     @Transactional
     public void cancelUpcomingOfProvider(UUID providerId) {
-        tellClients(providerId, cancelUpcoming(appointmentRepository.findByProviderId(providerId)));
+        announcer.announce(Change.CANCELLED_BY_PROVIDER,
+                cancelUpcoming(appointmentRepository.findByProviderId(providerId)));
     }
 
     private List<Appointment> cancelUpcoming(List<Appointment> appointments) {
