@@ -3,6 +3,7 @@ package ma.nobti.activity.domain;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -30,4 +31,7 @@ public interface BusinessContextPort {
             return category != null && HEALTH.matcher(category).find();
         }
     }
+
+    /** Where there are active businesses. */
+    Set<Area> areas();
 }

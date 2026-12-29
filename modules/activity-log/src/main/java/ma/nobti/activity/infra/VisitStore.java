@@ -28,13 +28,16 @@ public class VisitStore {
             on conflict (visit_id) do update set outcome = excluded.outcome, waited_minutes = excluded.waited_minutes,
                 service_minutes = excluded.service_minutes, ended_at = excluded.ended_at, quality = excluded.quality""";
 
-    /** Only what had already ended when the client joined or booked: a model must not see the future. */
+    /**
+     * Only what had already ended when the client joined or booked: a model must not see the future. Old visits
+     * without a person keep what was known.
+     */
     private static final String HISTORY = """
             update activity.visit v set
-                previous_visits = (select count(*) from activity.visit p where p.subject_id = v.subject_id
-                    and p.provider_id = v.provider_id and p.outcome = 'COMPLETED' and p.ended_at <= v.known_at),
-                previous_no_shows = (select count(*) from activity.visit p where p.subject_id = v.subject_id
-                    and p.provider_id = v.provider_id and p.outcome = 'NO_SHOW' and p.ended_at <= v.known_at),
+                previous_visits = case when v.subject_id is null then v.previous_visits else (select count(*) from activity.visit p where p.subject_id = v.subject_id
+                    and p.provider_id = v.provider_id and p.outcome = 'COMPLETED' and p.ended_at <= v.known_at) end,
+                previous_no_shows = case when v.subject_id is null then v.previous_no_shows else (select count(*) from activity.visit p where p.subject_id = v.subject_id
+                    and p.provider_id = v.provider_id and p.outcome = 'NO_SHOW' and p.ended_at <= v.known_at) end,
                 recent_pace_minutes = (select avg(l.service_minutes) from (select p.service_minutes
                     from activity.visit p where p.provider_id = v.provider_id and p.service_minutes is not null
                     and p.ended_at <= v.known_at and p.ended_at > v.known_at - interval '12 hours'

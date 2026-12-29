@@ -1,6 +1,7 @@
 package ma.nobti.app.activity;
 
 import lombok.RequiredArgsConstructor;
+import ma.nobti.activity.domain.Area;
 import ma.nobti.activity.domain.BusinessContextPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -11,7 +12,9 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @Component
@@ -46,6 +49,13 @@ public class BusinessContextAdapter implements BusinessContextPort {
                 providerId, local.getDayOfWeek().getValue()).stream()
                 .filter(day -> !local.toLocalTime().isBefore(day.opens()) && local.toLocalTime().isBefore(day.closes()))
                 .findFirst().orElse(null);
+    }
+
+    @Override
+    public Set<Area> areas() {
+        return new HashSet<>(jdbc.query("select latitude, longitude from provider where status = 'ACTIVE' "
+                + "and latitude is not null and longitude is not null",
+                (row, i) -> Area.of(row.getDouble("latitude"), row.getDouble("longitude"))));
     }
 
     @Override

@@ -57,6 +57,7 @@ caffeine = { module = "com.github.ben-manes.caffeine:caffeine", version.ref = "c
 caffeine-jcache = { module = "com.github.ben-manes.caffeine:jcache", version.ref = "caffeine" }
 commons-lang3 = { module = "org.apache.commons:commons-lang3" }
 firebase-admin = { module = "com.google.firebase:firebase-admin", version.ref = "firebase" }
+parquet-floor = { module = "blue.strategic.parquet:parquet-floor", version = "2.5" }
 flyway-postgresql = { module = "org.flywaydb:flyway-database-postgresql" }
 google-cloud-storage = { module = "com.google.cloud:google-cloud-storage", version = "2.46.0" }
 hibernate-jcache = { module = "org.hibernate.orm:hibernate-jcache" }

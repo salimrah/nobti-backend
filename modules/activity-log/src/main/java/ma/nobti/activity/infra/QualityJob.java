@@ -56,6 +56,13 @@ public class QualityJob {
                 select percentile_cont(0.95) within group (order by extract(epoch from recorded_at - occurred_at))
                 from activity.event where source = 'server' and occurred_at >= ? and occurred_at < ?""",
                 Double.class, Timestamp.from(yesterday), Timestamp.from(today)));
+        save(today, QualityCheck.CALENDAR_DAYS_TO_FILL, jdbc.queryForObject("""
+                select count(*) from generate_series(cast(? as timestamptz) - interval '60 days',
+                    cast(? as timestamptz) + interval '60 days', interval '1 day') d
+                left join activity.calendar_day c on c.day = d::date and c.country = 'MA'
+                where d::date >= (select min(day) from activity.calendar_day)
+                and (c.day is null or (not c.confirmed and d < cast(? as timestamptz)))""",
+                Double.class, Timestamp.from(today), Timestamp.from(today), Timestamp.from(today)));
     }
 
     private void save(Instant day, QualityCheck check, Double value) {

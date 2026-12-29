@@ -20,7 +20,9 @@ public enum QualityCheck {
     /** Events with a name or field that the backend does not know. */
     REFUSED_EVENTS(0, false),
     /** Seconds between happening and being stored, for 95 of 100 events of the backend. */
-    SECONDS_TO_STORE(10, false);
+    SECONDS_TO_STORE(10, false),
+    /** Past days that are not confirmed, and days of the next two months that are missing. */
+    CALENDAR_DAYS_TO_FILL(0, false);
 
     /** Fewer events in an hour say nothing. */
     private static final int ENOUGH = 20;
