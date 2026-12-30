@@ -87,6 +87,10 @@ public class PersonalRecordsAdapter implements PersonalRecordsPort {
         QUERIES.put("securityEvents", """
                 select event_type, ip_address, user_agent, created_at
                 from security_logs where user_id = ? order by created_at""");
+        QUERIES.put("activity", """
+                select e.name, e.occurred_at, p.name as provider, e.props
+                from activity.subject s join activity.event e on e.subject_id = s.subject_id
+                left join provider p on p.id = e.provider_id where s.user_id = ? order by e.occurred_at""");
         QUERIES.put("businesses", """
                 select name, description, address, latitude, longitude, logo_url, status, created_at
                 from provider where user_id = ?""");

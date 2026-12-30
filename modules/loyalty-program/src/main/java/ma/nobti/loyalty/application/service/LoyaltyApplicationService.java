@@ -11,6 +11,9 @@ import ma.nobti.loyalty.domain.port.LoyaltyRedemptionRepository;
 import ma.nobti.loyalty.domain.port.LoyaltyRewardRepository;
 import ma.nobti.loyalty.domain.port.LoyaltyPointsTransactionRepository;
 import ma.nobti.payment.domain.port.ProviderLookupPort;
+import ma.nobti.shared.domain.activity.ActivityEvent;
+import ma.nobti.shared.domain.activity.ActivityLog;
+import ma.nobti.shared.domain.activity.ActivityName;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +29,7 @@ public class LoyaltyApplicationService {
     private final LoyaltyRewardRepository rewardRepository;
     private final LoyaltyRedemptionRepository redemptionRepository;
     private final ProviderLookupPort providerLookupPort;
+    private final ActivityLog activity;
 
     /** Provider display name, falling back to the id only if the provider cannot be resolved. */
     private String providerName(UUID providerId) {
@@ -101,6 +105,7 @@ public class LoyaltyApplicationService {
 
         LoyaltyPointsTransaction txn = new LoyaltyPointsTransaction(userId, providerId, points, reason, referenceId);
         txnRepository.saveTransaction(txn);
+        activity.record(ActivityEvent.of(ActivityName.POINTS_EARNED, providerId, userId, null).with("points", points));
     }
 
     @Transactional
@@ -128,6 +133,8 @@ public class LoyaltyApplicationService {
         LoyaltyRedemption redemption = new LoyaltyRedemption(userId, rewardId, reward.getPointsRequired());
         redemption.confirm();
         redemption = redemptionRepository.save(redemption);
+        activity.record(ActivityEvent.of(ActivityName.POINTS_USED, reward.getProviderId(), userId, null)
+                .with("points", reward.getPointsRequired()).with("rewardId", rewardId));
 
         return new RedeemRewardResponse(
             redemption.getId().toString(), reward.getName(),

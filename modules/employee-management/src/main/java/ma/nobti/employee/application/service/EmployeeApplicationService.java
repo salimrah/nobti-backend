@@ -9,6 +9,9 @@ import ma.nobti.employee.application.dto.EmployeeResponse;
 import ma.nobti.employee.application.dto.UpdateEmployeeRequest;
 import ma.nobti.employee.domain.model.ProviderEmployee;
 import ma.nobti.employee.domain.port.EmployeeRepository;
+import ma.nobti.shared.domain.activity.ActivityEvent;
+import ma.nobti.shared.domain.activity.ActivityLog;
+import ma.nobti.shared.domain.activity.ActivityName;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,11 +24,13 @@ public class EmployeeApplicationService {
 
     private final EmployeeRepository employeeRepository;
     private final LocationRepository locationRepository;
+    private final ActivityLog activity;
 
     @Transactional
     public EmployeeResponse addEmployee(UUID providerId, CreateEmployeeRequest request) {
         ProviderEmployee employee = new ProviderEmployee(providerId, request.getName(), request.getRole());
         employee = employeeRepository.save(employee);
+        activity.record(ActivityEvent.of(ActivityName.STAFF_ADDED, providerId, null, null).with("staffId", employee.getId()));
         return toResponse(employee);
     }
 
@@ -56,6 +61,7 @@ public class EmployeeApplicationService {
             .orElseThrow(() -> new NotFoundException(ErrorCode.NOT_FOUND, "Employee not found: " + employeeId));
         employee.deactivate();
         employeeRepository.save(employee);
+        activity.record(ActivityEvent.of(ActivityName.STAFF_REMOVED, providerId, null, null).with("staffId", employeeId));
     }
 
     @Transactional

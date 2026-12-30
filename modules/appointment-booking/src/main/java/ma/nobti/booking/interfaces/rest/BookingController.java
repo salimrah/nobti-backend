@@ -3,6 +3,7 @@ package ma.nobti.booking.interfaces.rest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import ma.nobti.booking.application.dto.*;
+import ma.nobti.booking.application.service.AppointmentOutcomeService;
 import ma.nobti.booking.application.service.BookingApplicationService;
 import ma.nobti.payment.domain.port.ProviderLookupPort;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -22,6 +23,7 @@ import java.util.UUID;
 public class BookingController {
 
     private final BookingApplicationService bookingService;
+    private final AppointmentOutcomeService outcomes;
     private final ProviderLookupPort providerLookupPort;
 
     @GetMapping("/providers/{providerId}/slots")
@@ -75,6 +77,24 @@ public class BookingController {
         @PathVariable UUID id
     ) {
         bookingService.cancelByProvider(id, userId);
+        return ResponseEntity.ok().build();
+    }
+
+    /** Appointments of the last days that are over, and nobody said whether the client came. */
+    @GetMapping("/providers/self/appointments/unanswered")
+    public ResponseEntity<List<AppointmentResponse>> getUnanswered(
+        @AuthenticationPrincipal(expression = "id") UUID userId
+    ) {
+        return ResponseEntity.ok(outcomes.unanswered(getProviderIdForUser(userId)));
+    }
+
+    /** Answers for several at once. Those that got an answer in the meantime are left as they are. */
+    @PutMapping("/providers/self/appointments/outcomes")
+    public ResponseEntity<Void> saveOutcomes(
+        @AuthenticationPrincipal(expression = "id") UUID userId,
+        @Valid @RequestBody AppointmentOutcomesRequest request
+    ) {
+        outcomes.answer(getProviderIdForUser(userId), request.answers());
         return ResponseEntity.ok().build();
     }
 

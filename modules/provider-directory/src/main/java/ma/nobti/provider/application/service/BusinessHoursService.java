@@ -6,6 +6,9 @@ import ma.nobti.provider.domain.model.BusinessHours;
 import ma.nobti.provider.domain.model.Provider;
 import ma.nobti.provider.domain.port.service.BusinessHoursRepository;
 import ma.nobti.provider.domain.port.service.ProviderRepository;
+import ma.nobti.shared.domain.activity.ActivityEvent;
+import ma.nobti.shared.domain.activity.ActivityLog;
+import ma.nobti.shared.domain.activity.ActivityName;
 import ma.nobti.shared.domain.exception.NotFoundException;
 import ma.nobti.shared.domain.exception.ErrorCode;
 import ma.nobti.shared.domain.exception.ValidationException;
@@ -16,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.DayOfWeek;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.UUID;
 
 @Service
@@ -28,10 +32,13 @@ public class BusinessHoursService {
 
     private final BusinessHoursRepository businessHoursRepository;
     private final ProviderRepository providerRepository;
+    private final ActivityLog activity;
 
-    public BusinessHoursService(BusinessHoursRepository businessHoursRepository, ProviderRepository providerRepository) {
+    public BusinessHoursService(BusinessHoursRepository businessHoursRepository, ProviderRepository providerRepository,
+                                ActivityLog activity) {
         this.businessHoursRepository = businessHoursRepository;
         this.providerRepository = providerRepository;
+        this.activity = activity;
     }
 
     @Transactional
@@ -40,6 +47,7 @@ public class BusinessHoursService {
         providerRepository.findById(providerId)
                 .orElseThrow(() -> new NotFoundException(ErrorCode.PROVIDER_NOT_FOUND, "Provider not found"));
 
+        Map<String, Object> before = recorded(businessHoursRepository.findByProviderId(providerId));
         businessHoursRepository.deleteByProviderId(providerId);
 
         for (var d : request.days()) {
@@ -56,7 +64,20 @@ public class BusinessHoursService {
                 .toList();
 
         List<BusinessHours> saved = businessHoursRepository.persistAll(hours);
+        Map<String, Object> after = recorded(saved);
+        if (!after.equals(before)) {
+            activity.record(ActivityEvent.of(ActivityName.HOURS_CHANGED, providerId, null, null)
+                    .with("old", before).with("new", after));
+        }
         return saved.stream().map(this::toResponse).toList();
+    }
+
+    /** By day of the week, such as 1: "09:00-18:00". Closed days are left out. */
+    private static Map<String, Object> recorded(List<BusinessHours> hours) {
+        Map<String, Object> open = new TreeMap<>();
+        hours.stream().filter(day -> !day.isClosed() && day.getOpensAt() != null && day.getClosesAt() != null)
+                .forEach(day -> open.put(String.valueOf(day.getDayOfWeek()), day.getOpensAt() + "-" + day.getClosesAt()));
+        return open;
     }
 
     @Transactional(readOnly = true)

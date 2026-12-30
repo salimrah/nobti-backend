@@ -116,7 +116,7 @@ class QueuePositionTest {
         var recent = add(queue, QueuePriority.NORMAL);
         old.setCreatedAt(Instant.now().minus(Duration.ofHours(3)));
 
-        assertThat(queue.cancelMembersOlderThan(Instant.now().minus(Duration.ofHours(2)))).isOne();
+        assertThat(queue.cancelMembersOlderThan(Instant.now().minus(Duration.ofHours(2)))).hasSize(1);
 
         assertThat(queue.getActiveMembers()).containsExactly(recent);
         assertThat(recent.getPosition()).isOne();

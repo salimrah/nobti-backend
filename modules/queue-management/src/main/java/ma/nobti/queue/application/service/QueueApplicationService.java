@@ -10,6 +10,7 @@ import ma.nobti.queue.domain.event.ClientLeftQueueEvent;
 import ma.nobti.queue.domain.event.ClientServiceCompletedEvent;
 import ma.nobti.queue.domain.event.ClientTurnStartedEvent;
 import ma.nobti.queue.domain.event.QueueAdvancedEvent;
+import ma.nobti.queue.domain.model.LeaveReason;
 import ma.nobti.queue.domain.model.Queue;
 import ma.nobti.queue.domain.model.QueueMember;
 import ma.nobti.queue.domain.model.QueueMemberStatus;
@@ -24,6 +25,7 @@ import ma.nobti.queue.domain.port.service.QueueSchedulingPort;
 import ma.nobti.queue.domain.port.service.ProviderQueuePolicyPort;
 import ma.nobti.queue.domain.port.service.ProviderServiceNamePort;
 import ma.nobti.queue.domain.port.service.ServiceDurationEstimator;
+import ma.nobti.shared.domain.activity.ActivityName;
 import ma.nobti.shared.domain.event.EventBus;
 import ma.nobti.shared.application.dto.PagedResponse;
 import ma.nobti.shared.domain.exception.NotFoundException;
@@ -61,6 +63,7 @@ public class QueueApplicationService {
     private final ProviderServiceNamePort serviceNamePort;
     private final QueueWebSocketService queueWebSocketService;
     private final QueueWaitlistApplicationService waitlistService;
+    private final QueueActivity activity;
 
     public QueueApplicationService(
             QueueRepository queueRepository,
@@ -74,7 +77,8 @@ public class QueueApplicationService {
             ClientDisplayNamePort clientDisplayNamePort,
             ProviderServiceNamePort serviceNamePort,
             QueueWebSocketService queueWebSocketService,
-            QueueWaitlistApplicationService waitlistService) {
+            QueueWaitlistApplicationService waitlistService,
+            QueueActivity activity) {
         this.queueRepository = queueRepository;
         this.memberRepository = memberRepository;
         this.durationEstimator = durationEstimator;
@@ -87,23 +91,27 @@ public class QueueApplicationService {
         this.serviceNamePort = serviceNamePort;
         this.queueWebSocketService = queueWebSocketService;
         this.waitlistService = waitlistService;
+        this.activity = activity;
     }
 
     /** Clients always join at the end of the line; only the provider can change a priority. */
     @Transactional
     @CacheEvict(value = "queueStatus", key = "#providerId")
     public JoinQueueResponse joinQueue(UUID providerId, UUID clientId, String serviceId, UUID employeeId, UUID groupId, Integer groupSize) {
+        int size = groupSize != null ? groupSize : 1;
         if (!businessHoursPort.isOpenNow(providerId)) {
+            activity.joinRefused(providerId, clientId, "OUTSIDE_HOURS", size);
             throw new ValidationException(ErrorCode.QUEUE_CLOSED, "Provider is currently closed");
         }
 
         ProviderQueuePolicyPort.QueuePolicy policy = queuePolicy.policy(providerId);
         if (!policy.walkInsEnabled()) {
+            activity.joinRefused(providerId, clientId, "WALK_INS_OFF", size);
             throw new ValidationException(ErrorCode.QUEUE_CLOSED, "Walk-ins are currently disabled");
         }
 
-        int size = groupSize != null ? groupSize : 1;
         if (size > policy.maxPartySize()) {
+            activity.joinRefused(providerId, clientId, "PARTY_TOO_LARGE", size);
             throw new ValidationException(ErrorCode.VALIDATION_ERROR,
                     "Party size exceeds the maximum of " + policy.maxPartySize());
         }
@@ -115,6 +123,7 @@ public class QueueApplicationService {
         // Locked as late as possible: other clients of this provider wait from here on.
         Queue queue = queueRepository.lockOrCreate(providerId);
         if (queue.getStatus() != QueueStatus.ACTIVE) {
+            activity.joinRefused(providerId, clientId, "QUEUE_" + queue.getStatus(), size);
             throw new ValidationException(ErrorCode.QUEUE_CLOSED, queue.getStatus() == QueueStatus.PAUSED
                     ? "The queue is paused" : "The queue is closed");
         }
@@ -125,7 +134,7 @@ public class QueueApplicationService {
         queueRepository.save(queue);
 
         // If the client was on the waitlist, they've now converted to a real queue member.
-        waitlistService.markConverted(providerId, clientId);
+        boolean fromWaitlist = waitlistService.markConverted(providerId, clientId);
 
         int waitMinutes = (int) Duration.between(Instant.now(), member.getEstimatedStartTime()).toMinutes();
 
@@ -133,6 +142,7 @@ public class QueueApplicationService {
 
         WaitEstimate estimate = WaitEstimateCalculator.forMember(
                 Math.max(0, waitMinutes), memberRepository.countMeasuredVisits(queue.getId()), Math.max(0, member.getPosition() - 1));
+        activity.joined(queue, member, estimate, fromWaitlist);
 
         return new JoinQueueResponse(
                 queue.getId().toString(),
@@ -148,21 +158,38 @@ public class QueueApplicationService {
     @Transactional
     @CacheEvict(value = "queueStatus", key = "#providerId")
     public void leaveQueue(UUID providerId, UUID clientId) {
+        leaveQueue(providerId, clientId, LeaveReason.LEFT);
+    }
+
+    @Transactional
+    @CacheEvict(value = "queueStatus", key = "#providerId")
+    public void leaveQueue(UUID providerId, UUID clientId, LeaveReason reason) {
         Queue queue = queueRepository.lockByProviderId(providerId)
                 .orElseThrow(() -> new NotFoundException(ErrorCode.QUEUE_NOT_FOUND, "No active queue for provider"));
 
         QueueMember member = queue.findMemberByClient(clientId)
                 .orElseThrow(() -> new NotFoundException("Queue member not found", ""));
 
+        int ahead = ahead(member);
         Optional<QueueMember> promoted = queue.removeMember(member.getId());
         queueRepository.save(queue);
 
         rescheduleReminders(queue);
 
         eventBus.publish(new ClientLeftQueueEvent(providerId, clientId, queue.getId()));
+        activity.endedEarly(queue, member, reason, ahead);
         // Auto-fill: if the client who left was being served, notify whoever was promoted.
-        promoted.ifPresent(p -> eventBus.publish(
-                new ClientTurnStartedEvent(providerId, p.getClientId(), queue.getId())));
+        promoted.ifPresent(p -> startTurn(queue, p));
+        activity.state(queue);
+    }
+
+    private void startTurn(Queue queue, QueueMember member) {
+        eventBus.publish(new ClientTurnStartedEvent(queue.getProviderId(), member.getClientId(), queue.getId()));
+        activity.turnStarted(queue, member);
+    }
+
+    private static int ahead(QueueMember member) {
+        return Math.max(0, member.getPosition() - 1);
     }
 
     /**
@@ -181,12 +208,14 @@ public class QueueApplicationService {
                 .orElseThrow(() -> new NotFoundException("Queue member not found", ""));
         UUID clientId = member.getClientId();
 
+        int ahead = ahead(member);
         Optional<QueueMember> promoted = queue.removeMember(memberId);
         queueRepository.save(queue);
 
         eventBus.publish(new ClientLeftQueueEvent(providerId, clientId, queue.getId()));
-        promoted.ifPresent(p -> eventBus.publish(
-                new ClientTurnStartedEvent(providerId, p.getClientId(), queue.getId())));
+        activity.endedEarly(queue, member, LeaveReason.NO_SHOW, ahead);
+        promoted.ifPresent(p -> startTurn(queue, p));
+        activity.state(queue);
     }
 
     @Transactional
@@ -197,11 +226,12 @@ public class QueueApplicationService {
         }
         Queue queue = queueRepository.lockByProviderId(providerId)
                 .orElseThrow(() -> new NotFoundException(ErrorCode.QUEUE_NOT_FOUND, "No active queue for provider"));
-        if (queue.findMember(memberId).isEmpty()) {
-            throw new NotFoundException("Queue member not found", "");
-        }
+        QueueMember member = queue.findMember(memberId)
+                .orElseThrow(() -> new NotFoundException("Queue member not found", ""));
+        QueuePriority before = member.getPriority();
         queue.changePriority(memberId, priority);
         queueRepository.save(queue);
+        activity.priorityChanged(queue, member, before);
         rescheduleReminders(queue);
         eventBus.publish(new QueueAdvancedEvent(providerId, queue.getId()));
     }
@@ -215,6 +245,7 @@ public class QueueApplicationService {
                 .filter(member -> member.getStatus() == QueueMemberStatus.WAITING)
                 .map(member -> {
                     member.notifyClient();
+                    activity.turnSoon(member.getQueue(), member);
                     return true;
                 })
                 .orElse(false);
@@ -225,11 +256,15 @@ public class QueueApplicationService {
     public int cancelMembersOlderThan(UUID providerId, Instant cutoff) {
         return queueRepository.lockByProviderId(providerId)
                 .map(queue -> {
-                    int cancelled = queue.cancelMembersOlderThan(cutoff);
-                    if (cancelled > 0) {
+                    List<QueueMember> cancelled = queue.cancelMembersOlderThan(cutoff);
+                    if (!cancelled.isEmpty()) {
+                        LeaveReason reason = queue.getStatus() == QueueStatus.CLOSED
+                                ? LeaveReason.CLOSED : LeaveReason.ABANDONED;
+                        cancelled.forEach(member -> activity.endedEarly(queue, member, reason, ahead(member)));
+                        activity.state(queue);
                         eventBus.publish(new QueueAdvancedEvent(providerId, queue.getId()));
                     }
-                    return cancelled;
+                    return cancelled.size();
                 })
                 .orElse(0);
     }
@@ -248,7 +283,9 @@ public class QueueApplicationService {
         queue.advanceToNext();
         queueRepository.save(queue);
 
+        boolean nextStarted = queue.getActiveMembers().stream().anyMatch(m -> m.getStatus() == QueueMemberStatus.ACTIVE);
         if (completed != null) {
+            activity.completed(queue, completed, nextStarted);
             eventBus.publish(new ClientServiceCompletedEvent(
                     providerId, completed.getClientId(), queue.getId(), completed.getServiceId()));
         }
@@ -262,8 +299,9 @@ public class QueueApplicationService {
                 .orElse(null);
 
         if (next != null) {
-            eventBus.publish(new ClientTurnStartedEvent(providerId, next.getClientId(), queue.getId()));
+            startTurn(queue, next);
         }
+        activity.state(queue);
     }
 
     @Transactional
@@ -271,6 +309,9 @@ public class QueueApplicationService {
     public void pauseQueue(UUID providerId) {
         Queue queue = queueRepository.lockByProviderId(providerId)
                 .orElseThrow(() -> new NotFoundException(ErrorCode.QUEUE_NOT_FOUND, "No active queue for provider"));
+        if (queue.getStatus() != QueueStatus.PAUSED) {
+            activity.statusChanged(ActivityName.QUEUE_PAUSED, queue);
+        }
         queue.pause();
         queueRepository.save(queue);
         queueWebSocketService.broadcastQueueStatus(providerId, queue.getStatus());
@@ -282,6 +323,8 @@ public class QueueApplicationService {
         Queue queue = queueRepository.lockOrCreate(providerId);
         // A closed queue must be recoverable, otherwise providers cannot reopen for the day.
         if (queue.getStatus() == QueueStatus.PAUSED || queue.getStatus() == QueueStatus.CLOSED) {
+            activity.statusChanged(queue.getStatus() == QueueStatus.PAUSED
+                    ? ActivityName.QUEUE_RESUMED : ActivityName.QUEUE_OPENED, queue);
             queue.resume();
         }
         queueRepository.save(queue);
@@ -313,6 +356,9 @@ public class QueueApplicationService {
     public void closeQueue(UUID providerId) {
         Queue queue = queueRepository.lockByProviderId(providerId)
                 .orElseThrow(() -> new NotFoundException(ErrorCode.QUEUE_NOT_FOUND, "No active queue for provider"));
+        if (queue.getStatus() != QueueStatus.CLOSED) {
+            activity.statusChanged(ActivityName.QUEUE_CLOSED, queue);
+        }
         queue.close();
         queueRepository.save(queue);
         queueWebSocketService.broadcastQueueStatus(providerId, queue.getStatus());

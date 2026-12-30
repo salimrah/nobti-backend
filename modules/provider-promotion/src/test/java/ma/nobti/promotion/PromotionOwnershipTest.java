@@ -27,6 +27,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class PromotionOwnershipTest {
 
+    @Mock ma.nobti.shared.domain.activity.ActivityLog activity;
     @Mock PromotionRepository promotionRepository;
 
     private PromotionApplicationService service;
@@ -36,7 +37,7 @@ class PromotionOwnershipTest {
 
     @BeforeEach
     void setUp() {
-        service = new PromotionApplicationService(promotionRepository);
+        service = new PromotionApplicationService(promotionRepository, activity);
     }
 
     private Promotion promotion() {

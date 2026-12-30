@@ -5,6 +5,9 @@ import ma.nobti.announcement.application.dto.AnnouncementResponse;
 import ma.nobti.announcement.application.dto.CreateAnnouncementRequest;
 import ma.nobti.announcement.domain.model.Announcement;
 import ma.nobti.announcement.domain.port.AnnouncementRepository;
+import ma.nobti.shared.domain.activity.ActivityEvent;
+import ma.nobti.shared.domain.activity.ActivityLog;
+import ma.nobti.shared.domain.activity.ActivityName;
 import ma.nobti.shared.domain.exception.ErrorCode;
 import ma.nobti.shared.domain.exception.NotFoundException;
 import org.springframework.stereotype.Service;
@@ -19,6 +22,7 @@ import java.util.UUID;
 public class AnnouncementApplicationService {
 
     private final AnnouncementRepository announcementRepository;
+    private final ActivityLog activity;
 
     @Transactional
     public AnnouncementResponse createAnnouncement(UUID providerId, CreateAnnouncementRequest request) {
@@ -26,6 +30,8 @@ public class AnnouncementApplicationService {
         Announcement ann = new Announcement(providerId, request.getTitle(),
             request.getMessage(), request.isImportant(), expiresAt);
         ann = announcementRepository.save(ann);
+        activity.record(ActivityEvent.of(ActivityName.ANNOUNCEMENT_PUBLISHED, providerId, null, null)
+                .with("important", ann.isImportant()));
         return toResponse(ann);
     }
 

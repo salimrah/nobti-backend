@@ -47,6 +47,9 @@ public enum ErrorCode {
 
     QUESTION_NOT_FOUND("QA_001"),
 
+    AI_NOT_AVAILABLE("AI_001"),
+    AI_NO_ANSWER("AI_002"),
+
     RATE_LIMIT_EXCEEDED("GEN_004"),
     NOT_FOUND("GEN_001"),
     VALIDATION_ERROR("GEN_002"),
@@ -101,6 +104,8 @@ public enum ErrorCode {
             case SUBSCRIPTION_NOT_FOUND -> "No subscription found for this provider";
             case TIER_LIMIT_EXCEEDED -> "Your current plan does not support this feature";
             case QUESTION_NOT_FOUND -> "Question not found";
+            case AI_NOT_AVAILABLE -> "This help is not available now";
+            case AI_NO_ANSWER -> "It could not be read. Please try again";
             case RATE_LIMIT_EXCEEDED -> "Rate limit exceeded";
             case NOT_FOUND -> "Resource not found";
             case VALIDATION_ERROR -> "Validation error";

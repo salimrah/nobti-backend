@@ -16,12 +16,17 @@ import ma.nobti.booking.domain.model.AvailabilitySlot;
 import ma.nobti.booking.domain.port.AppointmentRepository;
 import ma.nobti.booking.domain.port.AvailabilitySlotRepository;
 import ma.nobti.payment.domain.port.ProviderLookupPort;
+import ma.nobti.booking.application.service.AppointmentActivity;
+import ma.nobti.shared.domain.activity.ActivityEvent;
+import ma.nobti.shared.domain.activity.ActivityLog;
+import ma.nobti.shared.domain.activity.ActivityName;
 import ma.nobti.shared.domain.event.EventBus;
 import ma.nobti.shared.domain.exception.ValidationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -54,6 +59,7 @@ class BookingApplicationServiceTest {
     @org.mockito.Mock ma.nobti.booking.domain.port.service.BookingClientNamesPort clients;
 
     @Mock EventBus eventBus;
+    @Mock ActivityLog activity;
 
     private BookingApplicationService service;
 
@@ -67,7 +73,8 @@ class BookingApplicationServiceTest {
         org.mockito.Mockito.lenient().when(bookingPolicy.policy(org.mockito.ArgumentMatchers.any()))
                 .thenReturn(new ma.nobti.booking.domain.port.service.ProviderBookingPolicyPort.BookingPolicy(true, 0, PARIS));
         service = new BookingApplicationService(appointmentRepository, availabilitySlotRepository, providerLookupPort, bookingPolicy, names, clients,
-                new AppointmentAnnouncer(names, clients, bookingPolicy, providerLookupPort, eventBus), Clock.systemUTC());
+                new AppointmentAnnouncer(names, clients, bookingPolicy, providerLookupPort, eventBus),
+                new AppointmentActivity(activity, Clock.systemUTC()), Clock.systemUTC());
     }
 
     private Appointment appointment() {
@@ -283,5 +290,73 @@ class BookingApplicationServiceTest {
                 providerId.toString(), UUID.randomUUID().toString(), Instant.parse("2099-01-12T08:00:00Z"), null, null)))
                 .isInstanceOf(ma.nobti.shared.domain.exception.ValidationException.class);
         verify(appointmentRepository, never()).save(any());
+    }
+
+    private ActivityEvent recorded(ActivityName name) {
+        ArgumentCaptor<ActivityEvent> events = ArgumentCaptor.forClass(ActivityEvent.class);
+        verify(activity, org.mockito.Mockito.atLeastOnce()).record(events.capture());
+        return events.getAllValues().stream().filter(event -> event.name() == name).findFirst().orElseThrow();
+    }
+
+    @Test
+    @DisplayName("A booking is recorded with what was free, and without the notes")
+    void bookingIsRecorded() {
+        LocalDate date = LocalDate.of(2099, 1, 12);
+        openOn(date, "09:00", "11:00");
+        when(appointmentRepository.save(any())).thenAnswer(call -> {
+            Appointment saved = call.getArgument(0);
+            saved.setId(UUID.randomUUID());
+            return saved;
+        });
+
+        service.bookAppointment(ownerUserId, new CreateAppointmentRequest(providerId.toString(), null,
+                Instant.parse("2099-01-12T08:00:00Z"), null, "a private note"));
+
+        ActivityEvent event = recorded(ActivityName.APPOINTMENT_BOOKED);
+        assertThat(event.props()).containsEntry("freeTimesThatDay", 4L).containsEntry("plannedMinutes", 30L)
+                .containsEntry("startsAt", "2099-01-12T08:00:00Z");
+        assertThat(event.props().toString()).doesNotContain("private");
+        assertThat(event.visitId()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("A cancellation says who cancelled and how long before")
+    void cancellationIsRecorded() {
+        Appointment one = new Appointment(ownerUserId, providerId, null,
+                Instant.now().plus(Duration.ofHours(5)), Instant.now().plus(Duration.ofHours(6)), null);
+        UUID id = UUID.randomUUID();
+        when(appointmentRepository.findById(id)).thenReturn(Optional.of(one));
+
+        service.cancelAppointment(id, ownerUserId);
+
+        assertThat(recorded(ActivityName.APPOINTMENT_CANCELLED).props())
+                .containsEntry("by", "CLIENT").containsEntry("hoursBefore", 5.0);
+    }
+
+    @Test
+    @DisplayName("Closing an account is not an ordinary cancellation")
+    void cancellationsOfADeletedAccount() {
+        when(appointmentRepository.findByUserId(ownerUserId)).thenReturn(List.of(new Appointment(ownerUserId, providerId,
+                null, Instant.now().plusSeconds(7200), Instant.now().plusSeconds(9000), null)));
+
+        service.cancelUpcomingOfClient(ownerUserId);
+
+        assertThat(recorded(ActivityName.APPOINTMENT_CANCELLED).props()).containsEntry("by", "ACCOUNT_DELETED");
+    }
+
+    @Test
+    @DisplayName("A day on which everything is taken is recorded, a closed day is not")
+    void noFreeTimeIsRecorded() {
+        LocalDate date = LocalDate.of(2099, 1, 12);
+        service.getAvailableSlots(providerId.toString(), date, null);
+        verify(activity, never()).recordAnyway(any());
+
+        openOn(date, "09:00", "10:00");
+        when(appointmentRepository.findOccupying(any(), any(), any())).thenReturn(List.of(new Appointment(ownerUserId,
+                providerId, null, Instant.parse("2099-01-12T07:00:00Z"), Instant.parse("2099-01-12T10:00:00Z"), null)));
+        service.getAvailableSlots(providerId.toString(), date, null);
+
+        verify(activity).recordAnyway(org.mockito.ArgumentMatchers.argThat(event ->
+                event.name() == ActivityName.APPOINTMENT_NO_FREE_TIME && event.props().get("timesThatDay").equals(2)));
     }
 }

@@ -48,6 +48,9 @@ public class Appointment {
 
     private Instant soonReminderAt;
 
+    /** When we stopped waiting for an answer to "Did they come?". Only for statistics. */
+    private Instant outcomeUnknownAt;
+
     @Column(nullable = false)
     private Instant createdAt;
 

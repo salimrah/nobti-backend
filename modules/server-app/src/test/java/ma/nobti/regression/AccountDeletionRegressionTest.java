@@ -104,6 +104,7 @@ class AccountDeletionRegressionTest extends RegressionTestSupport {
         assertThat(count("select count(*) from provider_employee where name = 'Sam' and provider_id = ?", user.id()))
                 .isZero();
         assertThat(columnsContaining(id)).isSubsetOf(KEPT);
+        assertThat(count("select count(*) from activity.subject where user_id = ?", id)).isZero();
     }
 
     @Test
