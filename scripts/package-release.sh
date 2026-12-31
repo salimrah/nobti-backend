@@ -26,7 +26,7 @@ archive="$PWD/build/noba-$tag.tar.gz"
     trap 'rm -rf "$files"' EXIT
     mkdir -p "$files/scripts" "$files/deploy" build
     cp docker/docker-compose.prod.yml docker/docker-compose.admin.yml "$files/"
-    cp deploy/Caddyfile "$files/deploy/"
+    cp docker/deploy/Caddyfile "$files/deploy/"
     cp scripts/release.sh scripts/smoke-test.sh scripts/backup.sh scripts/restore.sh scripts/check.sh "$files/scripts/"
     chmod +x "$files"/scripts/*.sh
     docker save "noba-backend:$tag" "noba-backend-migration:$tag" -o "$files/images-$tag.tar"
