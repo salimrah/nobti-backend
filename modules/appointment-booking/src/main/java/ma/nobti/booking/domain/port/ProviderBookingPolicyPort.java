@@ -17,5 +17,10 @@ public interface ProviderBookingPolicyPort {
      * @param appointmentsEnabled false as well while the provider is not active
      * @param zone                the zone of the provider's bookable times
      */
-    record BookingPolicy(boolean appointmentsEnabled, int cancellationWindowMinutes, ZoneId zone) {}
+    record BookingPolicy(boolean appointmentsEnabled, int cancellationWindowMinutes, ZoneId zone) {
+
+        public Duration cancellationWindow() {
+            return Duration.ofMinutes(cancellationWindowMinutes);
+        }
+    }
 }

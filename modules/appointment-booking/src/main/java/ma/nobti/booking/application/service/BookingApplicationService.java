@@ -1,11 +1,12 @@
 package ma.nobti.booking.application.service;
 
+import ma.nobti.booking.domain.model.TimeRange;
+import ma.nobti.booking.domain.model.DaySchedule;
 import lombok.RequiredArgsConstructor;
 import ma.nobti.booking.application.service.AppointmentActivity.CancelledBy;
 import ma.nobti.booking.application.dto.*;
 import ma.nobti.booking.domain.event.AppointmentChangedEvent.Change;
 import ma.nobti.booking.domain.model.Appointment;
-import ma.nobti.booking.domain.model.AppointmentStatus;
 import ma.nobti.booking.domain.model.AvailabilitySlot;
 import ma.nobti.booking.domain.port.AppointmentRepository;
 import ma.nobti.booking.domain.port.AvailabilitySlotRepository;
@@ -38,11 +39,6 @@ public class BookingApplicationService {
     private final AppointmentActivity activity;
     private final Clock clock;
 
-    /** A visit without a chosen service takes this long. Bookable times start at this interval. */
-    private static final Duration STEP = Duration.ofMinutes(30);
-
-    private record Period(Instant start, Instant end) {}
-
     @Transactional(readOnly = true)
     public AvailableSlotsResponse getAvailableSlots(String providerId, LocalDate date, UUID serviceId) {
         UUID pid = UUID.fromString(providerId);
@@ -50,20 +46,18 @@ public class BookingApplicationService {
         ZoneId zone = policy.zone();
         List<AvailableSlotsResponse.TimeSlot> slots = List.of();
         if (policy.appointmentsEnabled()) {
-            List<Period> offered = offeredTimes(pid, date, zone, visitLength(pid, serviceId));
-            List<Appointment> booked = appointmentsDuring(pid, offered);
-            slots = offered.stream()
-                    .map(slot -> new AvailableSlotsResponse.TimeSlot(
-                            slot.start().atZone(zone).toLocalTime(), slot.end().atZone(zone).toLocalTime(),
-                            isBookable(slot, booked),
-                            slot.start(), slot.end()))
+            DaySchedule schedule = withBooked(pid, offeredTimes(pid, date, zone, visitLength(pid, serviceId)));
+            slots = schedule.times().stream()
+                    .map(time -> new AvailableSlotsResponse.TimeSlot(
+                            time.start().atZone(zone).toLocalTime(), time.end().atZone(zone).toLocalTime(),
+                            schedule.isBookable(time, clock.instant()),
+                            time.start(), time.end()))
                     .toList();
-            if (!offered.isEmpty() && offered.getLast().start().isAfter(clock.instant())
-                    && offered.stream().noneMatch(slot -> isBookable(slot, booked))) {
-                activity.noFreeTime(pid, date, serviceId, offered.size());
+            if (schedule.isFullyBooked(clock.instant())) {
+                activity.noFreeTime(pid, date, serviceId, schedule.times().size());
             }
         }
-        return new AvailableSlotsResponse(date, dayNumber(date), zone.getId(), slots);
+        return new AvailableSlotsResponse(date, AvailabilitySlot.dayNumber(date), zone.getId(), slots);
     }
 
     @Transactional
@@ -76,100 +70,49 @@ public class BookingApplicationService {
             throw new ValidationException(ErrorCode.VALIDATION_ERROR, "Appointments are currently disabled for this provider");
         }
         LocalDate date = request.getStartTime().atZone(policy.zone()).toLocalDate();
-        List<Period> times = offeredTimes(providerId, date, policy.zone(), visitLength(providerId, serviceId));
-        Period slot = times.stream()
-                .filter(offered -> offered.start().equals(request.getStartTime()))
-                .findFirst()
+        DaySchedule offered = offeredTimes(providerId, date, policy.zone(), visitLength(providerId, serviceId));
+        TimeRange time = offered.startingAt(request.getStartTime())
                 .orElseThrow(() -> new ValidationException(ErrorCode.VALIDATION_ERROR,
                         "The provider does not offer this time"));
         // Two requests can both pass this; the database then refuses the second one, also with 409.
-        List<Appointment> booked = appointmentsDuring(providerId, times);
-        if (!isFree(slot, booked)) {
+        DaySchedule schedule = withBooked(providerId, offered);
+        if (!schedule.isFree(time)) {
             throw new IllegalStateException("Time slot is already booked");
         }
 
         Appointment appointment = new Appointment(
-            userId, providerId, serviceId, slot.start(), slot.end(), request.getNotes()
+            userId, providerId, serviceId, time.start(), time.end(), request.getNotes()
         );
         appointment.confirm();
         appointment = appointmentRepository.save(appointment);
         announcer.announce(Change.BOOKED, List.of(appointment));
-        activity.booked(appointment, times.stream().filter(time -> isBookable(time, booked)).count());
+        activity.booked(appointment, schedule.countBookable(clock.instant()));
 
         return toResponses(List.of(appointment), Map.of()).getFirst();
     }
 
     private Duration visitLength(UUID providerId, UUID serviceId) {
         if (serviceId == null) {
-            return STEP;
+            return DaySchedule.STEP;
         }
         return bookingPolicy.serviceDuration(providerId, serviceId)
                 .orElseThrow(() -> new ValidationException(ErrorCode.VALIDATION_ERROR,
                         "The provider does not offer this service"));
     }
 
-    /** Every time of the day at which a visit of this length fits, whether it is still free or not. */
-    private List<Period> offeredTimes(UUID providerId, LocalDate date, ZoneId zone, Duration length) {
-        List<Period> times = new ArrayList<>();
-        for (Period open : openPeriods(providerId, date, zone)) {
-            for (Instant start = open.start(); !start.plus(length).isAfter(open.end()); start = start.plus(STEP)) {
-                times.add(new Period(start, start.plus(length)));
-            }
-        }
-        return times;
-    }
-
-    /** The provider's availability on that day; periods that touch or overlap count as one. */
-    private List<Period> openPeriods(UUID providerId, LocalDate date, ZoneId zone) {
+    private DaySchedule offeredTimes(UUID providerId, LocalDate date, ZoneId zone, Duration visitLength) {
         List<AvailabilitySlot> availability = new ArrayList<>(
                 availabilitySlotRepository.findByProviderIdAndSpecificDate(providerId, date));
-        availability.addAll(availabilitySlotRepository.findByProviderIdAndDayOfWeek(providerId, dayNumber(date)));
-
-        List<Period> periods = availability.stream()
-                .filter(AvailabilitySlot::isActive)
-                .map(slot -> new Period(date.atTime(slot.getStartTime()).atZone(zone).toInstant(),
-                        endOf(slot, date, zone)))
-                .filter(period -> period.end().isAfter(period.start()))
-                .sorted(Comparator.comparing(Period::start))
-                .toList();
-
-        Deque<Period> merged = new ArrayDeque<>();
-        for (Period period : periods) {
-            Period last = merged.peekLast();
-            if (last == null || period.start().isAfter(last.end())) {
-                merged.addLast(period);
-            } else if (period.end().isAfter(last.end())) {
-                merged.removeLast();
-                merged.addLast(new Period(last.start(), period.end()));
-            }
-        }
-        return List.copyOf(merged);
+        availability.addAll(availabilitySlotRepository.findByProviderIdAndDayOfWeek(
+                providerId, AvailabilitySlot.dayNumber(date)));
+        return DaySchedule.of(date, zone, availability, visitLength);
     }
 
-    /** 23:59 means until midnight, which a time of day cannot say. */
-    private static Instant endOf(AvailabilitySlot slot, LocalDate date, ZoneId zone) {
-        return slot.getEndTime().isBefore(LocalTime.of(23, 59))
-                ? date.atTime(slot.getEndTime()).atZone(zone).toInstant()
-                : date.plusDays(1).atStartOfDay(zone).toInstant();
-    }
-
-    private List<Appointment> appointmentsDuring(UUID providerId, List<Period> times) {
-        return times.isEmpty() ? List.of()
-                : appointmentRepository.findOccupying(providerId, times.getFirst().start(), times.getLast().end());
-    }
-
-    private boolean isBookable(Period time, List<Appointment> booked) {
-        return time.start().isAfter(clock.instant()) && isFree(time, booked);
-    }
-
-    private static boolean isFree(Period time, List<Appointment> booked) {
-        return booked.stream().noneMatch(a ->
-                a.getStartTime().isBefore(time.end()) && a.getEndTime().isAfter(time.start()));
-    }
-
-    /** 0 is Sunday, as in the app and the database. */
-    private static int dayNumber(LocalDate date) {
-        return date.getDayOfWeek().getValue() % 7;
+    private DaySchedule withBooked(UUID providerId, DaySchedule schedule) {
+        return schedule.span()
+                .map(day -> schedule.withBooked(
+                        appointmentRepository.findOccupying(providerId, day.start(), day.end())))
+                .orElse(schedule);
     }
 
     @Transactional
@@ -181,31 +124,17 @@ public class BookingApplicationService {
             throw new AccessDeniedException("Not authorized to cancel this appointment");
         }
 
-        if (clock.instant().isAfter(cancellableUntil(appointment, bookingPolicy.policy(appointment.getProviderId())))) {
-            throw new ValidationException(ErrorCode.APPOINTMENT_TOO_LATE_TO_CANCEL,
-                    "The cancellation window for this appointment has passed");
-        }
-
-        appointment.cancel();
+        appointment.cancelByClient(clock.instant(), bookingPolicy.policy(appointment.getProviderId()).cancellationWindow());
         appointmentRepository.save(appointment);
         announcer.announce(Change.CANCELLED_BY_CLIENT, List.of(appointment));
         activity.cancelled(appointment, CancelledBy.CLIENT);
     }
 
-    /** For the client; the business can cancel longer. */
-    private static Instant cancellableUntil(Appointment appointment, ProviderBookingPolicyPort.BookingPolicy policy) {
-        return appointment.getStartTime().minus(Duration.ofMinutes(policy.cancellationWindowMinutes()));
-    }
-
-    /** The cancellation window is only for clients: a business that must close can always cancel, and the client is told. */
     @Transactional
     public void cancelByProvider(UUID appointmentId, UUID userId) {
         Appointment appointment = findAppointment(appointmentId);
         requireProviderOwns(appointment.getProviderId(), userId);
-        if (!appointment.getEndTime().isAfter(clock.instant())) {
-            throw new ValidationException(ErrorCode.VALIDATION_ERROR, "This appointment is already over");
-        }
-        appointment.cancel();
+        appointment.cancelByProvider(clock.instant());
         appointmentRepository.save(appointment);
         announcer.announce(Change.CANCELLED_BY_PROVIDER, List.of(appointment));
         activity.cancelled(appointment, CancelledBy.BUSINESS);
@@ -254,8 +183,7 @@ public class BookingApplicationService {
 
     private List<Appointment> cancelUpcoming(List<Appointment> appointments, CancelledBy by) {
         List<Appointment> upcoming = appointments.stream()
-                .filter(a -> a.getStatus() == AppointmentStatus.PENDING || a.getStatus() == AppointmentStatus.CONFIRMED)
-                .filter(a -> a.getStartTime().isAfter(clock.instant()))
+                .filter(a -> a.isUpcoming(clock.instant()))
                 .toList();
         upcoming.forEach(a -> {
             a.cancel();
@@ -315,13 +243,6 @@ public class BookingApplicationService {
     @Transactional
     public AvailabilitySlotResponse addAvailabilitySlot(CreateAvailabilitySlotRequest request) {
         UUID providerId = UUID.fromString(request.getProviderId());
-        if (!request.getStartTime().isBefore(request.getEndTime())) {
-            throw new ValidationException(ErrorCode.VALIDATION_ERROR, "The start time must be before the end time");
-        }
-        if (request.getSpecificDate() == null
-                && (request.getDayOfWeek() == null || request.getDayOfWeek() < 0 || request.getDayOfWeek() > 6)) {
-            throw new ValidationException(ErrorCode.VALIDATION_ERROR, "Choose a date, or a day from 0 (Sunday) to 6");
-        }
         AvailabilitySlot slot;
         if (request.getSpecificDate() != null) {
             slot = new AvailabilitySlot(providerId, request.getSpecificDate(), request.getStartTime(), request.getEndTime());
@@ -360,7 +281,7 @@ public class BookingApplicationService {
                         a.getServiceId() != null ? serviceNames.get(a.getServiceId()) : null,
                         a.getStartTime(), a.getEndTime(),
                         a.getStatus().name(), a.getNotes(), a.getCreatedAt(),
-                        cancellableUntil(a, policies.get(a.getProviderId()))))
+                        a.cancellableUntil(policies.get(a.getProviderId()).cancellationWindow())))
                 .toList();
     }
 
