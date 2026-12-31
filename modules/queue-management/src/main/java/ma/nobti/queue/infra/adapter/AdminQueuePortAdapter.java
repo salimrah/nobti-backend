@@ -5,7 +5,7 @@ import ma.nobti.queue.domain.model.Queue;
 import ma.nobti.queue.domain.model.QueueMember;
 import ma.nobti.queue.domain.model.QueueMemberStatus;
 import ma.nobti.queue.domain.model.QueueStatus;
-import ma.nobti.queue.domain.port.service.QueueRepository;
+import ma.nobti.queue.domain.port.QueueRepository;
 import ma.nobti.shared.application.dto.PagedResponse;
 import ma.nobti.shared.domain.port.AdminQueuePort;
 import org.springframework.data.domain.Page;

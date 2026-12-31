@@ -6,7 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import ma.nobti.shared.domain.model.ApiKey;
 import ma.nobti.shared.domain.model.ApiKeyPermissions;
-import ma.nobti.shared.domain.port.service.ApiKeyRepository;
+import ma.nobti.shared.domain.port.ApiKeyRepository;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;

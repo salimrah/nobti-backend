@@ -2,9 +2,9 @@ package ma.nobti.identity.infra.listener;
 
 import lombok.RequiredArgsConstructor;
 import ma.nobti.identity.domain.service.TokenPort;
-import ma.nobti.identity.domain.repository.CredentialPasswordRepository;
-import ma.nobti.identity.domain.repository.UserIdentityRepository;
-import ma.nobti.identity.domain.repository.UserRepository;
+import ma.nobti.identity.domain.port.CredentialPasswordRepository;
+import ma.nobti.identity.domain.port.UserIdentityRepository;
+import ma.nobti.identity.domain.port.UserRepository;
 import ma.nobti.identity.domain.service.AuditService;
 import ma.nobti.shared.domain.event.AccountDeletionRequested;
 import ma.nobti.shared.domain.event.UserStatusChangedEvent;

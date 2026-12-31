@@ -51,12 +51,12 @@ class BookingApplicationServiceTest {
     @Mock AppointmentRepository appointmentRepository;
     @Mock AvailabilitySlotRepository availabilitySlotRepository;
     @Mock ProviderLookupPort providerLookupPort;
-    @Mock ma.nobti.booking.domain.port.service.ProviderBookingPolicyPort bookingPolicy;
+    @Mock ma.nobti.booking.domain.port.ProviderBookingPolicyPort bookingPolicy;
 
     private static final ZoneId PARIS = ZoneId.of("Europe/Paris");
 
-    @org.mockito.Mock ma.nobti.booking.domain.port.service.AppointmentNamesPort names;
-    @org.mockito.Mock ma.nobti.booking.domain.port.service.BookingClientNamesPort clients;
+    @org.mockito.Mock ma.nobti.booking.domain.port.AppointmentNamesPort names;
+    @org.mockito.Mock ma.nobti.booking.domain.port.BookingClientNamesPort clients;
 
     @Mock EventBus eventBus;
     @Mock ActivityLog activity;
@@ -71,7 +71,7 @@ class BookingApplicationServiceTest {
     @BeforeEach
     void setUp() {
         org.mockito.Mockito.lenient().when(bookingPolicy.policy(org.mockito.ArgumentMatchers.any()))
-                .thenReturn(new ma.nobti.booking.domain.port.service.ProviderBookingPolicyPort.BookingPolicy(true, 0, PARIS));
+                .thenReturn(new ma.nobti.booking.domain.port.ProviderBookingPolicyPort.BookingPolicy(true, 0, PARIS));
         service = new BookingApplicationService(appointmentRepository, availabilitySlotRepository, providerLookupPort, bookingPolicy, names, clients,
                 new AppointmentAnnouncer(names, clients, bookingPolicy, providerLookupPort, eventBus),
                 new AppointmentActivity(activity, Clock.systemUTC()), Clock.systemUTC());
@@ -142,7 +142,7 @@ class BookingApplicationServiceTest {
     @DisplayName("The business can cancel inside the cancellation window, and the client is told")
     void cancelByProviderTellsTheClient() {
         lenient().when(bookingPolicy.policy(providerId))
-                .thenReturn(new ma.nobti.booking.domain.port.service.ProviderBookingPolicyPort.BookingPolicy(true, 60, PARIS));
+                .thenReturn(new ma.nobti.booking.domain.port.ProviderBookingPolicyPort.BookingPolicy(true, 60, PARIS));
         when(names.providerNames(java.util.Set.of(providerId))).thenReturn(java.util.Map.of(providerId, "Atlas"));
         Appointment appointment = appointment();
         UUID id = UUID.randomUUID();
@@ -185,7 +185,7 @@ class BookingApplicationServiceTest {
         UUID id = UUID.randomUUID();
         when(appointmentRepository.findById(id)).thenReturn(Optional.of(appointment));
         when(bookingPolicy.policy(providerId))
-                .thenReturn(new ma.nobti.booking.domain.port.service.ProviderBookingPolicyPort.BookingPolicy(true, 60, PARIS));
+                .thenReturn(new ma.nobti.booking.domain.port.ProviderBookingPolicyPort.BookingPolicy(true, 60, PARIS));
 
         assertThatThrownBy(() -> service.cancelAppointment(id, ownerUserId))
                 .isInstanceOfSatisfying(ma.nobti.shared.domain.exception.ValidationException.class, e ->

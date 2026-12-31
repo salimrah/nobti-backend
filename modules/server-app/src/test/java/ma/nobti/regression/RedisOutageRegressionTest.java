@@ -1,7 +1,7 @@
 package ma.nobti.regression;
 
 import ma.nobti.identity.domain.model.OtpChallenge;
-import ma.nobti.identity.domain.repository.OtpChallengeRepository;
+import ma.nobti.identity.domain.port.OtpChallengeRepository;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;

@@ -16,7 +16,7 @@ import ma.nobti.shared.domain.port.AdminRolePort;
 import ma.nobti.shared.domain.port.AdminUserDirectoryPort;
 import ma.nobti.shared.domain.port.AdminUserPort;
 import ma.nobti.shared.domain.port.ProviderDocumentPort;
-import ma.nobti.shared.domain.port.service.ApiKeyRepository;
+import ma.nobti.shared.domain.port.ApiKeyRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

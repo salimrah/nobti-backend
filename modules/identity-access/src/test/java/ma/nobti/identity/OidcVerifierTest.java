@@ -13,7 +13,7 @@ import ma.nobti.identity.domain.exception.InvalidTokenException;
 import ma.nobti.identity.domain.model.SocialProvider;
 import ma.nobti.identity.domain.service.SocialProfile;
 import ma.nobti.identity.domain.service.SocialVerifierService;
-import ma.nobti.identity.infra.OidcVerifier;
+import ma.nobti.identity.infra.token.OidcVerifier;
 import ma.nobti.identity.infra.config.OidcConfig;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;

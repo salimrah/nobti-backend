@@ -6,7 +6,7 @@ import lombok.RequiredArgsConstructor;
 import ma.nobti.identity.application.AuthToken;
 import ma.nobti.identity.domain.exception.TooManyRequestsException;
 import ma.nobti.identity.domain.model.User;
-import ma.nobti.identity.domain.repository.UserRepository;
+import ma.nobti.identity.domain.port.UserRepository;
 import ma.nobti.identity.domain.service.AuditService;
 import ma.nobti.identity.domain.service.LoginAttemptLimiter;
 import ma.nobti.identity.domain.service.RateLimiterService;

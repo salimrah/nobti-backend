@@ -29,7 +29,7 @@ import ma.nobti.shared.domain.port.AdminUserDirectoryPort;
 import ma.nobti.shared.domain.port.AdminProviderPort;
 import ma.nobti.shared.domain.port.ProviderDocumentPort;
 import ma.nobti.shared.domain.model.ApiKey;
-import ma.nobti.shared.domain.port.service.ApiKeyRepository;
+import ma.nobti.shared.domain.port.ApiKeyRepository;
 import ma.nobti.shared.domain.port.AdminUserPort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

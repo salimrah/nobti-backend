@@ -1,5 +1,6 @@
 package ma.nobti.payment.infra;
 
+import ma.nobti.payment.infra.gateway.StripeWebhookHandler;
 import com.stripe.Stripe;
 import ma.nobti.payment.application.service.PaymentApplicationService;
 import ma.nobti.payment.domain.model.PaymentWebhookEvent;

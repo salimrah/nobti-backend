@@ -1,7 +1,7 @@
 package ma.nobti.app.seed;
 
 import ma.nobti.provider.domain.model.ServiceCategory;
-import ma.nobti.provider.domain.port.service.ServiceCategoryRepository;
+import ma.nobti.provider.domain.port.ServiceCategoryRepository;
 import ma.nobti.user.domain.model.Role;
 import ma.nobti.user.domain.port.RoleRepository;
 import org.slf4j.Logger;

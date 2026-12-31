@@ -18,11 +18,11 @@ public class ProviderDashboardService {
 
     private final ProviderApplicationService providerService;
     private final QueueAnalyticsQueryPort queueAnalyticsQueryPort;
-    private final ma.nobti.provider.domain.port.service.ProviderRatingRepository ratingRepository;
+    private final ma.nobti.provider.domain.port.ProviderRatingRepository ratingRepository;
 
     public ProviderDashboardService(ProviderApplicationService providerService,
                                     QueueAnalyticsQueryPort queueAnalyticsQueryPort,
-                                    ma.nobti.provider.domain.port.service.ProviderRatingRepository ratingRepository) {
+                                    ma.nobti.provider.domain.port.ProviderRatingRepository ratingRepository) {
         this.providerService = providerService;
         this.queueAnalyticsQueryPort = queueAnalyticsQueryPort;
         this.ratingRepository = ratingRepository;

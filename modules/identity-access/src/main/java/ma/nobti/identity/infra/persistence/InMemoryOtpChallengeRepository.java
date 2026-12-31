@@ -2,7 +2,7 @@ package ma.nobti.identity.infra.persistence;
 
 import com.github.benmanes.caffeine.cache.Caffeine;
 import ma.nobti.identity.domain.model.OtpChallenge;
-import ma.nobti.identity.domain.repository.OtpChallengeRepository;
+import ma.nobti.identity.domain.port.OtpChallengeRepository;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
 

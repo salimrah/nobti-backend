@@ -4,7 +4,7 @@ import java.time.ZoneOffset;
 import java.time.Instant;
 import java.time.LocalDate;
 import ma.nobti.queue.application.service.WaitEstimateCalculator;
-import ma.nobti.queue.domain.port.service.QueueNotificationPort;
+import ma.nobti.queue.domain.port.QueueNotificationPort;
 import org.quartz.Job;
 import org.quartz.JobDataMap;
 import org.quartz.JobExecutionContext;

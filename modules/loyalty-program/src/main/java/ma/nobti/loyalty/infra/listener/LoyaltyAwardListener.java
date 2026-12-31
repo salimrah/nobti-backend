@@ -1,9 +1,9 @@
 package ma.nobti.loyalty.infra.listener;
 
 import java.util.List;
-import ma.nobti.shared.infra.event.task.EventTaskHandler;
+import ma.nobti.shared.infra.task.EventTaskHandler;
 import ma.nobti.loyalty.application.service.LoyaltyApplicationService;
-import ma.nobti.loyalty.domain.port.service.ProviderLoyaltyPolicyPort;
+import ma.nobti.loyalty.domain.port.ProviderLoyaltyPolicyPort;
 import ma.nobti.queue.domain.event.ClientServiceCompletedEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

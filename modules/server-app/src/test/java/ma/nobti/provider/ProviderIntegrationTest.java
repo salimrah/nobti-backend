@@ -36,7 +36,7 @@ class ProviderIntegrationTest extends AbstractIntegrationTest {
     private TestRestTemplate restTemplate;
 
     @Autowired
-    private ma.nobti.provider.domain.port.service.ProviderRepository providerRepository;
+    private ma.nobti.provider.domain.port.ProviderRepository providerRepository;
 
     @Test
     @DisplayName("Free-text search finds active providers by name")

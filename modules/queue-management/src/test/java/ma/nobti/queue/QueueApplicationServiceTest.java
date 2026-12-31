@@ -8,11 +8,11 @@ import ma.nobti.queue.domain.model.QueueMember;
 import ma.nobti.queue.domain.model.QueueMemberStatus;
 import ma.nobti.queue.domain.model.QueuePriority;
 import ma.nobti.queue.domain.model.QueueStatus;
-import ma.nobti.queue.domain.port.service.BusinessHoursPort;
-import ma.nobti.queue.domain.port.service.QueueMemberRepository;
-import ma.nobti.queue.domain.port.service.QueueNotificationPort;
-import ma.nobti.queue.domain.port.service.QueueRepository;
-import ma.nobti.queue.domain.port.service.ServiceDurationEstimator;
+import ma.nobti.queue.domain.port.BusinessHoursPort;
+import ma.nobti.queue.domain.port.QueueMemberRepository;
+import ma.nobti.queue.domain.port.QueueNotificationPort;
+import ma.nobti.queue.domain.port.QueueRepository;
+import ma.nobti.queue.domain.port.ServiceDurationEstimator;
 import ma.nobti.queue.infra.QueueScheduler;
 import ma.nobti.shared.domain.activity.ActivityEvent;
 import ma.nobti.shared.domain.activity.ActivityLog;
@@ -52,12 +52,12 @@ class QueueApplicationServiceTest {
     @Mock EventBus eventBus;
     @Mock ActivityLog activity;
     @Mock BusinessHoursPort businessHoursPort;
-    @Mock ma.nobti.queue.domain.port.service.ProviderQueuePolicyPort queuePolicy;
+    @Mock ma.nobti.queue.domain.port.ProviderQueuePolicyPort queuePolicy;
     @Mock QueueScheduler queueScheduler;
-    @Mock ma.nobti.queue.domain.port.service.ClientDisplayNamePort clientDisplayNamePort;
+    @Mock ma.nobti.queue.domain.port.ClientDisplayNamePort clientDisplayNamePort;
     @Mock ma.nobti.queue.application.service.QueueWebSocketService queueWebSocketService;
     @Mock ma.nobti.queue.application.service.QueueWaitlistApplicationService waitlistService;
-    @Mock ma.nobti.queue.domain.port.service.ProviderServiceNamePort serviceNamePort;
+    @Mock ma.nobti.queue.domain.port.ProviderServiceNamePort serviceNamePort;
 
     private QueueApplicationService service;
     private UUID providerId;
@@ -66,7 +66,7 @@ class QueueApplicationServiceTest {
     @BeforeEach
     void setUp() {
         org.mockito.Mockito.lenient().when(queuePolicy.policy(org.mockito.ArgumentMatchers.any()))
-                .thenReturn(new ma.nobti.queue.domain.port.service.ProviderQueuePolicyPort.QueuePolicy(10, true, false));
+                .thenReturn(new ma.nobti.queue.domain.port.ProviderQueuePolicyPort.QueuePolicy(10, true, false));
         service = new QueueApplicationService(queueRepository, memberRepository,
                 durationEstimator, notificationPort, eventBus, businessHoursPort, queuePolicy, queueScheduler,
                 clientDisplayNamePort, serviceNamePort, queueWebSocketService, waitlistService,
@@ -294,7 +294,7 @@ class QueueApplicationServiceTest {
     void joinQueue_rejectsPartyOverMax() {
         when(businessHoursPort.isOpenNow(providerId)).thenReturn(true);
         when(queuePolicy.policy(providerId))
-                .thenReturn(new ma.nobti.queue.domain.port.service.ProviderQueuePolicyPort.QueuePolicy(2, true, false));
+                .thenReturn(new ma.nobti.queue.domain.port.ProviderQueuePolicyPort.QueuePolicy(2, true, false));
 
         assertThatThrownBy(() -> service.joinQueue(providerId, clientId, null, null, null, 5))
                 .isInstanceOf(ValidationException.class);
@@ -305,7 +305,7 @@ class QueueApplicationServiceTest {
     void joinQueue_rejectsWhenWalkInsDisabled() {
         when(businessHoursPort.isOpenNow(providerId)).thenReturn(true);
         when(queuePolicy.policy(providerId))
-                .thenReturn(new ma.nobti.queue.domain.port.service.ProviderQueuePolicyPort.QueuePolicy(10, false, false));
+                .thenReturn(new ma.nobti.queue.domain.port.ProviderQueuePolicyPort.QueuePolicy(10, false, false));
 
         assertThatThrownBy(() -> service.joinQueue(providerId, clientId, null, null, null, 1))
                 .isInstanceOf(ValidationException.class);
@@ -334,7 +334,7 @@ class QueueApplicationServiceTest {
                 .isInstanceOf(ValidationException.class);
 
         when(queuePolicy.policy(providerId))
-                .thenReturn(new ma.nobti.queue.domain.port.service.ProviderQueuePolicyPort.QueuePolicy(10, true, true));
+                .thenReturn(new ma.nobti.queue.domain.port.ProviderQueuePolicyPort.QueuePolicy(10, true, true));
         when(queueRepository.lockByProviderId(providerId)).thenReturn(Optional.of(queue));
         service.changePriority(providerId, second.getId(), QueuePriority.URGENT);
 

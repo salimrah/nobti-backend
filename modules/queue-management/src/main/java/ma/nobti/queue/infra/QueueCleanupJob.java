@@ -2,7 +2,7 @@ package ma.nobti.queue.infra;
 
 import ma.nobti.queue.application.service.QueueApplicationService;
 import ma.nobti.queue.domain.model.QueueMemberStatus;
-import ma.nobti.queue.domain.port.service.QueueMemberRepository;
+import ma.nobti.queue.domain.port.QueueMemberRepository;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

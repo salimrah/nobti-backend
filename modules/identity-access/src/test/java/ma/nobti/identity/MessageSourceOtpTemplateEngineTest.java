@@ -1,6 +1,6 @@
 package ma.nobti.identity;
 
-import ma.nobti.identity.infra.MessageSourceOtpTemplateEngine;
+import ma.nobti.identity.infra.otp.MessageSourceOtpTemplateEngine;
 import ma.nobti.shared.domain.Brand;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.StaticMessageSource;

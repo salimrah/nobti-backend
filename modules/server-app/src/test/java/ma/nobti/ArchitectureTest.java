@@ -1,12 +1,18 @@
 package ma.nobti;
 
+import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.lang.ArchRule;
 import org.junit.jupiter.api.Test;
+import org.quartz.Job;
+
+import java.util.Set;
+import java.util.TreeSet;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class ArchitectureTest {
 
@@ -39,6 +45,26 @@ class ArchitectureTest {
         ArchRule rule = noClasses().should().resideInAPackage("..infrastructure..");
 
         rule.check(IMPORTED_CLASSES);
+    }
+
+    /** For example ma.nobti.queue.infra.persistence: a module, a layer, and at most one folder below it. */
+    @Test
+    void packages_are_not_deeply_nested() {
+        Set<String> tooDeep = new TreeSet<>();
+        IMPORTED_CLASSES.forEach(c -> {
+            String[] parts = c.getPackageName().split("\\.");
+            if (parts.length > 5 && Set.of("domain", "application", "infra", "interfaces").contains(parts[3])) {
+                tooDeep.add(c.getPackageName());
+            }
+        });
+        assertThat(tooDeep).isEmpty();
+    }
+
+    /** Quartz stores the names of these classes with the waiting jobs. Moving one needs a migration. */
+    @Test
+    void quartz_jobs_keep_their_names() {
+        assertThat(IMPORTED_CLASSES.stream().filter(c -> c.isAssignableTo(Job.class)).map(JavaClass::getName))
+                .containsExactly("ma.nobti.queue.infra.TurnReminderJob");
     }
 
     @Test

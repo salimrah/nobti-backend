@@ -5,10 +5,10 @@ import ma.nobti.queue.application.service.QueueWaitlistApplicationService;
 import ma.nobti.queue.domain.model.Queue;
 import ma.nobti.queue.domain.model.QueueWaitlistEntry;
 import ma.nobti.queue.domain.model.QueueWaitlistStatus;
-import ma.nobti.queue.domain.port.service.ClientDisplayNamePort;
-import ma.nobti.queue.domain.port.service.QueueNotificationPort;
-import ma.nobti.queue.domain.port.service.QueueRepository;
-import ma.nobti.queue.domain.port.service.QueueWaitlistRepository;
+import ma.nobti.queue.domain.port.ClientDisplayNamePort;
+import ma.nobti.queue.domain.port.QueueNotificationPort;
+import ma.nobti.queue.domain.port.QueueRepository;
+import ma.nobti.queue.domain.port.QueueWaitlistRepository;
 import ma.nobti.shared.domain.exception.ValidationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -46,8 +46,8 @@ class QueueWaitlistApplicationServiceTest {
     private final UUID providerId = UUID.randomUUID();
     private final UUID clientId = UUID.randomUUID();
 
-    @Mock ma.nobti.queue.domain.port.service.BusinessHoursPort businessHours;
-    @Mock ma.nobti.queue.domain.port.service.ProviderQueuePolicyPort queuePolicy;
+    @Mock ma.nobti.queue.domain.port.BusinessHoursPort businessHours;
+    @Mock ma.nobti.queue.domain.port.ProviderQueuePolicyPort queuePolicy;
 
     @BeforeEach
     void setUp() {
@@ -125,8 +125,8 @@ class QueueWaitlistApplicationServiceTest {
     @Test
     @DisplayName("People hear it only while they can really join")
     void notifyOnlyWhenOpen() {
-        var policy = new ma.nobti.queue.domain.port.service.ProviderQueuePolicyPort.QueuePolicy(10, true, false);
-        var noWalkIns = new ma.nobti.queue.domain.port.service.ProviderQueuePolicyPort.QueuePolicy(10, false, false);
+        var policy = new ma.nobti.queue.domain.port.ProviderQueuePolicyPort.QueuePolicy(10, true, false);
+        var noWalkIns = new ma.nobti.queue.domain.port.ProviderQueuePolicyPort.QueuePolicy(10, false, false);
         Queue paused = new Queue(providerId);
         paused.pause();
         when(queueRepository.findByProviderId(providerId)).thenReturn(Optional.of(paused), Optional.empty());

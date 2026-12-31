@@ -2,7 +2,7 @@ package ma.nobti.activity;
 
 import ma.nobti.shared.domain.activity.ActivityEvent;
 import ma.nobti.shared.domain.activity.ActivityName;
-import ma.nobti.shared.infra.event.task.EventTasks;
+import ma.nobti.shared.infra.task.EventTasks;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;

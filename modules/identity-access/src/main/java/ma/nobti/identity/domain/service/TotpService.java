@@ -3,7 +3,7 @@ package ma.nobti.identity.domain.service;
 import ma.nobti.shared.domain.Brand;
 import lombok.RequiredArgsConstructor;
 import ma.nobti.identity.domain.model.UserTotpSecret;
-import ma.nobti.identity.domain.repository.UserTotpSecretRepository;
+import ma.nobti.identity.domain.port.UserTotpSecretRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

@@ -2,7 +2,7 @@ package ma.nobti.queue.infra;
 
 import lombok.RequiredArgsConstructor;
 import ma.nobti.queue.application.service.QueueWaitlistApplicationService;
-import ma.nobti.queue.domain.port.service.QueueWaitlistRepository;
+import ma.nobti.queue.domain.port.QueueWaitlistRepository;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

@@ -1,9 +1,9 @@
 package ma.nobti.app.listeners;
 
 import java.util.List;
-import ma.nobti.shared.infra.event.task.EventTaskHandler;
+import ma.nobti.shared.infra.task.EventTaskHandler;
 import ma.nobti.provider.domain.model.ProviderService;
-import ma.nobti.provider.domain.port.service.ProviderRepository;
+import ma.nobti.provider.domain.port.ProviderRepository;
 import ma.nobti.queue.domain.event.ClientServiceCompletedEvent;
 import ma.nobti.user.domain.model.UserServiceHistory;
 import ma.nobti.user.domain.port.UserServiceHistoryRepository;

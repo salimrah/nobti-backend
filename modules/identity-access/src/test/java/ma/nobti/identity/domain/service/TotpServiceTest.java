@@ -2,7 +2,7 @@ package ma.nobti.identity.domain.service;
 
 import ma.nobti.shared.domain.Brand;
 import ma.nobti.identity.domain.model.UserTotpSecret;
-import ma.nobti.identity.domain.repository.UserTotpSecretRepository;
+import ma.nobti.identity.domain.port.UserTotpSecretRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

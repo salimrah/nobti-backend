@@ -1,7 +1,7 @@
 package ma.nobti.regression;
 
 import ma.nobti.queue.domain.model.QueueMemberStatus;
-import ma.nobti.queue.domain.port.service.QueueMemberRepository;
+import ma.nobti.queue.domain.port.QueueMemberRepository;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;

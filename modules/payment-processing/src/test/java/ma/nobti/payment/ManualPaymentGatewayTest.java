@@ -1,7 +1,7 @@
 package ma.nobti.payment;
 
 import ma.nobti.payment.domain.model.PaymentTransaction;
-import ma.nobti.payment.infra.ManualPaymentGateway;
+import ma.nobti.payment.infra.gateway.ManualPaymentGateway;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

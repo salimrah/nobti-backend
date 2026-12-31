@@ -3,7 +3,7 @@ package ma.nobti.identity.domain.service;
 import lombok.RequiredArgsConstructor;
 import ma.nobti.identity.domain.model.User;
 import ma.nobti.identity.domain.port.UserProfileProvisioningPort;
-import ma.nobti.identity.domain.repository.UserRepository;
+import ma.nobti.identity.domain.port.UserRepository;
 import ma.nobti.shared.DomainService;
 import ma.nobti.shared.domain.event.EventBus;
 import ma.nobti.shared.domain.event.UserSignedUpEvent;

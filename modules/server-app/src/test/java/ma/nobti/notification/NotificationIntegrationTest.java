@@ -20,7 +20,7 @@ import ma.nobti.notification.domain.port.NotificationPort;
 import ma.nobti.notification.domain.port.NotificationRepository;
 import ma.nobti.notification.domain.port.NotificationSettingRepository;
 import ma.nobti.notification.domain.port.NotificationTemplateRepository;
-import ma.nobti.notification.infra.JpaNotificationTemplateRepository;
+import ma.nobti.notification.infra.persistence.JpaNotificationTemplateRepository;
 import ma.nobti.shared.AbstractIntegrationTest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
