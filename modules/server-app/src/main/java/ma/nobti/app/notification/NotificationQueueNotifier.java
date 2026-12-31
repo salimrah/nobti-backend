@@ -2,7 +2,7 @@ package ma.nobti.app.notification;
 
 import lombok.RequiredArgsConstructor;
 import ma.nobti.notification.domain.port.NotificationPort;
-import ma.nobti.queue.domain.port.service.QueueNotificationPort;
+import ma.nobti.queue.domain.port.QueueNotificationPort;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;

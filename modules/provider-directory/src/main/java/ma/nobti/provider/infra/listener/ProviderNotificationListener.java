@@ -1,7 +1,7 @@
 package ma.nobti.provider.infra.listener;
 
 import java.util.List;
-import ma.nobti.shared.infra.event.task.EventTaskHandler;
+import ma.nobti.shared.infra.task.EventTaskHandler;
 import lombok.RequiredArgsConstructor;
 import ma.nobti.notification.domain.port.NotificationPort;
 import ma.nobti.provider.domain.event.ProviderStatusChangedEvent;

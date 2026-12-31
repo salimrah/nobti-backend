@@ -3,7 +3,7 @@ package ma.nobti.app.notification;
 import lombok.RequiredArgsConstructor;
 import ma.nobti.booking.domain.event.AppointmentChangedEvent;
 import ma.nobti.notification.domain.port.NotificationPort;
-import ma.nobti.shared.infra.event.task.EventTaskHandler;
+import ma.nobti.shared.infra.task.EventTaskHandler;
 import org.springframework.stereotype.Component;
 
 import java.time.ZoneId;

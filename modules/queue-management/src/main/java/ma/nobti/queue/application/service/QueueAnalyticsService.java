@@ -1,16 +1,16 @@
 package ma.nobti.queue.application.service;
 
 import java.time.Clock;
-import ma.nobti.queue.domain.port.service.BusinessHoursPort;
+import ma.nobti.queue.domain.port.BusinessHoursPort;
 import java.time.LocalTime;
 import java.time.LocalDate;
-import ma.nobti.queue.domain.port.service.QueueAnalyticsSnapshotRepository;
-import ma.nobti.queue.domain.port.service.QueueMemberRepository;
+import ma.nobti.queue.domain.port.QueueAnalyticsSnapshotRepository;
+import ma.nobti.queue.domain.port.QueueMemberRepository;
 import ma.nobti.queue.application.dto.QueueAnalyticsResponse;
 import ma.nobti.queue.domain.model.Queue;
 import ma.nobti.queue.domain.model.QueueMember;
 import ma.nobti.queue.domain.model.QueueMemberStatus;
-import ma.nobti.queue.domain.port.service.QueueRepository;
+import ma.nobti.queue.domain.port.QueueRepository;
 import ma.nobti.shared.domain.exception.NotFoundException;
 import ma.nobti.shared.domain.exception.ErrorCode;
 import org.springframework.stereotype.Service;

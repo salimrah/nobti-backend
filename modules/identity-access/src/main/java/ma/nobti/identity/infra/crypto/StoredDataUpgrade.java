@@ -1,7 +1,6 @@
 package ma.nobti.identity.infra.crypto;
 
 import lombok.RequiredArgsConstructor;
-import ma.nobti.identity.infra.hash.HmacHashService;
 import ma.nobti.shared.domain.crypto.AesGcmCrypto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

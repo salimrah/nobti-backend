@@ -13,7 +13,7 @@ import ma.nobti.identity.domain.model.OtpChallenge;
 import ma.nobti.identity.domain.model.OtpChallengeStatus;
 import ma.nobti.identity.domain.model.OtpChannel;
 import ma.nobti.identity.domain.model.OtpConfig;
-import ma.nobti.identity.domain.repository.OtpChallengeRepository;
+import ma.nobti.identity.domain.port.OtpChallengeRepository;
 import ma.nobti.identity.domain.service.*;
 import ma.nobti.shared.IdempotencyCache;
 import ma.nobti.shared.domain.event.EventBus;

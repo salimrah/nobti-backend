@@ -2,7 +2,7 @@ package ma.nobti.provider.infra.adapter;
 
 import lombok.RequiredArgsConstructor;
 import ma.nobti.shared.domain.port.ProviderLookupPort;
-import ma.nobti.provider.domain.port.service.ProviderRepository;
+import ma.nobti.provider.domain.port.ProviderRepository;
 import org.springframework.stereotype.Component;
 
 import java.util.Optional;

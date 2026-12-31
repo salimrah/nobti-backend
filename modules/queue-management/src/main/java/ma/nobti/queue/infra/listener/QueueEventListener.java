@@ -2,12 +2,12 @@ package ma.nobti.queue.infra.listener;
 
 import ma.nobti.shared.domain.event.DomainEvent;
 import java.util.List;
-import ma.nobti.shared.infra.event.task.EventTaskHandler;
+import ma.nobti.shared.infra.task.EventTaskHandler;
 import ma.nobti.queue.application.service.WaitEstimateCalculator;
 import ma.nobti.queue.domain.event.ClientJoinedQueueEvent;
 import ma.nobti.queue.domain.event.ClientLeftQueueEvent;
 import ma.nobti.queue.domain.event.ClientTurnStartedEvent;
-import ma.nobti.queue.domain.port.service.QueueNotificationPort;
+import ma.nobti.queue.domain.port.QueueNotificationPort;
 import ma.nobti.queue.infra.QueueScheduler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

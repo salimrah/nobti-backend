@@ -2,9 +2,9 @@ package ma.nobti.regression;
 
 import ma.nobti.queue.domain.event.ClientServiceCompletedEvent;
 import ma.nobti.shared.domain.event.EventBus;
-import ma.nobti.shared.infra.event.task.EventTaskHandler;
-import ma.nobti.shared.infra.event.task.EventTaskWorker;
-import ma.nobti.shared.infra.event.task.EventTasks;
+import ma.nobti.shared.infra.task.EventTaskHandler;
+import ma.nobti.shared.infra.task.EventTaskWorker;
+import ma.nobti.shared.infra.task.EventTasks;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.PlatformTransactionManager;

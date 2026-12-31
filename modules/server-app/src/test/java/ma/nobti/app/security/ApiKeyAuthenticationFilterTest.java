@@ -1,7 +1,7 @@
 package ma.nobti.app.security;
 
 import ma.nobti.shared.domain.model.ApiKey;
-import ma.nobti.shared.domain.port.service.ApiKeyRepository;
+import ma.nobti.shared.domain.port.ApiKeyRepository;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;

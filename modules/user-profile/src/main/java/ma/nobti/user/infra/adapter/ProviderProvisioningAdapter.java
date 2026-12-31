@@ -1,6 +1,6 @@
 package ma.nobti.user.infra.adapter;
 
-import ma.nobti.provider.domain.port.service.ProviderProvisioningPort;
+import ma.nobti.provider.domain.port.ProviderProvisioningPort;
 import ma.nobti.user.domain.model.Role;
 import ma.nobti.user.domain.model.UserRole;
 import ma.nobti.user.domain.port.RoleRepository;

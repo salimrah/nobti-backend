@@ -1,7 +1,7 @@
 package ma.nobti.activity.infra;
 
 import ma.nobti.shared.domain.activity.ActivityEvent;
-import ma.nobti.shared.infra.event.task.EventTasks;
+import ma.nobti.shared.infra.task.EventTasks;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;

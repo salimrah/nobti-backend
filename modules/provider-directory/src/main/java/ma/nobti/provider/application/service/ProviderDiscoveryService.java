@@ -2,10 +2,10 @@ package ma.nobti.provider.application.service;
 
 import ma.nobti.provider.application.dto.NearbyProviderResponse;
 import ma.nobti.provider.domain.model.Provider;
-import ma.nobti.provider.domain.port.service.BusinessHoursRepository;
-import ma.nobti.provider.domain.port.service.ProviderDistanceProjection;
-import ma.nobti.provider.domain.port.service.ProviderRatingRepository;
-import ma.nobti.provider.domain.port.service.ProviderRepository;
+import ma.nobti.provider.domain.port.BusinessHoursRepository;
+import ma.nobti.provider.domain.port.ProviderDistanceProjection;
+import ma.nobti.provider.domain.port.ProviderRatingRepository;
+import ma.nobti.provider.domain.port.ProviderRepository;
 import ma.nobti.shared.application.dto.PagedResponse;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;

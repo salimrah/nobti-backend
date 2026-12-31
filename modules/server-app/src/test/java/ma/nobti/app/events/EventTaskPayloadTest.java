@@ -12,7 +12,7 @@ import ma.nobti.queue.domain.event.ClientLeftQueueEvent;
 import ma.nobti.queue.domain.event.ClientServiceCompletedEvent;
 import ma.nobti.queue.domain.event.ClientTurnStartedEvent;
 import ma.nobti.queue.domain.event.QueueAdvancedEvent;
-import ma.nobti.shared.infra.event.task.EventTasks;
+import ma.nobti.shared.infra.task.EventTasks;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 

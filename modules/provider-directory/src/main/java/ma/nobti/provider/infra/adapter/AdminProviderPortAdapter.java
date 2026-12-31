@@ -6,7 +6,7 @@ import ma.nobti.provider.domain.model.ProviderService;
 import ma.nobti.provider.domain.port.ProviderSearchIndexPort;
 import org.springframework.beans.factory.ObjectProvider;
 import ma.nobti.provider.domain.model.ProviderStatus;
-import ma.nobti.provider.domain.port.service.ProviderRepository;
+import ma.nobti.provider.domain.port.ProviderRepository;
 import ma.nobti.shared.application.dto.PagedResponse;
 import ma.nobti.shared.domain.port.AdminProviderPort;
 import org.springframework.data.domain.Page;

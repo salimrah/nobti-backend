@@ -2,7 +2,7 @@ package ma.nobti.identity.infra.adapter;
 
 import org.springframework.transaction.annotation.Transactional;
 import ma.nobti.identity.domain.model.Device;
-import ma.nobti.identity.domain.repository.DeviceRepository;
+import ma.nobti.identity.domain.port.DeviceRepository;
 import ma.nobti.shared.domain.port.FcmTokenQueryPort;
 import org.springframework.stereotype.Component;
 

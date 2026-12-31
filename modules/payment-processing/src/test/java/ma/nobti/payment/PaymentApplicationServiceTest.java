@@ -31,7 +31,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import ma.nobti.payment.infra.DisabledPaymentGateway;
+import ma.nobti.payment.infra.gateway.DisabledPaymentGateway;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;

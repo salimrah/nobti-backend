@@ -2,8 +2,8 @@ package ma.nobti.identity.infra.adapter;
 
 import ma.nobti.identity.domain.model.Device;
 import ma.nobti.identity.domain.port.DeviceCommandPort;
-import ma.nobti.identity.domain.repository.DeviceRepository;
-import ma.nobti.identity.domain.repository.UserRepository;
+import ma.nobti.identity.domain.port.DeviceRepository;
+import ma.nobti.identity.domain.port.UserRepository;
 import ma.nobti.shared.domain.exception.ErrorCode;
 import ma.nobti.shared.domain.exception.NotFoundException;
 import org.springframework.stereotype.Component;

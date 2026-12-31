@@ -3,7 +3,7 @@ package ma.nobti.identity.domain.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import ma.nobti.identity.domain.model.SecurityLog;
-import ma.nobti.identity.domain.repository.SecurityLogRepository;
+import ma.nobti.identity.domain.port.SecurityLogRepository;
 import ma.nobti.shared.DomainService;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.request.RequestContextHolder;

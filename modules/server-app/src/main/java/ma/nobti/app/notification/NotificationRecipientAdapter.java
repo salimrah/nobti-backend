@@ -2,7 +2,7 @@ package ma.nobti.app.notification;
 
 import lombok.RequiredArgsConstructor;
 import ma.nobti.identity.domain.model.User;
-import ma.nobti.identity.domain.repository.UserRepository;
+import ma.nobti.identity.domain.port.UserRepository;
 import ma.nobti.notification.domain.port.NotificationRecipientPort;
 import ma.nobti.user.domain.model.UserProfile;
 import ma.nobti.user.domain.port.UserProfileRepository;

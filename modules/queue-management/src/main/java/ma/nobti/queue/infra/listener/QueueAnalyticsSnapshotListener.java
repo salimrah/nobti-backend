@@ -1,7 +1,7 @@
 package ma.nobti.queue.infra.listener;
 
 import java.util.List;
-import ma.nobti.shared.infra.event.task.EventTaskHandler;
+import ma.nobti.shared.infra.task.EventTaskHandler;
 import ma.nobti.queue.application.service.QueueAnalyticsService;
 import ma.nobti.queue.domain.event.ClientServiceCompletedEvent;
 import org.springframework.stereotype.Component;

@@ -1,6 +1,6 @@
 package ma.nobti.queue.infra;
 
-import ma.nobti.queue.domain.port.service.QueueSchedulingPort;
+import ma.nobti.queue.domain.port.QueueSchedulingPort;
 import org.quartz.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

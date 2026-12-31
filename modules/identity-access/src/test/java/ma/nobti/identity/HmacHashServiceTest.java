@@ -1,6 +1,6 @@
 package ma.nobti.identity;
 
-import ma.nobti.identity.infra.hash.HmacHashService;
+import ma.nobti.identity.infra.crypto.HmacHashService;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.junit.jupiter.api.Test;
 

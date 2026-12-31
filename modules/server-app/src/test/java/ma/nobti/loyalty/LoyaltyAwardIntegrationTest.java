@@ -1,9 +1,9 @@
 package ma.nobti.loyalty;
 
 import ma.nobti.loyalty.domain.port.LoyaltyPointsRepository;
-import ma.nobti.loyalty.domain.port.service.ProviderLoyaltyPolicyPort;
+import ma.nobti.loyalty.domain.port.ProviderLoyaltyPolicyPort;
 import ma.nobti.provider.domain.model.Provider;
-import ma.nobti.provider.domain.port.service.ProviderRepository;
+import ma.nobti.provider.domain.port.ProviderRepository;
 import ma.nobti.queue.domain.event.ClientServiceCompletedEvent;
 import ma.nobti.shared.AbstractIntegrationTest;
 import ma.nobti.shared.domain.event.EventBus;

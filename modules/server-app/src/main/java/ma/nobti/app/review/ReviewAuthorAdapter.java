@@ -3,7 +3,7 @@ package ma.nobti.app.review;
 import lombok.RequiredArgsConstructor;
 import ma.nobti.media.domain.port.ReviewAuthorPort;
 import ma.nobti.provider.domain.model.ProviderRating;
-import ma.nobti.provider.domain.port.service.ProviderRatingRepository;
+import ma.nobti.provider.domain.port.ProviderRatingRepository;
 import org.springframework.stereotype.Component;
 
 import java.util.Optional;

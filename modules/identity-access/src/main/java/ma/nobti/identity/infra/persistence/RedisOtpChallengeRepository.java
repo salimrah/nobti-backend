@@ -2,7 +2,7 @@ package ma.nobti.identity.infra.persistence;
 
 import lombok.RequiredArgsConstructor;
 import ma.nobti.identity.domain.model.OtpChallenge;
-import ma.nobti.identity.domain.repository.OtpChallengeRepository;
+import ma.nobti.identity.domain.port.OtpChallengeRepository;
 import ma.nobti.shared.infra.redis.RedisGuard;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.data.redis.core.RedisTemplate;

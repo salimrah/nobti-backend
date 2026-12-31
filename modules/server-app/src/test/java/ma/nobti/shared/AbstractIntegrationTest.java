@@ -1,6 +1,6 @@
 package ma.nobti.shared;
 
-import ma.nobti.identity.domain.repository.UserRepository;
+import ma.nobti.identity.domain.port.UserRepository;
 import ma.nobti.shared.domain.model.UserStatus;
 import org.junit.jupiter.api.Tag;
 import org.springframework.beans.factory.annotation.Autowired;

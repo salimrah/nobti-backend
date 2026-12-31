@@ -1,7 +1,7 @@
 package ma.nobti.identity.application.service;
 
 import lombok.RequiredArgsConstructor;
-import ma.nobti.identity.domain.repository.CredentialPasswordRepository;
+import ma.nobti.identity.domain.port.CredentialPasswordRepository;
 import ma.nobti.identity.domain.service.PasswordHasher;
 import ma.nobti.identity.domain.service.TokenPort;
 import ma.nobti.shared.domain.port.AdminAuditPort;

@@ -4,7 +4,7 @@ import lombok.RequiredArgsConstructor;
 import ma.nobti.identity.domain.model.SignedTokenType;
 import ma.nobti.identity.domain.model.User;
 import ma.nobti.identity.domain.port.RevokedTokenStore;
-import ma.nobti.identity.domain.repository.UserRepository;
+import ma.nobti.identity.domain.port.UserRepository;
 import ma.nobti.identity.domain.service.UserRolePort;
 import ma.nobti.identity.infra.config.JwtTokenProperties;
 import ma.nobti.identity.infra.crypto.JwtKeyManager;

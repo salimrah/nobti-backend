@@ -1,6 +1,6 @@
 package ma.nobti.queue.infra;
 
-import ma.nobti.queue.domain.port.service.ServiceDurationEstimator;
+import ma.nobti.queue.domain.port.ServiceDurationEstimator;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.stereotype.Component;
 
