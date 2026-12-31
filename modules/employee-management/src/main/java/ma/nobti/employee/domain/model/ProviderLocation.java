@@ -12,7 +12,6 @@ import java.util.UUID;
 @Entity
 @Table(name = "provider_location")
 @Getter
-@Setter
 @NoArgsConstructor
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class ProviderLocation {
@@ -31,11 +30,14 @@ public class ProviderLocation {
     @Column(length = 300)
     private String address;
 
+    @Setter
     private Double latitude;
 
+    @Setter
     private Double longitude;
 
     @Column(length = 50)
+    @Setter
     private String phone;
 
     @Column(nullable = false)

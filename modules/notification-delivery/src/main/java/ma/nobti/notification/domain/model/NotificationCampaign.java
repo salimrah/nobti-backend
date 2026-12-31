@@ -3,7 +3,6 @@ package ma.nobti.notification.domain.model;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -12,7 +11,6 @@ import java.util.UUID;
 @Entity
 @Table(name = "notification_campaign")
 @Getter
-@Setter
 @NoArgsConstructor
 public class NotificationCampaign {
 

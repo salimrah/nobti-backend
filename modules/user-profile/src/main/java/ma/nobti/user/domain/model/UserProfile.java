@@ -14,7 +14,6 @@ import java.util.UUID;
 @Entity
 @Table(name = "user_profile")
 @Getter
-@Setter
 @NoArgsConstructor
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class UserProfile {
@@ -31,16 +30,20 @@ public class UserProfile {
     private UUID userId;
 
     @Column(length = 100)
+    @Setter
     private String firstName;
 
     @Column(length = 100)
+    @Setter
     private String lastName;
 
+    @Setter
     private String profilePictureUrl;
 
     @Column(length = 10)
     private String preferredLanguage;
 
+    @Setter
     private String displayName;
 
     @Column(nullable = false)

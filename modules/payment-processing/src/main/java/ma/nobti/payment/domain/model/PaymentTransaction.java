@@ -13,7 +13,6 @@ import java.util.UUID;
 @Entity
 @Table(name = "payment_transaction")
 @Getter
-@Setter
 @NoArgsConstructor
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class PaymentTransaction {
@@ -21,6 +20,7 @@ public class PaymentTransaction {
     @Id
     @GeneratedValue
     @EqualsAndHashCode.Include
+    @Setter
     private UUID id;
 
     @Column(nullable = false)
@@ -48,6 +48,7 @@ public class PaymentTransaction {
     private PaymentStatus status;
 
     @Column(name = "stripe_payment_intent_id", length = 100)
+    @Setter
     private String stripePaymentIntentId;
 
     @Column(name = "stripe_charge_id", length = 100)

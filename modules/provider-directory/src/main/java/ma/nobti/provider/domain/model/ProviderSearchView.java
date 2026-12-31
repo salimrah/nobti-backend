@@ -12,29 +12,35 @@ import java.util.UUID;
 @Entity
 @Table(name = "provider_search_view")
 @Getter
-@Setter
 @NoArgsConstructor
 public class ProviderSearchView {
 
     @Id
+    @Setter
     private UUID id;
 
     @Column(name = "name", nullable = false)
+    @Setter
     private String name;
 
     @Column(name = "category")
+    @Setter
     private String category;
 
     @Column(name = "rating_average")
+    @Setter
     private double ratingAverage;
 
     @Column(name = "rating_count")
+    @Setter
     private int ratingCount;
 
     @Column(name = "is_active")
+    @Setter
     private boolean isActive;
 
     @Column(name = "updated_at")
+    @Setter
     private Instant updatedAt;
 
     @Override

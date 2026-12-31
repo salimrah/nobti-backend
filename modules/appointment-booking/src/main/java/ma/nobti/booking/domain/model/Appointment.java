@@ -12,7 +12,6 @@ import java.util.UUID;
 @Entity
 @Table(name = "appointment")
 @Getter
-@Setter
 @NoArgsConstructor
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class Appointment {
@@ -20,6 +19,7 @@ public class Appointment {
     @Id
     @GeneratedValue
     @EqualsAndHashCode.Include
+    @Setter
     private UUID id;
 
     @Column(nullable = false)

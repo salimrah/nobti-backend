@@ -17,7 +17,6 @@ import java.util.UUID;
 @Entity
 @Table(name = "provider_service")
 @Getter
-@Setter
 @NoArgsConstructor
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class ProviderService {
@@ -45,6 +44,7 @@ public class ProviderService {
     private boolean active;
 
     @Column(length = 100)
+    @Setter
     private String category;
 
     @Column(nullable = false)

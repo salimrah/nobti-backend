@@ -4,7 +4,6 @@ import jakarta.persistence.*;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 import java.time.Instant;
 import java.time.LocalTime;
@@ -15,7 +14,6 @@ import java.util.UUID;
         @UniqueConstraint(columnNames = {"provider_id", "day_of_week"})
 })
 @Getter
-@Setter
 @NoArgsConstructor
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class BusinessHours {

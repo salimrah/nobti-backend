@@ -17,7 +17,6 @@ import java.util.UUID;
 @Entity
 @Table(name = "payment_operation")
 @Getter
-@Setter
 @NoArgsConstructor
 public class PaymentOperation {
 
@@ -28,6 +27,7 @@ public class PaymentOperation {
 
     @Id
     @GeneratedValue
+    @Setter
     private UUID id;
 
     @Enumerated(EnumType.STRING)
@@ -42,10 +42,12 @@ public class PaymentOperation {
     private UUID transactionId;
 
     @Column(name = "payout_id")
+    @Setter
     private UUID payoutId;
 
     /** Operation that must succeed first. */
     @Column(name = "depends_on")
+    @Setter
     private UUID dependsOn;
 
     @Column(nullable = false, precision = 10, scale = 2)
@@ -60,9 +62,11 @@ public class PaymentOperation {
 
     /** The provider's account, for a transfer. */
     @Column(name = "destination_ref", length = 100)
+    @Setter
     private String destinationRef;
 
     @Column(length = 500)
+    @Setter
     private String reason;
 
     @Column(name = "result_ref", length = 100)
@@ -75,6 +79,7 @@ public class PaymentOperation {
     private int attempts;
 
     @Column(name = "first_attempt_at")
+    @Setter
     private Instant firstAttemptAt;
 
     @Column(name = "claimed_until")

@@ -15,11 +15,11 @@ import java.util.UUID;
 @Entity
 @Table(name = "notification")
 @Getter
-@Setter
 @NoArgsConstructor
 public class Notification {
 
     @Id
+    @Setter
     private UUID id;
 
     @Column(name = "user_id", nullable = false)
@@ -46,9 +46,11 @@ public class Notification {
     private Map<String, Object> data;
 
     @Column(name = "template_key", length = 80)
+    @Setter
     private String templateKey;
 
     @Column(name = "template_version")
+    @Setter
     private Integer templateVersion;
 
     @Column(length = 16)
@@ -59,6 +61,7 @@ public class Notification {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
+    @Setter
     private NotificationStatus status;
 
     @Column(name = "scheduled_at")

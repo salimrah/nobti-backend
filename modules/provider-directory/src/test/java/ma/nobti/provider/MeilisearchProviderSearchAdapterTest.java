@@ -79,7 +79,11 @@ class MeilisearchProviderSearchAdapterTest {
         Provider provider = Provider.create(UUID.randomUUID(), "Atlas Barber Club", "Barber");
         provider.setId(providerId);
         provider.setDescription("Premium barber in Casablanca");
-        provider.setStatus(status);
+        if (status == ProviderStatus.ACTIVE) {
+            provider.approve();
+        } else {
+            provider.suspend();
+        }
         return provider;
     }
 

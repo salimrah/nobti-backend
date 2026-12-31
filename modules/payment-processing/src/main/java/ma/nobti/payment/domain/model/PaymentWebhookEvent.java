@@ -12,7 +12,6 @@ import java.util.UUID;
 @Entity
 @Table(name = "payment_webhook_event")
 @Getter
-@Setter
 @NoArgsConstructor
 public class PaymentWebhookEvent {
 
@@ -20,40 +19,51 @@ public class PaymentWebhookEvent {
     private UUID id;
 
     @Column(nullable = false, length = 32)
+    @Setter
     private String provider;
 
     @Column(name = "event_id", length = 120)
+    @Setter
     private String eventId;
 
     @Column(name = "event_type", length = 80)
+    @Setter
     private String eventType;
 
     @Column(name = "payment_intent_id", length = 100)
+    @Setter
     private String paymentIntentId;
 
     @Column(name = "charge_id", length = 100)
+    @Setter
     private String chargeId;
 
     @Column(name = "failure_message", length = 500)
+    @Setter
     private String failureMessage;
 
     @Column(columnDefinition = "text")
+    @Setter
     private String payload;
 
     /** RECEIVED, PROCESSED, FAILED or REJECTED (signature/parse failure). */
     @Column(nullable = false, length = 16)
+    @Setter
     private String status;
 
     @Column(name = "error_message", length = 500)
+    @Setter
     private String errorMessage;
 
     @Column(name = "replay_count", nullable = false)
+    @Setter
     private int replayCount;
 
     @Column(name = "received_at", nullable = false)
     private Instant receivedAt;
 
     @Column(name = "processed_at")
+    @Setter
     private Instant processedAt;
 
     @PrePersist
