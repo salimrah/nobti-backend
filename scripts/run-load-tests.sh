@@ -29,7 +29,7 @@ run_test() {
 
     echo ""
     echo "── Running: $name ──"
-    K6_STAGES="$STAGE" k6 run "$SCRIPT_DIR/load-tests/$script" \
+    K6_STAGES="$STAGE" k6 run "$SCRIPT_DIR/scripts/load-tests/$script" \
         -e BASE_URL="$BASE_URL" \
         $extra_opts \
         --summary-trend-stats="min,med,avg,p(90),p(95),p(99),max" \
