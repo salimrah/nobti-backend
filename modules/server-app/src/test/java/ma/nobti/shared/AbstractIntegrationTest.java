@@ -97,7 +97,7 @@ public abstract class AbstractIntegrationTest {
 
     /**
      * Password login is gated on a verified email (see {@link
-     * ma.nobti.identity.domain.service.PasswordAuthenticator}). Email/password signup leaves the
+     * ma.nobti.identity.application.service.PasswordAuthenticator}). Email/password signup leaves the
      * account unverified, and the verification token is only delivered out-of-band, so integration
      * tests that need a logged-in session mark the account verified directly.
      */

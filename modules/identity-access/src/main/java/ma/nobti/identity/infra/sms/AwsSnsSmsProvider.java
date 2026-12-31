@@ -1,6 +1,6 @@
 package ma.nobti.identity.infra.sms;
 
-import ma.nobti.identity.domain.service.SmsGateway;
+import ma.nobti.identity.domain.port.SmsGateway;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;

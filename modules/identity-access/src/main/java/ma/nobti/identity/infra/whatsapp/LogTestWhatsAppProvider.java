@@ -1,7 +1,7 @@
 package ma.nobti.identity.infra.whatsapp;
 
 import lombok.RequiredArgsConstructor;
-import ma.nobti.identity.domain.service.WhatsAppGateway;
+import ma.nobti.identity.domain.port.WhatsAppGateway;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.beans.factory.annotation.Value;

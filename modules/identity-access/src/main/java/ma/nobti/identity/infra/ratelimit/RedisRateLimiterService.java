@@ -1,6 +1,6 @@
 package ma.nobti.identity.infra.ratelimit;
 
-import ma.nobti.identity.domain.service.RateLimiterService;
+import ma.nobti.identity.domain.port.RateLimiterService;
 import ma.nobti.shared.infra.redis.RedisGuard;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;

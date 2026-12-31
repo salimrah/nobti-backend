@@ -1,7 +1,7 @@
 package ma.nobti.identity.infra.sms;
 
 import lombok.RequiredArgsConstructor;
-import ma.nobti.identity.domain.service.SmsGateway;
+import ma.nobti.identity.domain.port.SmsGateway;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.beans.factory.annotation.Value;

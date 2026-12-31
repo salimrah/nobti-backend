@@ -1,14 +1,21 @@
 package ma.nobti.identity;
 
+import ma.nobti.identity.application.port.TokenPort;
+import ma.nobti.identity.application.service.AuditService;
+import ma.nobti.identity.application.service.PasswordResetService;
+import ma.nobti.identity.domain.port.EmailQueue;
+import ma.nobti.identity.domain.port.EmailTexts;
+import ma.nobti.identity.domain.port.HashService;
+import ma.nobti.identity.domain.port.PasswordHasher;
+import ma.nobti.identity.domain.port.PasswordPolicy;
 import ma.nobti.shared.domain.event.EventBus;
-import ma.nobti.identity.domain.service.EmailOwnershipService;
+import ma.nobti.identity.application.service.EmailOwnershipService;
 import ma.nobti.identity.domain.model.CredentialPassword;
 import ma.nobti.identity.domain.model.User;
 import ma.nobti.identity.domain.model.VerificationChallenge;
 import ma.nobti.identity.domain.port.CredentialPasswordRepository;
 import ma.nobti.identity.domain.port.VerificationChallengeRepository;
 import ma.nobti.identity.domain.port.UserRepository;
-import ma.nobti.identity.domain.service.*;
 import ma.nobti.shared.domain.exception.ErrorCode;
 import ma.nobti.shared.domain.exception.ValidationException;
 import org.junit.jupiter.api.BeforeEach;

@@ -1,11 +1,9 @@
 package ma.nobti.identity.domain.port;
 
 import ma.nobti.identity.domain.model.OtpTemplate;
-import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Optional;
-import java.util.UUID;
 
-public interface OtpTemplateRepository extends JpaRepository<OtpTemplate, UUID> {
+public interface OtpTemplateRepository {
     Optional<OtpTemplate> findByLocaleAndName(String locale, String name);
 }

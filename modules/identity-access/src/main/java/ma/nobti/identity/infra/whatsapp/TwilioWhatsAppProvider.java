@@ -5,7 +5,7 @@ import com.twilio.type.PhoneNumber;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import io.github.resilience4j.retry.annotation.Retry;
 import ma.nobti.config.ResilienceConfig;
-import ma.nobti.identity.domain.service.WhatsAppGateway;
+import ma.nobti.identity.domain.port.WhatsAppGateway;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;

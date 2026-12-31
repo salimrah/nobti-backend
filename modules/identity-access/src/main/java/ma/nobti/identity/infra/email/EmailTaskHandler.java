@@ -1,8 +1,8 @@
 package ma.nobti.identity.infra.email;
 
 import lombok.RequiredArgsConstructor;
-import ma.nobti.identity.domain.service.EmailQueue;
-import ma.nobti.identity.domain.service.EmailSender;
+import ma.nobti.identity.domain.port.EmailQueue;
+import ma.nobti.identity.domain.port.EmailSender;
 import ma.nobti.shared.infra.task.EventTaskHandler;
 import ma.nobti.shared.infra.task.EventTasks;
 import org.springframework.stereotype.Component;

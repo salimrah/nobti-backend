@@ -9,8 +9,8 @@ import com.nimbusds.jwt.proc.DefaultJWTClaimsVerifier;
 import com.nimbusds.jwt.proc.DefaultJWTProcessor;
 import ma.nobti.identity.domain.exception.InvalidTokenException;
 import ma.nobti.identity.domain.model.SocialProvider;
-import ma.nobti.identity.domain.service.SocialProfile;
-import ma.nobti.identity.domain.service.SocialProviderVerifier;
+import ma.nobti.identity.domain.port.SocialProfile;
+import ma.nobti.identity.domain.port.SocialProviderVerifier;
 
 import java.util.HashSet;
 import java.util.Set;

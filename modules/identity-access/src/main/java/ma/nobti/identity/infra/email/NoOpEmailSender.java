@@ -1,6 +1,6 @@
 package ma.nobti.identity.infra.email;
 
-import ma.nobti.identity.domain.service.EmailSender;
+import ma.nobti.identity.domain.port.EmailSender;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;

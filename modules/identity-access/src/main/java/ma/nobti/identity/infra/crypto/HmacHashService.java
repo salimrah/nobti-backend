@@ -1,6 +1,6 @@
 package ma.nobti.identity.infra.crypto;
 
-import ma.nobti.identity.domain.service.HashService;
+import ma.nobti.identity.domain.port.HashService;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.codec.digest.HmacAlgorithms;
 import org.apache.commons.codec.digest.HmacUtils;

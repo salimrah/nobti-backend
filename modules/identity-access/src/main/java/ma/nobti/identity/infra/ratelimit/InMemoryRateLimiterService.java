@@ -1,7 +1,7 @@
 package ma.nobti.identity.infra.ratelimit;
 
 import com.github.benmanes.caffeine.cache.Caffeine;
-import ma.nobti.identity.domain.service.RateLimiterService;
+import ma.nobti.identity.domain.port.RateLimiterService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;

@@ -1,6 +1,6 @@
 package ma.nobti.identity.infra.crypto;
 
-import ma.nobti.identity.domain.service.PasswordPolicy;
+import ma.nobti.identity.domain.port.PasswordPolicy;
 import ma.nobti.shared.domain.exception.ErrorCode;
 import ma.nobti.shared.domain.exception.ValidationException;
 import org.springframework.stereotype.Component;

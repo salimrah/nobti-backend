@@ -1,7 +1,7 @@
 package ma.nobti.identity.infra.email;
 
 import jakarta.mail.internet.MimeMessage;
-import ma.nobti.identity.domain.service.EmailSender;
+import ma.nobti.identity.domain.port.EmailSender;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.mail.javamail.JavaMailSender;

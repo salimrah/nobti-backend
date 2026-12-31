@@ -1,7 +1,7 @@
 package ma.nobti.user;
 
-import ma.nobti.identity.application.PasswordAuthRequest;
-import ma.nobti.identity.application.SignupRequest;
+import ma.nobti.identity.application.dto.PasswordAuthRequest;
+import ma.nobti.identity.application.dto.SignupRequest;
 import ma.nobti.shared.AbstractIntegrationTest;
 import ma.nobti.user.application.dto.FcmTokenRequest;
 import ma.nobti.user.application.dto.UpdateProfileRequest;

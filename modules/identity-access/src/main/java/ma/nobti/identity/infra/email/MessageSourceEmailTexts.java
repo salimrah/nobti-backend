@@ -1,7 +1,7 @@
 package ma.nobti.identity.infra.email;
 
 import lombok.RequiredArgsConstructor;
-import ma.nobti.identity.domain.service.EmailTexts;
+import ma.nobti.identity.domain.port.EmailTexts;
 import ma.nobti.shared.domain.Brand;
 import org.springframework.context.MessageSource;
 import org.springframework.stereotype.Component;
