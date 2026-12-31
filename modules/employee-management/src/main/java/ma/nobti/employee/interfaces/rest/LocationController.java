@@ -6,7 +6,7 @@ import ma.nobti.employee.application.dto.CreateLocationRequest;
 import ma.nobti.employee.application.dto.LocationResponse;
 import ma.nobti.employee.application.dto.UpdateLocationRequest;
 import ma.nobti.employee.application.service.LocationApplicationService;
-import ma.nobti.payment.domain.port.ProviderLookupPort;
+import ma.nobti.shared.domain.port.ProviderLookupPort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;

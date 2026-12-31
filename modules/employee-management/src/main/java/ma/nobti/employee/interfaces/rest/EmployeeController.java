@@ -7,7 +7,7 @@ import ma.nobti.employee.application.dto.CreateEmployeeRequest;
 import ma.nobti.employee.application.dto.EmployeeResponse;
 import ma.nobti.employee.application.dto.UpdateEmployeeRequest;
 import ma.nobti.employee.application.service.EmployeeApplicationService;
-import ma.nobti.payment.domain.port.ProviderLookupPort;
+import ma.nobti.shared.domain.port.ProviderLookupPort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;

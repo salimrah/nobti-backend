@@ -6,7 +6,7 @@ import ma.nobti.packagegift.application.dto.CreatePackageRequest;
 import ma.nobti.packagegift.application.dto.PackageResponse;
 import ma.nobti.packagegift.application.dto.UpdatePackageRequest;
 import ma.nobti.packagegift.application.service.PackageApplicationService;
-import ma.nobti.payment.domain.port.ProviderLookupPort;
+import ma.nobti.shared.domain.port.ProviderLookupPort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;

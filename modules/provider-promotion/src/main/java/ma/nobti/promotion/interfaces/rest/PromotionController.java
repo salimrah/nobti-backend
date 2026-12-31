@@ -5,7 +5,7 @@ import lombok.RequiredArgsConstructor;
 import ma.nobti.promotion.application.dto.CreatePromotionRequest;
 import ma.nobti.promotion.application.dto.PromotionResponse;
 import ma.nobti.promotion.application.service.PromotionApplicationService;
-import ma.nobti.payment.domain.port.ProviderLookupPort;
+import ma.nobti.shared.domain.port.ProviderLookupPort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;

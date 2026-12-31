@@ -11,7 +11,7 @@ import ma.nobti.assist.domain.ModelProblem;
 import ma.nobti.assist.domain.Photo;
 import ma.nobti.assist.domain.PriceList;
 import ma.nobti.assist.domain.SuggestedService;
-import ma.nobti.payment.domain.port.ProviderLookupPort;
+import ma.nobti.shared.domain.port.ProviderLookupPort;
 import ma.nobti.shared.domain.exception.BusinessException;
 import ma.nobti.shared.domain.exception.ErrorCode;
 import ma.nobti.shared.domain.exception.NotFoundException;

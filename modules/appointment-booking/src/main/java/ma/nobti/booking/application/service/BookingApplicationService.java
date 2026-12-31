@@ -12,7 +12,7 @@ import ma.nobti.booking.domain.port.AvailabilitySlotRepository;
 import ma.nobti.booking.domain.port.service.AppointmentNamesPort;
 import ma.nobti.booking.domain.port.service.BookingClientNamesPort;
 import ma.nobti.booking.domain.port.service.ProviderBookingPolicyPort;
-import ma.nobti.payment.domain.port.ProviderLookupPort;
+import ma.nobti.shared.domain.port.ProviderLookupPort;
 import ma.nobti.shared.domain.exception.ErrorCode;
 import ma.nobti.shared.domain.exception.ValidationException;
 import org.springframework.security.access.AccessDeniedException;

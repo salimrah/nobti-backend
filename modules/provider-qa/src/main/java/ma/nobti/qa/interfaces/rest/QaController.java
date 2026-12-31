@@ -1,7 +1,7 @@
 package ma.nobti.qa.interfaces.rest;
 
 import org.springframework.web.server.ResponseStatusException;
-import ma.nobti.payment.domain.port.ProviderLookupPort;
+import ma.nobti.shared.domain.port.ProviderLookupPort;
 import jakarta.validation.Valid;
 import ma.nobti.qa.application.dto.AnswerQuestionRequest;
 import ma.nobti.qa.application.dto.AskQuestionRequest;

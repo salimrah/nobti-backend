@@ -4,7 +4,7 @@ import java.nio.charset.StandardCharsets;
 import org.springframework.http.ContentDisposition;
 import lombok.RequiredArgsConstructor;
 import ma.nobti.media.domain.port.StoragePort;
-import ma.nobti.payment.domain.port.ProviderLookupPort;
+import ma.nobti.shared.domain.port.ProviderLookupPort;
 import ma.nobti.shared.domain.port.ProviderDocumentPort;
 import ma.nobti.shared.domain.user.UserPrincipal;
 import org.springframework.http.HttpHeaders;

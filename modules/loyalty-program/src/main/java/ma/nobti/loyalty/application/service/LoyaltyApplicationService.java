@@ -10,7 +10,7 @@ import ma.nobti.loyalty.domain.port.LoyaltyPointsRepository;
 import ma.nobti.loyalty.domain.port.LoyaltyRedemptionRepository;
 import ma.nobti.loyalty.domain.port.LoyaltyRewardRepository;
 import ma.nobti.loyalty.domain.port.LoyaltyPointsTransactionRepository;
-import ma.nobti.payment.domain.port.ProviderLookupPort;
+import ma.nobti.shared.domain.port.ProviderLookupPort;
 import ma.nobti.shared.domain.activity.ActivityEvent;
 import ma.nobti.shared.domain.activity.ActivityLog;
 import ma.nobti.shared.domain.activity.ActivityName;

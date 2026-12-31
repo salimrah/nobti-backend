@@ -8,7 +8,7 @@ import ma.nobti.assist.domain.FeatureSwitch;
 import ma.nobti.assist.domain.LanguageModel;
 import ma.nobti.assist.domain.LanguageModel.Answer;
 import ma.nobti.assist.domain.ModelProblem;
-import ma.nobti.payment.domain.port.ProviderLookupPort;
+import ma.nobti.shared.domain.port.ProviderLookupPort;
 import ma.nobti.shared.domain.exception.DomainException;
 import ma.nobti.shared.domain.exception.ErrorCode;
 import org.junit.jupiter.api.BeforeEach;

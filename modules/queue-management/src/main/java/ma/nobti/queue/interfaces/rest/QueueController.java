@@ -5,7 +5,7 @@ import ma.nobti.queue.application.dto.QueueMemberResponse;
 import ma.nobti.queue.application.dto.QueueStatusResponse;
 import ma.nobti.queue.application.service.QueueApplicationService;
 import jakarta.validation.constraints.Positive;
-import ma.nobti.payment.domain.port.ProviderLookupPort;
+import ma.nobti.shared.domain.port.ProviderLookupPort;
 import ma.nobti.queue.domain.model.QueuePriority;
 import ma.nobti.shared.application.dto.PagedResponse;
 import ma.nobti.shared.domain.user.UserPrincipal;

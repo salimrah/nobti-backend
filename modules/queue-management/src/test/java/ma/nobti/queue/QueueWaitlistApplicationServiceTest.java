@@ -1,6 +1,6 @@
 package ma.nobti.queue;
 
-import ma.nobti.payment.domain.port.ProviderLookupPort;
+import ma.nobti.shared.domain.port.ProviderLookupPort;
 import ma.nobti.queue.application.service.QueueWaitlistApplicationService;
 import ma.nobti.queue.domain.model.Queue;
 import ma.nobti.queue.domain.model.QueueWaitlistEntry;

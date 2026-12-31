@@ -2,7 +2,7 @@ package ma.nobti.queue.interfaces.rest;
 
 import ma.nobti.queue.application.dto.QueueAnalyticsResponse;
 import ma.nobti.queue.application.service.QueueAnalyticsService;
-import ma.nobti.payment.domain.port.ProviderLookupPort;
+import ma.nobti.shared.domain.port.ProviderLookupPort;
 import ma.nobti.shared.domain.user.UserPrincipal;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

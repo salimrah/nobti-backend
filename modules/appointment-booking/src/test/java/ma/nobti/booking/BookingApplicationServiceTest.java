@@ -15,7 +15,7 @@ import ma.nobti.booking.domain.model.AppointmentStatus;
 import ma.nobti.booking.domain.model.AvailabilitySlot;
 import ma.nobti.booking.domain.port.AppointmentRepository;
 import ma.nobti.booking.domain.port.AvailabilitySlotRepository;
-import ma.nobti.payment.domain.port.ProviderLookupPort;
+import ma.nobti.shared.domain.port.ProviderLookupPort;
 import ma.nobti.booking.application.service.AppointmentActivity;
 import ma.nobti.shared.domain.activity.ActivityEvent;
 import ma.nobti.shared.domain.activity.ActivityLog;

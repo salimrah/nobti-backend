@@ -1,6 +1,6 @@
 package ma.nobti.subscription.interfaces.rest;
 
-import ma.nobti.payment.domain.port.ProviderLookupPort;
+import ma.nobti.shared.domain.port.ProviderLookupPort;
 import ma.nobti.shared.domain.user.UserPrincipal;
 import ma.nobti.subscription.application.dto.SubscriptionResponse;
 import ma.nobti.subscription.application.dto.TierInfoResponse;
