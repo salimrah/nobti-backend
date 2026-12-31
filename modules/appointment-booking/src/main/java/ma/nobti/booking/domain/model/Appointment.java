@@ -1,5 +1,8 @@
 package ma.nobti.booking.domain.model;
 
+import ma.nobti.shared.domain.exception.ValidationException;
+import ma.nobti.shared.domain.exception.ErrorCode;
+import java.time.Duration;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.EqualsAndHashCode;
@@ -90,6 +93,36 @@ public class Appointment {
         }
         this.status = AppointmentStatus.CANCELLED;
         this.updatedAt = Instant.now();
+    }
+
+    /** The client can only cancel until some time before the start, which the business chooses. */
+    public void cancelByClient(Instant now, Duration window) {
+        if (now.isAfter(cancellableUntil(window))) {
+            throw new ValidationException(ErrorCode.APPOINTMENT_TOO_LATE_TO_CANCEL,
+                    "The cancellation window for this appointment has passed");
+        }
+        cancel();
+    }
+
+    /** For the client; the business can cancel longer. */
+    public Instant cancellableUntil(Duration window) {
+        return startTime.minus(window);
+    }
+
+    /** A business that must close can cancel at any time before the end, and the client is told. */
+    public void cancelByProvider(Instant now) {
+        if (!endTime.isAfter(now)) {
+            throw new ValidationException(ErrorCode.VALIDATION_ERROR, "This appointment is already over");
+        }
+        cancel();
+    }
+
+    public boolean isUpcoming(Instant now) {
+        return !isFinished() && startTime.isAfter(now);
+    }
+
+    public boolean occupies(TimeRange time) {
+        return new TimeRange(startTime, endTime).overlaps(time);
     }
 
     public void markNoShow() {
