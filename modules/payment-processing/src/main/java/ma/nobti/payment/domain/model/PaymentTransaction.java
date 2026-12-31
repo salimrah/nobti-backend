@@ -84,7 +84,29 @@ public class PaymentTransaction {
         this.stripePaymentIntentId = stripePaymentIntentId;
     }
 
+    public Money price() {
+        return new Money(amount, currency);
+    }
+
+    /** The client's money arrived, even if some or all of it was given back later. */
+    public boolean isCaptured() {
+        return status == PaymentStatus.SUCCEEDED
+                || status == PaymentStatus.REFUNDED
+                || status == PaymentStatus.PARTIALLY_REFUNDED;
+    }
+
+    /** Nobody gets goods, and no provider gets money, for a different sum than the price. */
+    public void requireReceived(BigDecimal receivedAmount, String receivedCurrency) {
+        if (receivedAmount == null || receivedAmount.compareTo(amount) != 0
+                || !currency.equalsIgnoreCase(receivedCurrency)) {
+            throw new IllegalStateException("Payment %s received %s %s, but %s %s was expected".formatted(
+                    stripePaymentIntentId, receivedAmount, receivedCurrency, amount, currency));
+        }
+    }
+
+    /** Also after a failure: a client whose card was refused can try another one for the same payment. */
     public void markSucceeded(String stripePaymentIntentId, String stripeChargeId, BigDecimal fee) {
+        requireNotCaptured();
         this.status = PaymentStatus.SUCCEEDED;
         this.stripePaymentIntentId = stripePaymentIntentId;
         this.stripeChargeId = stripeChargeId;
@@ -94,35 +116,67 @@ public class PaymentTransaction {
     }
 
     public void markFailed(String failureMessage) {
+        requireNotCaptured();
         this.status = PaymentStatus.FAILED;
         this.failureMessage = failureMessage;
         this.completedAt = Instant.now();
     }
 
-    public void markRefunded() {
-        this.status = PaymentStatus.REFUNDED;
-        this.refundedAmount = amount;
-        this.completedAt = Instant.now();
+    private void requireNotCaptured() {
+        if (isCaptured()) {
+            throw new IllegalStateException("This payment is already settled (" + status + ")");
+        }
     }
 
-    /** Applies a (possibly partial) refund and derives the resulting status. */
+    /**
+     * Checks a refund before any money moves.
+     *
+     * @param requested null for everything that is left
+     * @return the amount to give back
+     */
+    public Money checkRefund(BigDecimal requested) {
+        if (status != PaymentStatus.SUCCEEDED && status != PaymentStatus.PARTIALLY_REFUNDED) {
+            throw new IllegalStateException("Only captured or partially refunded transactions can be refunded");
+        }
+        Money refundable = refundable();
+        if (!refundable.isPositive()) {
+            throw new IllegalStateException("This transaction has already been fully refunded");
+        }
+        Money refund = requested == null ? refundable : new Money(requested, currency);
+        if (!refund.isPositive()) {
+            throw new IllegalArgumentException("Refund amount must be positive");
+        }
+        if (refund.isMoreThan(refundable)) {
+            throw new IllegalArgumentException(
+                    "Refund amount exceeds the refundable balance (" + refundable.amount() + ")");
+        }
+        return refund;
+    }
+
+    /** Records a refund, possibly of a part, that the payment company has carried out. */
     public void applyRefund(BigDecimal refundAmount, String reason) {
-        BigDecimal already = refundedAmount == null ? BigDecimal.ZERO : refundedAmount;
-        BigDecimal total = already.add(refundAmount);
-        this.refundedAmount = total;
+        Money refund = checkRefund(refundAmount);
+        this.refundedAmount = refunded().plus(refund).amount();
         if (reason != null && !reason.isBlank()) {
             this.refundReason = reason.trim();
         }
-        this.status = total.compareTo(amount) >= 0
-                ? PaymentStatus.REFUNDED
-                : PaymentStatus.PARTIALLY_REFUNDED;
+        this.status = refundable().isPositive() ? PaymentStatus.PARTIALLY_REFUNDED : PaymentStatus.REFUNDED;
         this.completedAt = Instant.now();
     }
 
-    /** Amount still refundable on this transaction. */
-    public BigDecimal refundable() {
-        BigDecimal already = refundedAmount == null ? BigDecimal.ZERO : refundedAmount;
-        return amount.subtract(already);
+    private Money refunded() {
+        return new Money(refundedAmount == null ? BigDecimal.ZERO : refundedAmount, currency);
+    }
+
+    public Money refundable() {
+        return price().minus(refunded());
+    }
+
+    /** What the provider got for everything that is given back, including the next refund. */
+    public Money providerShareAfter(Money refund) {
+        Money givenBack = refunded().plus(refund);
+        Money wholeFee = new Money(fee == null ? BigDecimal.ZERO : fee, currency);
+        return givenBack.minus(wholeFee.shareFor(givenBack, price()));
     }
 
     /** Records the Stripe transfer that paid the provider, so it can be reversed on refund. */

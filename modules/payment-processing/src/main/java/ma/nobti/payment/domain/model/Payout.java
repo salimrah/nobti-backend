@@ -69,14 +69,23 @@ public class Payout {
         this.stripeTransferId = stripeTransferId;
     }
 
-    public void markPaid() {
-        this.status = PayoutStatus.PAID;
-        this.paidAt = Instant.now();
+    /** The money is with the provider. */
+    public void markPaid(String stripeTransferId) {
+        requireOpen();
+        this.stripeTransferId = stripeTransferId;
+        settle();
     }
 
-    public void markPaid(String stripeTransferId) {
-        this.stripeTransferId = stripeTransferId;
-        markPaid();
+    /** Stripe reports the transfer. Its messages can come late or twice, so a settled payout stays as it is. */
+    public void confirmTransfer() {
+        if (!isSettled()) {
+            settle();
+        }
+    }
+
+    private void settle() {
+        this.status = PayoutStatus.PAID;
+        this.paidAt = Instant.now();
     }
 
     public void markReversed() {
@@ -84,10 +93,32 @@ public class Payout {
     }
 
     public void markFailed() {
+        requireOpen();
         this.status = PayoutStatus.FAILED;
     }
 
-    public void markPending() {
+    /** Only a transfer that certainly did not happen can be repeated. */
+    public void requireRetryable() {
+        if (status != PayoutStatus.FAILED) {
+            throw new IllegalStateException("Only failed payouts can be retried");
+        }
+        if (sourceChargeId == null) {
+            throw new IllegalStateException("This payout has no source charge to retry from");
+        }
+    }
+
+    public void retry() {
+        requireRetryable();
         this.status = PayoutStatus.PENDING;
+    }
+
+    private boolean isSettled() {
+        return status == PayoutStatus.PAID || status == PayoutStatus.REVERSED;
+    }
+
+    private void requireOpen() {
+        if (isSettled()) {
+            throw new IllegalStateException("This payout is already settled (" + status + ")");
+        }
     }
 }

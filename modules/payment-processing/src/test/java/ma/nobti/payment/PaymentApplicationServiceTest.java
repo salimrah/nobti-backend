@@ -127,7 +127,7 @@ class PaymentApplicationServiceTest {
     void refundedTransactionReplayIsIgnored() {
         PaymentTransaction tx = pendingTransaction();
         tx.markSucceeded("pi_1", "ch_1", new BigDecimal("5.00"));
-        tx.markRefunded();
+        tx.applyRefund(new BigDecimal("100.00"), null);
         when(transactionRepository.findByStripePaymentIntentIdForUpdate("pi_1")).thenReturn(Optional.of(tx));
 
         service.handlePaymentSuccess("pi_1", "ch_2", new BigDecimal("100.00"), "usd");
@@ -260,7 +260,7 @@ class PaymentApplicationServiceTest {
         assertThat(tx.getStatus()).isEqualTo(PaymentStatus.PARTIALLY_REFUNDED);
         assertThat(tx.getRefundedAmount()).isEqualByComparingTo("40.00");
         assertThat(tx.getRefundReason()).isEqualTo("damaged item");
-        assertThat(tx.refundable()).isEqualByComparingTo("60.00");
+        assertThat(tx.refundable().amount()).isEqualByComparingTo("60.00");
         verify(paymentGateway).processRefund(anyString(), eq("pi_1"), eq(new BigDecimal("40.00")));
         // 40 - (5 fee * 40/100) = 38 returned from the provider's share
         verify(paymentGateway).reverseProviderTransfer(anyString(), eq("tr_1"), eq(new BigDecimal("38.00")));
@@ -458,7 +458,7 @@ class PaymentApplicationServiceTest {
         PaymentTransaction tx = pendingTransaction();
         tx.markSucceeded("pi_1", "ch_1", new BigDecimal("5.00"));
         when(transactionRepository.findByIdForUpdate(tx.getId())).thenReturn(Optional.of(tx));
-        PaymentOperation refund = operationRepository.save(PaymentOperation.refund(tx, new BigDecimal("100.00"), null));
+        PaymentOperation refund = operationRepository.save(PaymentOperation.refund(tx, tx.price(), null));
         var executor = new PaymentOperationExecutor(operationRepository, transactionRepository, payoutRepository,
                 new DisabledPaymentGateway(), new TransactionTemplate(transactionManager));
 
