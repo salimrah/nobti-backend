@@ -86,6 +86,9 @@ public class PaymentOperation {
     private Instant completedAt;
 
     private PaymentOperation(Type type, UUID transactionId, BigDecimal amount, String currency, String sourceRef) {
+        if (amount.signum() <= 0) {
+            throw new IllegalArgumentException("Only a positive amount can be moved");
+        }
         this.type = type;
         this.transactionId = transactionId;
         this.amount = amount;
@@ -103,15 +106,15 @@ public class PaymentOperation {
     }
 
     /** Takes money back from the provider. */
-    public static PaymentOperation reversal(PaymentTransaction transaction, BigDecimal amount) {
-        return new PaymentOperation(Type.REVERSAL, transaction.getId(), amount, transaction.getCurrency(),
+    public static PaymentOperation reversal(PaymentTransaction transaction, Money amount) {
+        return new PaymentOperation(Type.REVERSAL, transaction.getId(), amount.amount(), amount.currency(),
                 transaction.getStripeTransferId());
     }
 
     /** Gives money back to the client. */
-    public static PaymentOperation refund(PaymentTransaction transaction, BigDecimal amount, String reason) {
-        PaymentOperation operation = new PaymentOperation(Type.REFUND, transaction.getId(), amount,
-                transaction.getCurrency(), transaction.getStripePaymentIntentId());
+    public static PaymentOperation refund(PaymentTransaction transaction, Money amount, String reason) {
+        PaymentOperation operation = new PaymentOperation(Type.REFUND, transaction.getId(), amount.amount(),
+                amount.currency(), transaction.getStripePaymentIntentId());
         operation.reason = reason;
         return operation;
     }
@@ -123,6 +126,10 @@ public class PaymentOperation {
 
     public boolean isPending(Type expected) {
         return type == expected && status == Status.PENDING;
+    }
+
+    public Money money() {
+        return new Money(amount, currency);
     }
 
     public void claim(Duration duration) {

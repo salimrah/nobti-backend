@@ -113,23 +113,16 @@ public class PaymentApplicationService {
             .findByStripePaymentIntentIdForUpdate(stripePaymentIntentId)
             .orElseThrow(() -> new IllegalArgumentException("Transaction not found for PI: " + stripePaymentIntentId));
 
-        if (isTerminal(transaction.getStatus())) {
+        if (transaction.isCaptured()) {
             log.warn("Ignoring duplicate payment success webhook: PI={}, status={}", stripePaymentIntentId, transaction.getStatus());
             return null;
         }
 
-        // Do not hand out goods or pay the provider for a different sum. The failed webhook stays visible
-        // in the console, where an operator can refund or replay it.
-        if (receivedAmount == null || receivedAmount.compareTo(transaction.getAmount()) != 0
-                || !transaction.getCurrency().equalsIgnoreCase(receivedCurrency)) {
-            throw new IllegalStateException("Payment %s received %s %s, but %s %s was expected".formatted(
-                stripePaymentIntentId, receivedAmount, receivedCurrency,
-                transaction.getAmount(), transaction.getCurrency()));
-        }
+        // A failed webhook stays visible in the console, where an operator can refund or replay it.
+        transaction.requireReceived(receivedAmount, receivedCurrency);
 
-        BigDecimal fee = transaction.getAmount().multiply(NOBA_FEE_PERCENTAGE)
-                .setScale(2, java.math.RoundingMode.HALF_UP);
-        transaction.markSucceeded(stripePaymentIntentId, stripeChargeId, fee);
+        transaction.markSucceeded(stripePaymentIntentId, stripeChargeId,
+            transaction.price().times(NOBA_FEE_PERCENTAGE).amount());
         transactionRepository.save(transaction);
 
         ProviderPayoutSettings settings = payoutSettingsRepository.findByProviderId(transaction.getProviderId()).orElse(null);
@@ -150,9 +143,7 @@ public class PaymentApplicationService {
             .orElseThrow(() -> new IllegalArgumentException("Transaction not found for PI: " + stripePaymentIntentId));
 
         // Never downgrade an already-settled transaction from a late/replayed failure event.
-        if (transaction.getStatus() == PaymentStatus.FAILED || transaction.getStatus() == PaymentStatus.SUCCEEDED
-                || transaction.getStatus() == PaymentStatus.REFUNDED
-                || transaction.getStatus() == PaymentStatus.PARTIALLY_REFUNDED) {
+        if (transaction.getStatus() == PaymentStatus.FAILED || transaction.isCaptured()) {
             log.warn("Ignoring payment failure webhook for settled transaction: PI={}, status={}",
                     stripePaymentIntentId, transaction.getStatus());
             return;
@@ -160,12 +151,6 @@ public class PaymentApplicationService {
 
         transaction.markFailed(failureMessage);
         transactionRepository.save(transaction);
-    }
-
-    private static boolean isTerminal(PaymentStatus status) {
-        return status == PaymentStatus.SUCCEEDED
-                || status == PaymentStatus.REFUNDED
-                || status == PaymentStatus.PARTIALLY_REFUNDED;
     }
 
     public PaymentTransaction getTransaction(UUID transactionId) {
@@ -257,52 +242,35 @@ public class PaymentApplicationService {
                     "The provider is still being paid for this payment. Try the refund again in a few minutes");
             }
         }
-        if (transaction.getStatus() != PaymentStatus.SUCCEEDED
-                && transaction.getStatus() != PaymentStatus.PARTIALLY_REFUNDED) {
-            throw new IllegalStateException("Only captured or partially refunded transactions can be refunded");
-        }
-        BigDecimal refundable = transaction.refundable();
-        if (refundable.signum() <= 0) {
-            throw new IllegalStateException("This transaction has already been fully refunded");
-        }
-        BigDecimal refundAmount = amount == null ? refundable : amount;
-        if (refundAmount.signum() <= 0) {
-            throw new IllegalArgumentException("Refund amount must be positive");
-        }
-        if (refundAmount.compareTo(refundable) > 0) {
-            throw new IllegalArgumentException("Refund amount exceeds the refundable balance (" + refundable + ")");
-        }
+        Money refundAmount = transaction.checkRefund(amount);
 
         PaymentOperation refund = PaymentOperation.refund(transaction, refundAmount, reason);
         // Claw back the provider's net share of the refund first, so a refund cannot leave the
         // platform having both returned the customer's money and paid the provider out.
-        BigDecimal reversalAmount = reversalFor(transaction, refundAmount, earlier);
-        if (reversalAmount.signum() > 0) {
+        Money reversalAmount = reversalFor(transaction, refundAmount, earlier);
+        if (reversalAmount.isPositive()) {
             refund.startAfter(operations.save(PaymentOperation.reversal(transaction, reversalAmount)));
         }
         return operations.save(refund).getId();
     }
 
     /** The provider's share of everything refunded so far, minus what was already taken back. */
-    private BigDecimal reversalFor(PaymentTransaction transaction, BigDecimal refundAmount,
+    private Money reversalFor(PaymentTransaction transaction, Money refund,
                                    List<PaymentOperation> earlier) {
+        Money nothing = new Money(BigDecimal.ZERO, transaction.getCurrency());
         if (transaction.getStripeTransferId() == null) {
-            return BigDecimal.ZERO;
+            return nothing;
         }
         boolean alreadyReversed = payoutRepository.findByStripeTransferId(transaction.getStripeTransferId())
             .filter(payout -> payout.getStatus() == PayoutStatus.REVERSED).isPresent();
         if (alreadyReversed) {
-            return BigDecimal.ZERO;
+            return nothing;
         }
-        BigDecimal refunded = transaction.getAmount().subtract(transaction.refundable()).add(refundAmount);
-        BigDecimal feeShare = transaction.getFee() == null ? BigDecimal.ZERO
-            : transaction.getFee().multiply(refunded)
-                .divide(transaction.getAmount(), 2, java.math.RoundingMode.HALF_UP);
-        BigDecimal takenBack = earlier.stream()
+        Money takenBack = earlier.stream()
             .filter(operation -> operation.getType() == PaymentOperation.Type.REVERSAL
                 && operation.getStatus() == PaymentOperation.Status.SUCCEEDED)
-            .map(PaymentOperation::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
-        return refunded.subtract(feeShare).subtract(takenBack);
+            .map(PaymentOperation::money).reduce(nothing, Money::plus);
+        return transaction.providerShareAfter(refund).minus(takenBack);
     }
 
     /** Pays the provider again after a transfer that certainly did not happen. */
@@ -320,12 +288,7 @@ public class PaymentApplicationService {
     private UUID planPayoutRetry(UUID payoutId, UUID transactionId) {
         PaymentTransaction transaction = transactionRepository.findByIdForUpdate(transactionId).orElseThrow();
         Payout payout = payoutRepository.findByIdForUpdate(payoutId).orElseThrow();
-        if (payout.getStatus() != PayoutStatus.FAILED) {
-            throw new IllegalStateException("Only failed payouts can be retried");
-        }
-        if (payout.getSourceChargeId() == null) {
-            throw new IllegalStateException("This payout has no source charge to retry from");
-        }
+        payout.requireRetryable();
         boolean refundPending = operations.findByTransactionId(transactionId).stream()
             .anyMatch(operation -> operation.isPending(PaymentOperation.Type.REFUND));
         if (transaction.getStatus() != PaymentStatus.SUCCEEDED || refundPending) {
@@ -334,7 +297,7 @@ public class PaymentApplicationService {
         ProviderPayoutSettings settings = payoutSettingsRepository.findByProviderId(payout.getProviderId())
             .filter(ProviderPayoutSettings::isPayoutsEnabled)
             .orElseThrow(() -> new IllegalStateException("Provider payouts are not enabled"));
-        payout.markPending();
+        payout.retry();
         return planTransfer(payoutRepository.save(payout), settings);
     }
 
@@ -356,8 +319,8 @@ public class PaymentApplicationService {
         }
         if (reversed) {
             payout.markReversed();
-        } else if (payout.getStatus() != PayoutStatus.PAID && payout.getStatus() != PayoutStatus.REVERSED) {
-            payout.markPaid();
+        } else {
+            payout.confirmTransfer();
         }
         payoutRepository.save(payout);
         return true;
