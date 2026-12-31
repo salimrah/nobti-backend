@@ -26,13 +26,13 @@ public class EmailOwnershipService {
      */
     public void proven(User user, boolean keepPassword) {
         if (!user.isEmailVerified()) {
-            user.setEmailVerified(true);
+            user.confirmEmail();
             if (!keepPassword) {
                 passwords.findByUserId(user.getId()).ifPresent(passwords::delete);
             }
         }
         if (user.getStatus() == UserStatus.PENDING) {
-            user.setStatus(UserStatus.ACTIVE);
+            user.activate();
             eventBus.publish(new UserStatusChangedEvent(user.getId(), UserStatus.PENDING, UserStatus.ACTIVE));
         }
         users.save(user);

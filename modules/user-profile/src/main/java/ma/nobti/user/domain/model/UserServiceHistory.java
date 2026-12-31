@@ -1,6 +1,7 @@
 package ma.nobti.user.domain.model;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -12,7 +13,7 @@ import java.util.UUID;
 @Entity
 @Table(name = "user_service_history")
 @Getter
-@NoArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class UserServiceHistory {
 
@@ -53,13 +54,5 @@ public class UserServiceHistory {
         this.serviceName = serviceName;
         this.completedAt = completedAt;
         this.createdAt = Instant.now();
-    }
-
-    public void setRating(int rating) {
-        this.rating = rating;
-    }
-
-    public void setPrice(BigDecimal price) {
-        this.price = price;
     }
 }

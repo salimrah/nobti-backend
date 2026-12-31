@@ -1,10 +1,11 @@
 package ma.nobti.shared.domain.model;
 
+import java.util.Locale;
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -14,7 +15,7 @@ import java.util.UUID;
         @Index(name = "idx_api_key_hash", columnList = "keyHash", unique = true)
 })
 @Getter
-@NoArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class ApiKey {
 
@@ -24,23 +25,18 @@ public class ApiKey {
     private UUID id;
 
     @Column(name = "key_hash", nullable = false, unique = true, length = 64)
-    @Setter
     private String keyHash;
 
     @Column(name = "owner", nullable = false)
-    @Setter
     private String owner;
 
     @Column(name = "permissions", length = 500)
-    @Setter
     private String permissions;
 
     @Column(name = "expires_at")
-    @Setter
     private Instant expiresAt;
 
     @Column(name = "revoked", nullable = false)
-    @Setter
     private boolean revoked;
 
     @Column(name = "created_at", nullable = false)
@@ -58,5 +54,23 @@ public class ApiKey {
     @PreUpdate
     protected void onUpdate() {
         this.updatedAt = Instant.now();
+    }
+
+    /** @param permissions empty for reading only */
+    public static ApiKey issue(String keyHash, String owner, String permissions, Instant expiresAt) {
+        ApiKey key = new ApiKey();
+        key.keyHash = keyHash;
+        key.owner = owner;
+        key.permissions = permissions == null || permissions.isBlank()
+                ? "read" : permissions.trim().toLowerCase(Locale.ROOT);
+        key.expiresAt = expiresAt;
+        return key;
+    }
+
+    public void revoke() {
+        if (revoked) {
+            throw new IllegalArgumentException("This API key is already revoked");
+        }
+        this.revoked = true;
     }
 }

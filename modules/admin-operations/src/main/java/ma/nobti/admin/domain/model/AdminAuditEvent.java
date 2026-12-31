@@ -1,6 +1,7 @@
 package ma.nobti.admin.domain.model;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -14,7 +15,7 @@ import java.util.UUID;
 @Entity
 @Table(name = "admin_audit_event")
 @Getter
-@NoArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class AdminAuditEvent {
 
     @Id

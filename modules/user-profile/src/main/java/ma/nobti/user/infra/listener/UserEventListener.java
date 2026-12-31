@@ -42,7 +42,7 @@ public class UserEventListener {
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void onUserStatusChanged(UserStatusChangedEvent event) {
         userViewRepository.findById(event.getUserId()).ifPresent(view -> {
-            view.setStatus(event.getNewStatus());
+            view.copyStatus(event.getNewStatus());
             userViewRepository.save(view);
         });
     }

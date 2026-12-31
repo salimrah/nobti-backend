@@ -1,6 +1,7 @@
 package ma.nobti.provider.domain.model;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
@@ -15,7 +16,7 @@ import java.util.UUID;
 @Table(name = "provider_settings",
         uniqueConstraints = @UniqueConstraint(name = "uq_provider_settings_provider", columnNames = "provider_id"))
 @Getter
-@NoArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ProviderSettings {
 
     public static final int DEFAULT_MAX_PARTY_SIZE = 10;

@@ -24,7 +24,7 @@ public class LogPaymentGatewayAdapter implements PaymentGatewayPort {
     public String createPaymentIntent(PaymentTransaction transaction, String customerEmail, String returnUrl) {
         log.warn("Payment gateway not configured — would create a payment intent for transaction {} amount {}",
             transaction.getId(), transaction.getAmount());
-        transaction.setStripePaymentIntentId("pi_mock_" + transaction.getId());
+        transaction.linkPaymentIntent("pi_mock_" + transaction.getId());
         return "pi_mock_secret_" + transaction.getId();
     }
 

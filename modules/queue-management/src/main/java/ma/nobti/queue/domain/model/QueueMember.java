@@ -1,5 +1,6 @@
 package ma.nobti.queue.domain.model;
 
+import lombok.AccessLevel;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.EqualsAndHashCode;
@@ -16,14 +17,13 @@ import java.util.UUID;
 @Entity
 @Table(name = "queue_member")
 @Getter
-@NoArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class QueueMember {
 
     @Id
     @GeneratedValue
     @EqualsAndHashCode.Include
-    @Setter
     private UUID id;
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -47,18 +47,18 @@ public class QueueMember {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
-    @Setter
+    @Setter(AccessLevel.PACKAGE) // only the queue moves its members
     private QueuePriority priority = QueuePriority.NORMAL;
 
     @Column(nullable = false)
-    @Setter
+    @Setter(AccessLevel.PACKAGE) // only the queue moves its members
     private int position;
 
     @JdbcTypeCode(SqlTypes.INTERVAL_SECOND)
     @Column(nullable = false, columnDefinition = "INTERVAL")
     private Duration estimatedDuration;
 
-    @Setter
+    @Setter(AccessLevel.PACKAGE) // only the queue moves its members
     private Instant estimatedStartTime;
 
     private Instant actualStartTime;
@@ -74,7 +74,6 @@ public class QueueMember {
     private QueueMemberStatus status;
 
     @Column(nullable = false)
-    @Setter
     private Instant createdAt;
 
     @Column(nullable = false)

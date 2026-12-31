@@ -15,7 +15,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.util.Locale;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -53,13 +52,7 @@ public class NotificationDeliveryAdminService {
     public AdminDeliveryView resend(UUID deliveryId) {
         NotificationDelivery delivery = deliveries.findById(deliveryId)
                 .orElseThrow(() -> new NoSuchElementException("Delivery not found"));
-        if (delivery.getStatus() == DeliveryStatus.QUEUED || delivery.getStatus() == DeliveryStatus.SENDING) {
-            throw new IllegalArgumentException("This delivery is already queued");
-        }
-        delivery.setStatus(DeliveryStatus.QUEUED);
-        delivery.setNextAttemptAt(Instant.now());
-        delivery.setErrorCode(null);
-        delivery.setErrorMessage(null);
+        delivery.resend();
         deliveries.saveDelivery(delivery);
         events.record(NotificationEvent.of(delivery.getNotificationId(), delivery.getId(),
                 NotificationEventType.QUEUED,
@@ -71,13 +64,7 @@ public class NotificationDeliveryAdminService {
     public AdminDeliveryView retry(UUID deliveryId) {
         NotificationDelivery delivery = deliveries.findById(deliveryId)
                 .orElseThrow(() -> new NoSuchElementException("Delivery not found"));
-        if (delivery.getStatus() != DeliveryStatus.FAILED) {
-            throw new IllegalArgumentException("Only failed deliveries can be retried");
-        }
-        delivery.setStatus(DeliveryStatus.QUEUED);
-        delivery.setNextAttemptAt(Instant.now());
-        delivery.setErrorCode(null);
-        delivery.setErrorMessage(null);
+        delivery.retry();
         deliveries.saveDelivery(delivery);
         events.record(NotificationEvent.of(delivery.getNotificationId(), delivery.getId(),
                 NotificationEventType.QUEUED, Map.of("retry", true, "channel", delivery.getChannel().name())));

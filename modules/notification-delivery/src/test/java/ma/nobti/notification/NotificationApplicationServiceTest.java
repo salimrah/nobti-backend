@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import org.springframework.test.util.ReflectionTestUtils;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -63,7 +64,7 @@ class NotificationApplicationServiceTest {
                         invocation.getArgument(3), invocation.getArgument(4), null, null));
         lenient().when(notifications.saveNotification(any())).thenAnswer(invocation -> {
             Notification n = invocation.getArgument(0);
-            if (n.getId() == null) n.setId(UUID.randomUUID());
+            if (n.getId() == null) ReflectionTestUtils.setField(n, "id", UUID.randomUUID());
             return n;
         });
         lenient().when(deliveries.saveDelivery(any())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -131,7 +132,7 @@ class NotificationApplicationServiceTest {
     @DisplayName("A duplicate dedupe key returns the existing notification")
     void dedupeReturnsExisting() {
         Notification existing = Notification.create(userId, "test.event", null, 1, "T", "B", Map.of(), "dedupe-key", "en");
-        existing.setId(UUID.randomUUID());
+        ReflectionTestUtils.setField(existing, "id", UUID.randomUUID());
         when(notifications.findByDedupeKey("dedupe-key")).thenReturn(Optional.of(existing));
 
         UUID id = service.send(command(Set.of(NotificationPort.Channel.PUSH)));

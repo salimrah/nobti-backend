@@ -14,6 +14,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
 
 import java.util.Optional;
+import org.springframework.test.util.ReflectionTestUtils;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -39,7 +40,7 @@ class SubscriptionApplicationServiceTest {
 
     private ProviderSubscription existing(SubscriptionTier tier) {
         ProviderSubscription sub = new ProviderSubscription(providerId, tier);
-        sub.setId(UUID.randomUUID());
+        ReflectionTestUtils.setField(sub, "id", UUID.randomUUID());
         return sub;
     }
 
@@ -49,7 +50,7 @@ class SubscriptionApplicationServiceTest {
         when(subscriptionRepository.findByProviderId(providerId)).thenReturn(Optional.empty());
         when(subscriptionRepository.save(any())).thenAnswer(invocation -> {
             ProviderSubscription sub = invocation.getArgument(0);
-            if (sub.getId() == null) sub.setId(UUID.randomUUID());
+            if (sub.getId() == null) ReflectionTestUtils.setField(sub, "id", UUID.randomUUID());
             return sub;
         });
 
@@ -102,7 +103,7 @@ class SubscriptionApplicationServiceTest {
         when(subscriptionRepository.findByProviderId(providerId)).thenReturn(Optional.empty());
         when(subscriptionRepository.save(any())).thenAnswer(invocation -> {
             ProviderSubscription sub = invocation.getArgument(0);
-            if (sub.getId() == null) sub.setId(UUID.randomUUID());
+            if (sub.getId() == null) ReflectionTestUtils.setField(sub, "id", UUID.randomUUID());
             return sub;
         });
 

@@ -1,10 +1,10 @@
 package ma.nobti.payment.domain.model;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -13,14 +13,13 @@ import java.util.UUID;
 @Entity
 @Table(name = "payment_transaction")
 @Getter
-@NoArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class PaymentTransaction {
 
     @Id
     @GeneratedValue
     @EqualsAndHashCode.Include
-    @Setter
     private UUID id;
 
     @Column(nullable = false)
@@ -48,7 +47,6 @@ public class PaymentTransaction {
     private PaymentStatus status;
 
     @Column(name = "stripe_payment_intent_id", length = 100)
-    @Setter
     private String stripePaymentIntentId;
 
     @Column(name = "stripe_charge_id", length = 100)
@@ -79,6 +77,11 @@ public class PaymentTransaction {
         this.amount = amount;
         this.status = PaymentStatus.PENDING;
         this.createdAt = Instant.now();
+    }
+
+    /** The payment was started at the payment company, under this id. */
+    public void linkPaymentIntent(String stripePaymentIntentId) {
+        this.stripePaymentIntentId = stripePaymentIntentId;
     }
 
     public void markSucceeded(String stripePaymentIntentId, String stripeChargeId, BigDecimal fee) {

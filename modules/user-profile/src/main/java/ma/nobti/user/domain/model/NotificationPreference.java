@@ -1,6 +1,7 @@
 package ma.nobti.user.domain.model;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -11,7 +12,7 @@ import java.util.UUID;
 @Entity
 @Table(name = "notification_preference")
 @Getter
-@NoArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class NotificationPreference {
 
@@ -44,18 +45,11 @@ public class NotificationPreference {
         this.updatedAt = Instant.now();
     }
 
-    public void setPushEnabled(boolean enabled) {
-        this.pushEnabled = enabled;
-        this.updatedAt = Instant.now();
-    }
-
-    public void setEmailEnabled(boolean enabled) {
-        this.emailEnabled = enabled;
-        this.updatedAt = Instant.now();
-    }
-
-    public void setSmsEnabled(boolean enabled) {
-        this.smsEnabled = enabled;
-        this.updatedAt = Instant.now();
+    /** Null leaves a channel as it is. */
+    public void update(Boolean push, Boolean email, Boolean sms) {
+        if (push != null) this.pushEnabled = push;
+        if (email != null) this.emailEnabled = email;
+        if (sms != null) this.smsEnabled = sms;
+        if (push != null || email != null || sms != null) this.updatedAt = Instant.now();
     }
 }

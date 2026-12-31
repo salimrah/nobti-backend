@@ -1,46 +1,38 @@
 package ma.nobti.provider.domain.model;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 import java.time.Instant;
-import java.util.Objects;
 import java.util.UUID;
 
 @Entity
 @Table(name = "provider_search_view")
 @Getter
-@NoArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ProviderSearchView {
 
     @Id
-    @Setter
     private UUID id;
 
     @Column(name = "name", nullable = false)
-    @Setter
     private String name;
 
     @Column(name = "category")
-    @Setter
     private String category;
 
     @Column(name = "rating_average")
-    @Setter
     private double ratingAverage;
 
     @Column(name = "rating_count")
-    @Setter
     private int ratingCount;
 
     @Column(name = "is_active")
-    @Setter
     private boolean isActive;
 
     @Column(name = "updated_at")
-    @Setter
     private Instant updatedAt;
 
     @Override
@@ -54,5 +46,19 @@ public class ProviderSearchView {
     @Override
     public int hashCode() {
         return id != null ? id.hashCode() : 0;
+    }
+
+    public ProviderSearchView(UUID id) {
+        this.id = id;
+    }
+
+    /** Copies the current state of the provider. */
+    public void copy(Provider provider, double ratingAverage, long ratingCount) {
+        this.name = provider.getName();
+        this.category = provider.getCategory();
+        this.isActive = provider.isActive();
+        this.ratingAverage = ratingAverage;
+        this.ratingCount = (int) ratingCount;
+        this.updatedAt = Instant.now();
     }
 }

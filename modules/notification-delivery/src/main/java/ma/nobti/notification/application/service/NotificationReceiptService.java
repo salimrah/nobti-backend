@@ -52,9 +52,7 @@ public class NotificationReceiptService {
             return Optional.empty();
         }
         NotificationDelivery delivery = found.get();
-        if (receipt.providerMessageId() != null && !receipt.providerMessageId().isBlank()) {
-            delivery.setProviderMessageId(receipt.providerMessageId());
-        }
+        delivery.identify(receipt.providerMessageId());
 
         Map<String, Object> metadata = new HashMap<>();
         metadata.put("channel", delivery.getChannel().name());
@@ -66,20 +64,14 @@ public class NotificationReceiptService {
         switch (receipt.status()) {
             case DELIVERED -> {
                 if (delivery.getStatus() != DeliveryStatus.DELIVERED) {
-                    delivery.markDelivered();
-                    if (receipt.occurredAt() != null) {
-                        delivery.setDeliveredAt(receipt.occurredAt());
-                    }
+                    delivery.markDelivered(receipt.occurredAt());
                     events.record(NotificationEvent.of(delivery.getNotificationId(), delivery.getId(),
                             NotificationEventType.DELIVERED, metadata));
                 }
             }
             case SENT -> {
                 if (delivery.getStatus() != DeliveryStatus.SENT && delivery.getStatus() != DeliveryStatus.DELIVERED) {
-                    delivery.markSent(delivery.getProviderMessageId(), delivery.getLatencyMs());
-                    if (receipt.occurredAt() != null) {
-                        delivery.setSentAt(receipt.occurredAt());
-                    }
+                    delivery.confirmSent(receipt.occurredAt());
                     events.record(NotificationEvent.of(delivery.getNotificationId(), delivery.getId(),
                             NotificationEventType.SENT, metadata));
                 }

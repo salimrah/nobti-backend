@@ -1,9 +1,9 @@
 package ma.nobti.payment.domain.model;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -17,7 +17,7 @@ import java.util.UUID;
 @Entity
 @Table(name = "payment_operation")
 @Getter
-@NoArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class PaymentOperation {
 
     public enum Type { TRANSFER, REVERSAL, REFUND }
@@ -27,7 +27,6 @@ public class PaymentOperation {
 
     @Id
     @GeneratedValue
-    @Setter
     private UUID id;
 
     @Enumerated(EnumType.STRING)
@@ -42,12 +41,10 @@ public class PaymentOperation {
     private UUID transactionId;
 
     @Column(name = "payout_id")
-    @Setter
     private UUID payoutId;
 
     /** Operation that must succeed first. */
     @Column(name = "depends_on")
-    @Setter
     private UUID dependsOn;
 
     @Column(nullable = false, precision = 10, scale = 2)
@@ -62,11 +59,9 @@ public class PaymentOperation {
 
     /** The provider's account, for a transfer. */
     @Column(name = "destination_ref", length = 100)
-    @Setter
     private String destinationRef;
 
     @Column(length = 500)
-    @Setter
     private String reason;
 
     @Column(name = "result_ref", length = 100)
@@ -79,7 +74,6 @@ public class PaymentOperation {
     private int attempts;
 
     @Column(name = "first_attempt_at")
-    @Setter
     private Instant firstAttemptAt;
 
     @Column(name = "claimed_until")
@@ -91,12 +85,40 @@ public class PaymentOperation {
     @Column(name = "completed_at")
     private Instant completedAt;
 
-    public PaymentOperation(Type type, UUID transactionId, BigDecimal amount, String currency, String sourceRef) {
+    private PaymentOperation(Type type, UUID transactionId, BigDecimal amount, String currency, String sourceRef) {
         this.type = type;
         this.transactionId = transactionId;
         this.amount = amount;
         this.currency = currency;
         this.sourceRef = sourceRef;
+    }
+
+    /** Pays the provider, from the charge of the client (not the payment intent). */
+    public static PaymentOperation transfer(Payout payout, String destinationAccount) {
+        PaymentOperation operation = new PaymentOperation(Type.TRANSFER, payout.getTransactionId(),
+                payout.getAmount(), payout.getCurrency(), payout.getSourceChargeId());
+        operation.payoutId = payout.getId();
+        operation.destinationRef = destinationAccount;
+        return operation;
+    }
+
+    /** Takes money back from the provider. */
+    public static PaymentOperation reversal(PaymentTransaction transaction, BigDecimal amount) {
+        return new PaymentOperation(Type.REVERSAL, transaction.getId(), amount, transaction.getCurrency(),
+                transaction.getStripeTransferId());
+    }
+
+    /** Gives money back to the client. */
+    public static PaymentOperation refund(PaymentTransaction transaction, BigDecimal amount, String reason) {
+        PaymentOperation operation = new PaymentOperation(Type.REFUND, transaction.getId(), amount,
+                transaction.getCurrency(), transaction.getStripePaymentIntentId());
+        operation.reason = reason;
+        return operation;
+    }
+
+    /** This one waits until the other has succeeded. */
+    public void startAfter(PaymentOperation other) {
+        this.dependsOn = other.id;
     }
 
     public boolean isPending(Type expected) {

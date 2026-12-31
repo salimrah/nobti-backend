@@ -11,7 +11,10 @@ import java.util.UUID;
         @Index(name = "idx_security_logs_user_time", columnList = "userId, createdAt DESC"),
         @Index(name = "idx_security_logs_type_time", columnList = "eventType, createdAt DESC")
 })
-@Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
+@Builder
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class SecurityLog {
 

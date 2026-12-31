@@ -12,7 +12,10 @@ import java.util.UUID;
         @Index(name = "idx_verification_user", columnList = "user_id"),
         @Index(name = "idx_verification_active", columnList = "expiresAt")
 })
-@Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
+@Builder
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class VerificationChallenge {
 

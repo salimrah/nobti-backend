@@ -35,6 +35,7 @@ import org.springframework.security.access.AccessDeniedException;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.util.Optional;
+import org.springframework.test.util.ReflectionTestUtils;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -194,7 +195,7 @@ class BookingApplicationServiceTest {
         verify(appointmentRepository, never()).save(any());
 
         when(appointmentRepository.findByUserId(ownerUserId)).thenReturn(List.of(appointment));
-        appointment.setId(id);
+        ReflectionTestUtils.setField(appointment, "id", id);
         assertThat(service.getUserAppointments(ownerUserId).getFirst().getCancellableUntil())
                 .isEqualTo(appointment.getStartTime().minusSeconds(3600));
     }
@@ -264,7 +265,7 @@ class BookingApplicationServiceTest {
                 new AvailabilitySlot(providerId, date, LocalTime.of(9, 0), LocalTime.of(10, 0))));
         when(appointmentRepository.save(any())).thenAnswer(call -> {
             Appointment saved = call.getArgument(0);
-            saved.setId(UUID.randomUUID());
+            ReflectionTestUtils.setField(saved, "id", UUID.randomUUID());
             return saved;
         });
 
@@ -305,7 +306,7 @@ class BookingApplicationServiceTest {
         openOn(date, "09:00", "11:00");
         when(appointmentRepository.save(any())).thenAnswer(call -> {
             Appointment saved = call.getArgument(0);
-            saved.setId(UUID.randomUUID());
+            ReflectionTestUtils.setField(saved, "id", UUID.randomUUID());
             return saved;
         });
 

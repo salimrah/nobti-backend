@@ -9,6 +9,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
+import org.springframework.test.util.ReflectionTestUtils;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -24,7 +25,7 @@ class QueuePositionTest {
 
     private QueueMember add(Queue queue, QueuePriority priority) {
         QueueMember member = queue.addMember(UUID.randomUUID(), Duration.ofMinutes(15), null);
-        member.setId(UUID.randomUUID());
+        ReflectionTestUtils.setField(member, "id", UUID.randomUUID());
         if (priority != QueuePriority.NORMAL) {
             queue.changePriority(member.getId(), priority);
         }
@@ -52,8 +53,8 @@ class QueuePositionTest {
         Queue queue = Queue.create(providerId);
         var first = queue.addMember(UUID.randomUUID(), Duration.ofMinutes(15), null);
         var second = queue.addMember(UUID.randomUUID(), Duration.ofMinutes(15), null);
-        first.setId(UUID.randomUUID());
-        second.setId(UUID.randomUUID());
+        ReflectionTestUtils.setField(first, "id", UUID.randomUUID());
+        ReflectionTestUtils.setField(second, "id", UUID.randomUUID());
 
         queue.advanceToNext(); // activates the first (serving)
         assertThat(queue.getActiveMembers()).extracting(QueueMember::getStatus)
@@ -114,7 +115,7 @@ class QueuePositionTest {
         Queue queue = Queue.create(providerId);
         var old = add(queue, QueuePriority.NORMAL);
         var recent = add(queue, QueuePriority.NORMAL);
-        old.setCreatedAt(Instant.now().minus(Duration.ofHours(3)));
+        ReflectionTestUtils.setField(old, "createdAt", Instant.now().minus(Duration.ofHours(3)));
 
         assertThat(queue.cancelMembersOlderThan(Instant.now().minus(Duration.ofHours(2)))).hasSize(1);
 

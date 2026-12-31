@@ -4,7 +4,6 @@ import ma.nobti.identity.application.dto.PasswordAuthRequest;
 import ma.nobti.identity.application.dto.SignupRequest;
 import ma.nobti.provider.application.dto.AddServiceRequest;
 import ma.nobti.provider.application.dto.CreateProviderRequest;
-import ma.nobti.provider.application.dto.NearbyProviderResponse;
 import ma.nobti.provider.application.dto.ProviderResponse;
 import ma.nobti.provider.application.dto.ProviderServiceResponse;
 import ma.nobti.shared.AbstractIntegrationTest;
@@ -22,7 +21,6 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -67,7 +65,7 @@ class ProviderIntegrationTest extends AbstractIntegrationTest {
         // miss it as long as no other active provider's name matches.
         String token = "zzdesc" + UUID.randomUUID().toString().substring(0, 6);
         var provider = ma.nobti.provider.domain.model.Provider.create(existingUserId(), "Generic Shop", "Haircut");
-        provider.setDescription("Specialises in " + token + " treatments");
+        provider.updateInfo(null, "Specialises in " + token + " treatments", null, null, null);
         provider.approve();
         providerRepository.save(provider);
 
@@ -90,7 +88,7 @@ class ProviderIntegrationTest extends AbstractIntegrationTest {
 
         // Saved second, so only a relevance ranking (not created-at) can put the name match first.
         var descMatch = ma.nobti.provider.domain.model.Provider.create(existingUserId(), "Other Place", "Haircut");
-        descMatch.setDescription("We offer " + token + " services");
+        descMatch.updateInfo(null, "We offer " + token + " services", null, null, null);
         descMatch.approve();
         providerRepository.save(descMatch);
 

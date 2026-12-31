@@ -78,7 +78,6 @@ class TotpServiceTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Invalid");
 
-        record.setEnabled(false);
         assertThat(service.verify(userId, code("JBSWY3DPEHPK3PXP", 0))).isFalse();
     }
 
@@ -86,7 +85,7 @@ class TotpServiceTest {
     @DisplayName("Disabling requires a valid code and removes the secret")
     void disableRequiresCode() {
         UserTotpSecret record = pendingSecret("JBSWY3DPEHPK3PXP");
-        record.setEnabled(true);
+        record.confirm(0);
         when(secrets.findById(userId)).thenReturn(Optional.of(record));
 
         assertThatThrownBy(() -> service.disable(userId, "000000"))
@@ -96,9 +95,8 @@ class TotpServiceTest {
     }
 
     private static UserTotpSecret pendingSecret(String secret) {
-        UserTotpSecret record = new UserTotpSecret();
-        record.setUserId(UUID.randomUUID());
-        record.setSecret(secret);
+        UserTotpSecret record = new UserTotpSecret(UUID.randomUUID());
+        record.startSetup(secret);
         return record;
     }
 

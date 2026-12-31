@@ -1,10 +1,10 @@
 package ma.nobti.booking.domain.model;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -12,14 +12,13 @@ import java.util.UUID;
 @Entity
 @Table(name = "appointment")
 @Getter
-@NoArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class Appointment {
 
     @Id
     @GeneratedValue
     @EqualsAndHashCode.Include
-    @Setter
     private UUID id;
 
     @Column(nullable = false)

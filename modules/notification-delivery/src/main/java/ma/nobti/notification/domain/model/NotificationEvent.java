@@ -1,6 +1,7 @@
 package ma.nobti.notification.domain.model;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -14,7 +15,7 @@ import java.util.UUID;
 @Entity
 @Table(name = "notification_event")
 @Getter
-@NoArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class NotificationEvent {
 
     @Id

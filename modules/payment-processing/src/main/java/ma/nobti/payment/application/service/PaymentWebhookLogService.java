@@ -42,30 +42,14 @@ public class PaymentWebhookLogService {
                 return existing.get();
             }
         }
-        PaymentWebhookEvent event = new PaymentWebhookEvent();
-        event.setProvider(provider);
-        event.setEventId(eventId);
-        event.setEventType(eventType);
-        event.setPaymentIntentId(paymentIntentId);
-        event.setChargeId(chargeId);
-        event.setFailureMessage(failureMessage);
-        event.setPayload(payload);
-        event.setStatus("RECEIVED");
-        return webhooks.save(event);
+        return webhooks.save(PaymentWebhookEvent.received(provider, eventId, eventType,
+                paymentIntentId, chargeId, failureMessage, payload));
     }
 
     @Transactional
     public PaymentWebhookEvent recordRejected(String provider, String eventId, String eventType,
                                               String payload, String error) {
-        PaymentWebhookEvent event = new PaymentWebhookEvent();
-        event.setProvider(provider);
-        event.setEventId(eventId);
-        event.setEventType(eventType);
-        event.setPayload(payload);
-        event.setStatus("REJECTED");
-        event.setErrorMessage(error == null ? null : error.substring(0, Math.min(500, error.length())));
-        event.setProcessedAt(java.time.Instant.now());
-        return webhooks.save(event);
+        return webhooks.save(PaymentWebhookEvent.rejected(provider, eventId, eventType, payload, error));
     }
 
     /**
@@ -102,7 +86,7 @@ public class PaymentWebhookLogService {
         if (handler == null) {
             throw new IllegalStateException("No webhook replay handler is configured");
         }
-        event.setReplayCount(event.getReplayCount() + 1);
+        event.countReplay();
         webhooks.save(event);
         return process(event.getId());
     }

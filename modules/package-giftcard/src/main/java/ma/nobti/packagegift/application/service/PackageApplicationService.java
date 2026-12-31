@@ -4,7 +4,6 @@ import lombok.RequiredArgsConstructor;
 import ma.nobti.packagegift.application.dto.CreatePackageRequest;
 import ma.nobti.packagegift.application.dto.PackageResponse;
 import ma.nobti.packagegift.application.dto.UpdatePackageRequest;
-import ma.nobti.packagegift.domain.model.PackageServiceItem;
 import ma.nobti.packagegift.domain.model.ServicePackage;
 import ma.nobti.packagegift.domain.port.ServicePackageRepository;
 import ma.nobti.shared.domain.exception.ErrorCode;
@@ -23,9 +22,8 @@ public class PackageApplicationService {
 
     @Transactional
     public PackageResponse createPackage(UUID providerId, CreatePackageRequest request) {
-        ServicePackage pkg = new ServicePackage(providerId, request.getName(),
+        ServicePackage pkg = new ServicePackage(providerId, request.getName(), request.getDescription(),
             request.getPrice(), request.getOriginalPrice(), request.getValidDays());
-        pkg.setDescription(request.getDescription());
 
         if (request.getServiceItems() != null) {
             for (var item : request.getServiceItems()) {

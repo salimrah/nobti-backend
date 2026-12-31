@@ -23,6 +23,7 @@ import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.test.util.ReflectionTestUtils;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -54,7 +55,7 @@ class NotificationDigestServiceTest {
 
     private Notification notification(String title) {
         Notification n = Notification.create(userId, "promo", null, 1, title, "Body", null, null, "en");
-        n.setId(UUID.randomUUID());
+        ReflectionTestUtils.setField(n, "id", UUID.randomUUID());
         return n;
     }
 

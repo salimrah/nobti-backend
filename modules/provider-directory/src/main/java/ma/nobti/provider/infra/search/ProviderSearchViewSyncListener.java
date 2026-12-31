@@ -14,7 +14,6 @@ import ma.nobti.provider.domain.port.ProviderRatingRepository;
 import ma.nobti.provider.domain.port.ProviderRepository;
 import org.springframework.stereotype.Component;
 
-import java.time.Instant;
 
 @Component
 public class ProviderSearchViewSyncListener implements EventTaskHandler<DomainEvent> {
@@ -58,18 +57,9 @@ public class ProviderSearchViewSyncListener implements EventTaskHandler<DomainEv
 
     private void syncProvider(Provider provider) {
         ProviderSearchView view = searchViewRepository.findById(provider.getId())
-                .orElse(new ProviderSearchView());
-        view.setId(provider.getId());
-        view.setName(provider.getName());
-        view.setCategory(provider.getCategory());
-        view.setActive(provider.getStatus() == ma.nobti.provider.domain.model.ProviderStatus.ACTIVE);
-        view.setUpdatedAt(Instant.now());
-
-        double avg = ratingRepository.getAverageRating(provider.getId());
-        long count = ratingRepository.countByProviderId(provider.getId());
-        view.setRatingAverage(avg);
-        view.setRatingCount((int) count);
-
+                .orElseGet(() -> new ProviderSearchView(provider.getId()));
+        view.copy(provider, ratingRepository.getAverageRating(provider.getId()),
+                ratingRepository.countByProviderId(provider.getId()));
         searchViewRepository.save(view);
     }
 }

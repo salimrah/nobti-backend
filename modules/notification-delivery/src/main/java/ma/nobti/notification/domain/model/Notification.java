@@ -1,9 +1,10 @@
 package ma.nobti.notification.domain.model;
 
+import java.util.List;
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -15,11 +16,10 @@ import java.util.UUID;
 @Entity
 @Table(name = "notification")
 @Getter
-@NoArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Notification {
 
     @Id
-    @Setter
     private UUID id;
 
     @Column(name = "user_id", nullable = false)
@@ -46,11 +46,9 @@ public class Notification {
     private Map<String, Object> data;
 
     @Column(name = "template_key", length = 80)
-    @Setter
     private String templateKey;
 
     @Column(name = "template_version")
-    @Setter
     private Integer templateVersion;
 
     @Column(length = 16)
@@ -61,7 +59,6 @@ public class Notification {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
-    @Setter
     private NotificationStatus status;
 
     @Column(name = "scheduled_at")
@@ -115,6 +112,35 @@ public class Notification {
         n.locale = locale;
         n.status = NotificationStatus.CREATED;
         return n;
+    }
+
+    public void usedTemplate(String key, Integer version) {
+        this.templateKey = key;
+        this.templateVersion = version;
+    }
+
+    public void markQueued() {
+        this.status = NotificationStatus.QUEUED;
+    }
+
+    /**
+     * Sums up what happened on all channels.
+     *
+     * @return if the status changed
+     */
+    public boolean updateStatus(List<NotificationDelivery> deliveries) {
+        NotificationStatus before = status;
+        boolean pending = deliveries.stream().anyMatch(d -> !d.terminal());
+        boolean success = deliveries.stream().anyMatch(NotificationDelivery::arrived);
+        boolean failure = deliveries.stream().anyMatch(d -> !d.arrived());
+        if (pending) {
+            status = NotificationStatus.QUEUED;
+        } else if (failure) {
+            status = success ? NotificationStatus.PARTIAL : NotificationStatus.FAILED;
+        } else {
+            status = NotificationStatus.SENT;
+        }
+        return status != before;
     }
 
     public void markRead(Instant when) {

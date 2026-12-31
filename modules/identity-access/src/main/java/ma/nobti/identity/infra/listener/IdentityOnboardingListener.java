@@ -4,7 +4,6 @@ import org.springframework.transaction.event.TransactionPhase;
 import ma.nobti.identity.domain.model.User;
 import ma.nobti.identity.domain.port.UserRepository;
 import ma.nobti.shared.domain.event.UserOnboardingCompletedEvent;
-import ma.nobti.shared.domain.model.OnboardingStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -25,7 +24,7 @@ public class IdentityOnboardingListener {
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void onUserOnboardingCompleted(UserOnboardingCompletedEvent event) {
         userRepository.findById(event.getUserId()).ifPresentOrElse(user -> {
-            user.setOnboardingStatus(OnboardingStatus.COMPLETED);
+            user.completeOnboarding();
             userRepository.save(user);
             log.info("Onboarding completed for userId={}", event.getUserId());
         }, () -> log.warn("User not found for onboarding completion: userId={}", event.getUserId()));

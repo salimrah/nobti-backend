@@ -37,8 +37,7 @@ public class ProviderProvisioningAdapter implements ProviderProvisioningPort {
         }
 
         userProfileRepository.findByUserId(userId).ifPresent(profile -> {
-            if (firstName != null) profile.setFirstName(firstName);
-            if (lastName != null) profile.setLastName(lastName);
+            profile.rename(firstName, lastName, null);
             userProfileRepository.save(profile);
         });
     }

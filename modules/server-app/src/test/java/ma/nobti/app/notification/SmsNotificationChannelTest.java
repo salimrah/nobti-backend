@@ -13,6 +13,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Optional;
+import org.springframework.test.util.ReflectionTestUtils;
 import java.util.UUID;
 
 import static org.mockito.Mockito.verify;
@@ -36,9 +37,9 @@ class SmsNotificationChannelTest {
     @DisplayName("Sends to the user's phone with title and body")
     void sendsSms() {
         Notification n = Notification.create(userId, "test", null, 1, "Title", "Body", null, null, "en");
-        n.setId(UUID.randomUUID());
+        ReflectionTestUtils.setField(n, "id", UUID.randomUUID());
         NotificationDelivery d = NotificationDelivery.queued(n.getId(), NotificationChannel.SMS, "sms", null);
-        d.setId(UUID.randomUUID());
+        ReflectionTestUtils.setField(d, "id", UUID.randomUUID());
         when(recipients.phone(userId)).thenReturn(Optional.of("+212700000010"));
 
         channel.send(n, d);

@@ -23,7 +23,6 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.util.UUID;
 
 /** The profile of a business, as its owner and its clients see it. */
@@ -52,7 +51,7 @@ public class ProviderProfileService {
             provider.changeTimeZone(request.timeZone());
         }
         if (request.latitude() != null && request.longitude() != null) {
-            provider.setLocation(request.latitude(), request.longitude());
+            provider.moveTo(request.latitude(), request.longitude());
         }
         Provider saved = providerRepository.save(provider);
         subscriptionPort.createFree(saved.getId());
@@ -108,7 +107,7 @@ public class ProviderProfileService {
             provider.changeTimeZone(request.timeZone());
         }
         if (request.latitude() != null && request.longitude() != null) {
-            provider.setLocation(request.latitude(), request.longitude());
+            provider.moveTo(request.latitude(), request.longitude());
         }
 
         Provider saved = providerRepository.save(provider);
@@ -126,7 +125,7 @@ public class ProviderProfileService {
                     log.warn("No provider profile found for priority toggle by user: {}", userId);
                     return new NotFoundException(ErrorCode.PROVIDER_NOT_FOUND, "No provider profile found");
                 });
-        provider.setPriorityQueueEnabled(enabled);
+        provider.allowPriorities(enabled);
         providerRepository.save(provider);
         eventBus.publish(new ProviderUpdatedEvent(provider.getId()));
     }
@@ -140,10 +139,8 @@ public class ProviderProfileService {
                     log.warn("No provider profile found for accessibility update by user: {}", userId);
                     return new NotFoundException(ErrorCode.PROVIDER_NOT_FOUND, "No provider profile found");
                 });
-        provider.setWheelchairAccessible(request.wheelchairAccessible());
-        provider.setSignLanguage(request.signLanguage());
-        provider.setSensoryFriendly(request.sensoryFriendly());
-        provider.setUpdatedAt(Instant.now());
+        provider.updateAccessibility(
+                request.wheelchairAccessible(), request.signLanguage(), request.sensoryFriendly());
         Provider saved = providerRepository.save(provider);
         eventBus.publish(new ProviderUpdatedEvent(saved.getId()));
         return responses.toResponse(saved);

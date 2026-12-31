@@ -1,9 +1,9 @@
 package ma.nobti.queue.domain.model;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -19,12 +19,11 @@ import java.util.UUID;
         @Index(name = "idx_queue_waitlist_client", columnList = "client_id")
 })
 @Getter
-@NoArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class QueueWaitlistEntry {
 
     @Id
     @GeneratedValue
-    @Setter
     private UUID id;
 
     @Column(name = "provider_id", nullable = false)

@@ -11,7 +11,10 @@ import java.util.UUID;
 @Table(name = "user_consents", uniqueConstraints = {
         @UniqueConstraint(columnNames = {"user_id", "consent_type"})
 })
-@Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
+@Builder
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class UserConsent {
 

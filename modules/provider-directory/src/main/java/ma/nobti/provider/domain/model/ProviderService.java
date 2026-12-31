@@ -2,10 +2,10 @@ package ma.nobti.provider.domain.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -17,7 +17,7 @@ import java.util.UUID;
 @Entity
 @Table(name = "provider_service")
 @Getter
-@NoArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class ProviderService {
 
@@ -44,17 +44,17 @@ public class ProviderService {
     private boolean active;
 
     @Column(length = 100)
-    @Setter
     private String category;
 
     @Column(nullable = false)
     private Instant createdAt;
 
-    public ProviderService(Provider provider, String name, Duration duration, BigDecimal price) {
+    public ProviderService(Provider provider, String name, Duration duration, BigDecimal price, String category) {
         this.provider = provider;
         this.name = name;
         this.duration = duration;
         this.price = price;
+        this.category = category;
         this.active = true;
         this.createdAt = Instant.now();
     }
@@ -63,9 +63,10 @@ public class ProviderService {
         this.active = false;
     }
 
-    public void update(String name, Duration duration, BigDecimal price) {
+    public void update(String name, Duration duration, BigDecimal price, String category) {
         if (name != null) this.name = name;
         if (duration != null) this.duration = duration;
         if (price != null) this.price = price;
+        if (category != null) this.category = category;
     }
 }

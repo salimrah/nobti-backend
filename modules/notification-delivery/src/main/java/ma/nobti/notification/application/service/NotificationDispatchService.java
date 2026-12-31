@@ -6,7 +6,6 @@ import ma.nobti.notification.domain.model.Notification;
 import ma.nobti.notification.domain.model.NotificationDelivery;
 import ma.nobti.notification.domain.model.NotificationEvent;
 import ma.nobti.notification.domain.model.NotificationEventType;
-import ma.nobti.notification.domain.model.NotificationStatus;
 import ma.nobti.notification.domain.port.NotificationChannelPort;
 import ma.nobti.notification.domain.port.NotificationDeliveryException;
 import ma.nobti.notification.domain.port.NotificationDeliveryRepository;
@@ -118,25 +117,7 @@ public class NotificationDispatchService {
     }
 
     private void refreshStatus(Notification notification) {
-        List<NotificationDelivery> all = deliveries.findByNotificationId(notification.getId());
-        boolean pending = all.stream().anyMatch(d -> !d.terminal());
-        boolean success = all.stream().anyMatch(d -> d.getStatus() == ma.nobti.notification.domain.model.DeliveryStatus.SENT
-                || d.getStatus() == ma.nobti.notification.domain.model.DeliveryStatus.DELIVERED);
-        boolean failure = all.stream().anyMatch(d -> d.getStatus() == ma.nobti.notification.domain.model.DeliveryStatus.FAILED
-                || d.getStatus() == ma.nobti.notification.domain.model.DeliveryStatus.SUPPRESSED);
-
-        NotificationStatus status;
-        if (pending) {
-            status = NotificationStatus.QUEUED;
-        } else if (failure && success) {
-            status = NotificationStatus.PARTIAL;
-        } else if (failure) {
-            status = NotificationStatus.FAILED;
-        } else {
-            status = NotificationStatus.SENT;
-        }
-        if (notification.getStatus() != status) {
-            notification.setStatus(status);
+        if (notification.updateStatus(deliveries.findByNotificationId(notification.getId()))) {
             notifications.saveNotification(notification);
         }
     }

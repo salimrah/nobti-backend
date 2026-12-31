@@ -63,7 +63,7 @@ public class StripePaymentAdapter implements PaymentGatewayPort {
             PaymentIntent paymentIntent = PaymentIntent.create(params,
                 idempotent(transaction.getId().toString()));
 
-            transaction.setStripePaymentIntentId(paymentIntent.getId());
+            transaction.linkPaymentIntent(paymentIntent.getId());
 
             return paymentIntent.getClientSecret();
         } catch (StripeException e) {

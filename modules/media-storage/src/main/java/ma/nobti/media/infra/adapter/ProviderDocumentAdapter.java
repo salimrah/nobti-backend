@@ -51,15 +51,8 @@ public class ProviderDocumentAdapter implements ProviderDocumentPort {
         if (!TYPES.contains(normalizedType)) {
             throw new IllegalArgumentException("Unsupported document type: " + type);
         }
-        ProviderDocument document = new ProviderDocument();
-        document.setProviderId(providerId);
-        document.setType(normalizedType);
-        document.setObjectKey(objectKey);
-        document.setFileName(fileName == null || fileName.isBlank() ? "document" : fileName);
-        document.setContentType(contentType == null ? "application/octet-stream" : contentType);
-        document.setSizeBytes(sizeBytes);
-        document.setStatus("PENDING");
-        return toRow(documents.save(document));
+        return toRow(documents.save(ProviderDocument.submitted(
+                providerId, normalizedType, objectKey, fileName, contentType, sizeBytes)));
     }
 
     @Override

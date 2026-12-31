@@ -1,5 +1,6 @@
 package ma.nobti;
 
+import jakarta.persistence.Entity;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
@@ -175,13 +176,13 @@ class ArchitectureTest {
         rule.check(IMPORTED_CLASSES);
     }
 
-    /** Their status and amounts only change through methods that keep the rules, such as cancel(). */
+    /** An entity changes through methods with a meaning, such as cancel(), which can keep its rules. */
     @Test
-    void important_entities_guard_their_state() {
+    void entities_have_no_public_setters() {
         ArchRule rule = noMethods()
-                .that().areDeclaredInClassesThat().haveNameMatching(
-                        ".*\\.domain\\.model\\.(Appointment|PaymentTransaction|Payout|Provider)")
-                .should().haveNameMatching("set(Status|Amount|Fee|NetAmount|RefundedAmount|Verified)");
+                .that().areDeclaredInClassesThat().areAnnotatedWith(Entity.class)
+                .and().arePublic()
+                .should().haveNameMatching("set[A-Z].*");
 
         rule.check(IMPORTED_CLASSES);
     }

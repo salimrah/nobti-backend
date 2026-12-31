@@ -9,7 +9,10 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "credential_passwords")
-@Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
+@Builder
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class CredentialPassword {
 
@@ -39,5 +42,12 @@ public class CredentialPassword {
     @PreUpdate
     void preUpdate() {
         updatedAt = Instant.now();
+    }
+
+    /** The person chose a new password. */
+    public void change(String newHash) {
+        this.passwordHash = newHash;
+        this.passwordUpdatedAt = Instant.now();
+        this.mustChangePassword = false;
     }
 }

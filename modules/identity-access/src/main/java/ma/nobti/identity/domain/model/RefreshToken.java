@@ -14,7 +14,10 @@ import java.util.UUID;
         @Index(name="idx_refresh_tokens_family", columnList = "familyId"),
         @Index(name="idx_refresh_tokens_active", columnList = "user_id,expiresAt")
 })
-@Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
+@Builder
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class RefreshToken {
     @Id

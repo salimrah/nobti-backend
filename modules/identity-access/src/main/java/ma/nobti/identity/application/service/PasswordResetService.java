@@ -88,8 +88,7 @@ public class PasswordResetService {
         // Accounts that log in with a code or with Google have no password until now.
         CredentialPassword credential = credentialPasswords.findByUserId(user.getId())
                 .orElseGet(() -> CredentialPassword.builder().user(user).build());
-        credential.setPasswordHash(passwordHasher.hash(newPassword));
-        credential.setPasswordUpdatedAt(Instant.now());
+        credential.change(passwordHasher.hash(newPassword));
         credentialPasswords.save(credential);
         // The code was sent to this address.
         emailOwnership.proven(user, true);

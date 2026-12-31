@@ -1,10 +1,10 @@
 package ma.nobti.reminder.domain.model;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -15,7 +15,8 @@ import java.util.UUID;
     @Index(name = "idx_reminder_next", columnList = "nextReminderAt", unique = false),
     @Index(name = "idx_reminder_user", columnList = "userId", unique = false)
 })
-@Getter @Setter @NoArgsConstructor
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class ServiceReminder {
 
@@ -85,7 +86,11 @@ public class ServiceReminder {
         }
     }
 
-    public void setActive(boolean active) {
-        this.active = active;
+    public void pause() {
+        this.active = false;
+    }
+
+    public void resume() {
+        this.active = true;
     }
 }

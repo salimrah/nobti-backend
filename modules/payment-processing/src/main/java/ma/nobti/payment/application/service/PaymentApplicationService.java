@@ -136,19 +136,11 @@ public class PaymentApplicationService {
         if (settings == null || !settings.isPayoutsEnabled() || transaction.getNetAmount().signum() <= 0) {
             return null;
         }
-        Payout payout = new Payout(transaction.getProviderId(), transaction.getNetAmount(), transaction.getCurrency());
-        payout.setTransactionId(transaction.getId());
-        payout.setSourceChargeId(transaction.getStripeChargeId());
-        return planTransfer(payoutRepository.save(payout), settings);
+        return planTransfer(payoutRepository.save(Payout.of(transaction)), settings);
     }
 
     private UUID planTransfer(Payout payout, ProviderPayoutSettings settings) {
-        // Transfer from the charge id (not the PaymentIntent) and in the payment's own currency.
-        PaymentOperation transfer = new PaymentOperation(PaymentOperation.Type.TRANSFER, payout.getTransactionId(),
-            payout.getAmount(), payout.getCurrency(), payout.getSourceChargeId());
-        transfer.setPayoutId(payout.getId());
-        transfer.setDestinationRef(settings.getStripeAccountId());
-        return operations.save(transfer).getId();
+        return operations.save(PaymentOperation.transfer(payout, settings.getStripeAccountId())).getId();
     }
 
     @Transactional
@@ -281,16 +273,12 @@ public class PaymentApplicationService {
             throw new IllegalArgumentException("Refund amount exceeds the refundable balance (" + refundable + ")");
         }
 
-        PaymentOperation refund = new PaymentOperation(PaymentOperation.Type.REFUND, transactionId,
-            refundAmount, transaction.getCurrency(), transaction.getStripePaymentIntentId());
-        refund.setReason(reason);
+        PaymentOperation refund = PaymentOperation.refund(transaction, refundAmount, reason);
         // Claw back the provider's net share of the refund first, so a refund cannot leave the
         // platform having both returned the customer's money and paid the provider out.
         BigDecimal reversalAmount = reversalFor(transaction, refundAmount, earlier);
         if (reversalAmount.signum() > 0) {
-            PaymentOperation reversal = new PaymentOperation(PaymentOperation.Type.REVERSAL, transactionId,
-                reversalAmount, transaction.getCurrency(), transaction.getStripeTransferId());
-            refund.setDependsOn(operations.save(reversal).getId());
+            refund.startAfter(operations.save(PaymentOperation.reversal(transaction, reversalAmount)));
         }
         return operations.save(refund).getId();
     }

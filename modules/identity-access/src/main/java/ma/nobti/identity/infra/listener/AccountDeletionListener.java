@@ -14,7 +14,6 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 
 /** Closes the login. Runs in the transaction of the request, so the account is deleted completely or not at all. */
 @Component
@@ -40,11 +39,7 @@ public class AccountDeletionListener {
         passwords.findByUserId(user.getId()).ifPresent(passwords::delete);
 
         UserStatus oldStatus = user.getStatus();
-        user.setStatus(UserStatus.DELETED);
-        user.setDeletedAt(Instant.now());
-        // Logins look accounts up by these hashes. Clearing them also lets the person sign up again.
-        user.setEmailHash(null);
-        user.setPhoneHash(null);
+        user.delete();
         users.save(user);
 
         auditService.record(user.getId(), "ACCOUNT_DELETED", null, null);

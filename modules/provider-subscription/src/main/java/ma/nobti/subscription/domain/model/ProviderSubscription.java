@@ -1,10 +1,10 @@
 package ma.nobti.subscription.domain.model;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -12,14 +12,13 @@ import java.util.UUID;
 @Entity
 @Table(name = "provider_subscription")
 @Getter
-@NoArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class ProviderSubscription {
 
     @Id
     @GeneratedValue
     @EqualsAndHashCode.Include
-    @Setter
     private UUID id;
 
     @Column(nullable = false, unique = true)
@@ -80,16 +79,6 @@ public class ProviderSubscription {
     public void expire() {
         this.status = SubscriptionStatus.EXPIRED;
         this.tier = SubscriptionTier.FREE;
-        this.updatedAt = Instant.now();
-    }
-
-    public void setRenewalDate(Instant renewsAt) {
-        this.renewsAt = renewsAt;
-        this.updatedAt = Instant.now();
-    }
-
-    public void setStripeSubscriptionId(String stripeSubscriptionId) {
-        this.stripeSubscriptionId = stripeSubscriptionId;
         this.updatedAt = Instant.now();
     }
 

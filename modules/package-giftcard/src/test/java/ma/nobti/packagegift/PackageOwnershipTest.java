@@ -38,7 +38,7 @@ class PackageOwnershipTest {
     }
 
     private ServicePackage pkg() {
-        return new ServicePackage(providerId, "Bundle", new BigDecimal("100.00"), new BigDecimal("150.00"), 30);
+        return new ServicePackage(providerId, "Bundle", null, new BigDecimal("100.00"), new BigDecimal("150.00"), 30);
     }
 
     @Test

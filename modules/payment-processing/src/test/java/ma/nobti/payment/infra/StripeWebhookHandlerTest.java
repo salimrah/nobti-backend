@@ -17,9 +17,7 @@ class StripeWebhookHandlerTest {
 
     @Test
     void passesOnWhatStripeReallyReceived() {
-        var event = new PaymentWebhookEvent();
-        event.setEventType("payment_intent.succeeded");
-        event.setPayload("""
+        var event = PaymentWebhookEvent.received("stripe", "evt_1", "payment_intent.succeeded", null, null, null, """
                 {"id": "evt_1", "object": "event", "type": "payment_intent.succeeded", "api_version": "%s",
                  "data": {"object": {"id": "pi_1", "object": "payment_intent", "latest_charge": "ch_1",
                                      "amount": 30000, "amount_received": 20050, "currency": "mad"}}}

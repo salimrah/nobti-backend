@@ -22,10 +22,8 @@ public class LocationApplicationService {
 
     @Transactional
     public LocationResponse createLocation(UUID providerId, CreateLocationRequest request) {
-        ProviderLocation location = new ProviderLocation(providerId, request.getName(), request.getAddress());
-        location.setLatitude(request.getLatitude());
-        location.setLongitude(request.getLongitude());
-        location.setPhone(request.getPhone());
+        ProviderLocation location = new ProviderLocation(providerId, request.getName(), request.getAddress(),
+            request.getLatitude(), request.getLongitude(), request.getPhone());
         location = locationRepository.save(location);
         return toResponse(location);
     }

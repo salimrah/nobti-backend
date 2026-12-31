@@ -30,7 +30,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -68,7 +67,7 @@ class UserApplicationServiceTest {
     @DisplayName("Get user by ID — returns user response with profile and roles")
     void getUserById_success() {
         var profile = new UserProfile(userId, "John", "Doe");
-        profile.setProfilePictureUrl("https://example.com/pic.jpg");
+        profile.update(null, null, "https://example.com/pic.jpg", null);
         var role = new UserRole(userId, new Role("PROVIDER", "Service provider"));
 
         when(userViewRepository.findById(userId)).thenReturn(Optional.of(userView));
@@ -175,7 +174,6 @@ class UserApplicationServiceTest {
     @DisplayName("Check if user is provider — returns true when has active PROVIDER role")
     void isProvider_true() {
         var role = new UserRole(userId, new Role("PROVIDER", "Service provider"));
-        role.setActive(true);
         when(userRoleRepository.findByUserId(userId)).thenReturn(List.of(role));
 
         assertThat(service.isProvider(userId)).isTrue();
@@ -193,9 +191,7 @@ class UserApplicationServiceTest {
     @DisplayName("Get notification preferences — returns existing preferences")
     void getNotificationPreferences_existing() {
         var pref = new NotificationPreference(userId);
-        pref.setPushEnabled(true);
-        pref.setEmailEnabled(false);
-        pref.setSmsEnabled(true);
+        pref.update(true, false, true);
         when(notificationPreferenceRepository.findByUserId(userId)).thenReturn(Optional.of(pref));
 
         var result = service.getNotificationPreferences(userId);

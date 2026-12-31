@@ -9,7 +9,6 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 
@@ -33,9 +32,7 @@ public class PasswordChangeService {
         if (hasher.matches(newPassword, credential.getPasswordHash())) {
             throw new IllegalArgumentException("The new password must be different from the current one");
         }
-        credential.setPasswordHash(hasher.hash(newPassword));
-        credential.setPasswordUpdatedAt(Instant.now());
-        credential.setMustChangePassword(false);
+        credential.change(hasher.hash(newPassword));
         credentials.save(credential);
         tokens.revokeAllUserTokens(userId);
         AdminAuditPort auditor = audit.getIfAvailable();
