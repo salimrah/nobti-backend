@@ -16,21 +16,21 @@ import java.util.stream.Collectors;
 @Service
 public class ProviderDashboardService {
 
-    private final ProviderApplicationService providerService;
+    private final ProviderProfileService providerProfileService;
     private final QueueAnalyticsQueryPort queueAnalyticsQueryPort;
     private final ma.nobti.provider.domain.port.ProviderRatingRepository ratingRepository;
 
-    public ProviderDashboardService(ProviderApplicationService providerService,
+    public ProviderDashboardService(ProviderProfileService providerProfileService,
                                     QueueAnalyticsQueryPort queueAnalyticsQueryPort,
                                     ma.nobti.provider.domain.port.ProviderRatingRepository ratingRepository) {
-        this.providerService = providerService;
+        this.providerProfileService = providerProfileService;
         this.queueAnalyticsQueryPort = queueAnalyticsQueryPort;
         this.ratingRepository = ratingRepository;
     }
 
     @Transactional(readOnly = true)
     public ProviderDashboardResponse getDashboard(UUID userId) {
-        ProviderResponse provider = providerService.getMyProvider(userId);
+        ProviderResponse provider = providerProfileService.getMyProvider(userId);
 
         var analytics = queueAnalyticsQueryPort.findTodayAnalytics(provider.id())
                 .orElse(new QueueAnalyticsQueryPort.QueueAnalyticsData(0, 0.0, 0, "N/A", java.util.Map.of()));

@@ -21,11 +21,11 @@ public class QueueCleanupJob {
     /** Statistics look back 30 days; the visits themselves are kept in the client's service history. */
     private static final int KEEP_FINISHED_DAYS = 90;
 
-    private final QueueApplicationService queueService;
+    private final QueueApplicationService queueApplicationService;
     private final QueueMemberRepository memberRepository;
 
-    public QueueCleanupJob(QueueApplicationService queueService, QueueMemberRepository memberRepository) {
-        this.queueService = queueService;
+    public QueueCleanupJob(QueueApplicationService queueApplicationService, QueueMemberRepository memberRepository) {
+        this.queueApplicationService = queueApplicationService;
         this.memberRepository = memberRepository;
     }
 
@@ -44,7 +44,7 @@ public class QueueCleanupJob {
         Instant cutoff = Instant.now().minus(2, ChronoUnit.HOURS);
         for (UUID providerId : memberRepository.findProvidersWithMembersBefore(QueueMemberStatus.UNFINISHED, cutoff)) {
             try {
-                int cancelled = queueService.cancelMembersOlderThan(providerId, cutoff);
+                int cancelled = queueApplicationService.cancelMembersOlderThan(providerId, cutoff);
                 log.info("Cancelled {} abandoned members at provider {}", cancelled, providerId);
             } catch (RuntimeException e) {
                 log.error("Could not cancel abandoned members at provider {}", providerId, e);

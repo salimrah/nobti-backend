@@ -3,8 +3,9 @@ package ma.nobti.app.user;
 import lombok.RequiredArgsConstructor;
 import ma.nobti.booking.application.service.BookingApplicationService;
 import ma.nobti.shared.domain.port.ProviderLookupPort;
-import ma.nobti.provider.application.service.ProviderApplicationService;
+import ma.nobti.provider.application.service.ProviderApprovalService;
 import ma.nobti.queue.application.service.QueueApplicationService;
+import ma.nobti.queue.application.service.QueueQueryService;
 import ma.nobti.queue.domain.model.LeaveReason;
 import ma.nobti.shared.domain.event.AccountDeletionRequested;
 import org.springframework.context.event.EventListener;
@@ -22,9 +23,10 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class AccountClosureListener {
 
-    private final QueueApplicationService queues;
+    private final QueueApplicationService queueApplicationService;
+    private final QueueQueryService queueQueryService;
     private final BookingApplicationService bookings;
-    private final ProviderApplicationService providers;
+    private final ProviderApprovalService providerApprovalService;
     private final ProviderLookupPort providerLookup;
     private final JdbcTemplate jdbc;
 
@@ -32,14 +34,14 @@ public class AccountClosureListener {
     @Transactional
     public void onAccountDeletionRequested(AccountDeletionRequested event) {
         UUID userId = event.getUserId();
-        queues.findOpenQueuesOf(userId).forEach(providerId -> queues.leaveQueue(
+        queueQueryService.findOpenQueuesOf(userId).forEach(providerId -> queueApplicationService.leaveQueue(
                 providerId, userId, LeaveReason.ACCOUNT_DELETED));
         bookings.cancelUpcomingOfClient(userId);
 
         providerLookup.findProviderIdByUserId(userId).ifPresent(providerId -> {
-            queues.closeQueueIfPresent(providerId);
+            queueApplicationService.closeQueueIfPresent(providerId);
             bookings.cancelUpcomingOfProvider(providerId);
-            providers.suspendProvider(providerId);
+            providerApprovalService.suspendProvider(providerId);
         });
 
         // Stop messages to the person's phone.

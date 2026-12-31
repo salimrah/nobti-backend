@@ -1,6 +1,6 @@
 package ma.nobti.regression;
 
-import ma.nobti.admin.application.service.AdminService;
+import ma.nobti.admin.application.service.AdminPaymentService;
 import ma.nobti.packagegift.application.service.GiftCardApplicationService;
 import ma.nobti.payment.application.service.PaymentApplicationService;
 import ma.nobti.payment.application.service.PaymentOperationExecutor;
@@ -121,7 +121,7 @@ class PaymentRegressionTest extends RegressionTestSupport {
     @Autowired PaymentWebhookEventRepository webhookEvents;
     @Autowired TransactionTemplate transactionTemplate;
     @Autowired GiftCardApplicationService giftCards;
-    @Autowired AdminService adminService;
+    @Autowired AdminPaymentService adminPaymentService;
     @Autowired PaymentOperationExecutor operationExecutor;
 
     private TestProvider provider;
@@ -281,7 +281,7 @@ class PaymentRegressionTest extends RegressionTestSupport {
     void anInterruptedRefundIsFinishedByTheJobAndAudited() {
         PaymentTransaction transaction = paidPayment();
         refundFails = true;
-        assertThat(catchThrowable(() -> adminService.refundTransaction(
+        assertThat(catchThrowable(() -> adminPaymentService.refundTransaction(
                 client.id(), "admin", transaction.getId(), new BigDecimal("40.00"), "late"))).isNotNull();
         assertThat(count("select count(*) from admin_audit_event where target_id = ? "
                 + "and action = 'PAYMENT_REFUND_ATTEMPTED'", transaction.getId())).isOne();
@@ -357,7 +357,7 @@ class PaymentRegressionTest extends RegressionTestSupport {
             pendingPayment();
         }
 
-        String csv = adminService.exportTransactions(null);
+        String csv = adminPaymentService.exportTransactions(null);
 
         assertThat(csv.lines().filter(line -> line.contains(client.id().toString()))).hasSize(101);
     }

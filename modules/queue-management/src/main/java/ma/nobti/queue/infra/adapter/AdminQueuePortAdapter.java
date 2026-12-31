@@ -24,11 +24,11 @@ import java.util.UUID;
 public class AdminQueuePortAdapter implements AdminQueuePort {
 
     private final QueueRepository queueRepository;
-    private final QueueApplicationService queueService;
+    private final QueueApplicationService queueApplicationService;
 
-    public AdminQueuePortAdapter(QueueRepository queueRepository, QueueApplicationService queueService) {
+    public AdminQueuePortAdapter(QueueRepository queueRepository, QueueApplicationService queueApplicationService) {
         this.queueRepository = queueRepository;
-        this.queueService = queueService;
+        this.queueApplicationService = queueApplicationService;
     }
 
     @Override
@@ -83,25 +83,25 @@ public class AdminQueuePortAdapter implements AdminQueuePort {
     @Override
     @Transactional
     public void pauseQueue(UUID queueId) {
-        queueService.pauseQueue(requireQueue(queueId).getProviderId());
+        queueApplicationService.pauseQueue(requireQueue(queueId).getProviderId());
     }
 
     @Override
     @Transactional
     public void resumeQueue(UUID queueId) {
-        queueService.resumeQueue(requireQueue(queueId).getProviderId());
+        queueApplicationService.resumeQueue(requireQueue(queueId).getProviderId());
     }
 
     @Override
     @Transactional
     public void closeQueue(UUID queueId) {
-        queueService.closeQueue(requireQueue(queueId).getProviderId());
+        queueApplicationService.closeQueue(requireQueue(queueId).getProviderId());
     }
 
     @Override
     @Transactional
     public void advanceQueue(UUID queueId) {
-        queueService.advanceQueue(requireQueue(queueId).getProviderId());
+        queueApplicationService.advanceQueue(requireQueue(queueId).getProviderId());
     }
 
     private Queue requireQueue(UUID queueId) {
