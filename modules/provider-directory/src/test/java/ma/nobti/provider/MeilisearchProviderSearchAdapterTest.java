@@ -21,6 +21,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.test.util.ReflectionTestUtils;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -77,8 +78,8 @@ class MeilisearchProviderSearchAdapterTest {
 
     private Provider provider(ProviderStatus status) {
         Provider provider = Provider.create(UUID.randomUUID(), "Atlas Barber Club", "Barber");
-        provider.setId(providerId);
-        provider.setDescription("Premium barber in Casablanca");
+        ReflectionTestUtils.setField(provider, "id", providerId);
+        provider.updateInfo(null, "Premium barber in Casablanca", null, null, null);
         if (status == ProviderStatus.ACTIVE) {
             provider.approve();
         } else {

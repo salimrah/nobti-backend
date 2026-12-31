@@ -1,7 +1,6 @@
 package ma.nobti.shared;
 
 import ma.nobti.identity.domain.port.UserRepository;
-import ma.nobti.shared.domain.model.UserStatus;
 import org.junit.jupiter.api.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -105,8 +104,8 @@ public abstract class AbstractIntegrationTest {
         userRepository.findById(userId).ifPresent(user -> {
             // Signup creates the account as PENDING; the login gate (PasswordAuthenticator)
             // requires ACTIVE, so mark both the same way the real verify-email flow does.
-            user.setEmailVerified(true);
-            user.setStatus(UserStatus.ACTIVE);
+            user.confirmEmail();
+            user.activate();
             userRepository.save(user);
         });
     }

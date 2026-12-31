@@ -15,6 +15,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
 import java.util.Optional;
+import org.springframework.test.util.ReflectionTestUtils;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -40,11 +41,11 @@ class NotificationDeliveryAdminServiceTest {
     private NotificationDelivery delivery(DeliveryStatus status) {
         NotificationDelivery delivery = NotificationDelivery.queued(
                 UUID.randomUUID(), NotificationChannel.PUSH, "push", null);
-        delivery.setId(UUID.randomUUID());
-        delivery.setStatus(status);
-        delivery.setErrorCode("DELIVERY_FAILED");
-        delivery.setErrorMessage("boom");
-        delivery.setNextAttemptAt(null);
+        ReflectionTestUtils.setField(delivery, "id", UUID.randomUUID());
+        ReflectionTestUtils.setField(delivery, "status", status);
+        ReflectionTestUtils.setField(delivery, "errorCode", "DELIVERY_FAILED");
+        ReflectionTestUtils.setField(delivery, "errorMessage", "boom");
+        ReflectionTestUtils.setField(delivery, "nextAttemptAt", null);
         return delivery;
     }
 

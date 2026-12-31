@@ -1,6 +1,7 @@
 package ma.nobti.providernetwork.domain.model;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -12,7 +13,7 @@ import java.util.UUID;
 @Table(name = "provider_network",
     uniqueConstraints = @UniqueConstraint(columnNames = {"provider_id", "partner_id"}))
 @Getter
-@NoArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class ProviderNetwork {
 

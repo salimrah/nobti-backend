@@ -17,7 +17,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -62,8 +61,8 @@ public class GiftCardApplicationService {
         String code = generateCode();
         GiftCard giftCard = new GiftCard(request.getProviderId(), buyerId, payment.amount(),
             PlatformCurrency.CODE, code);
-        giftCard.setRecipientInfo(request.getRecipientName(), request.getMessage());
-        giftCard.setPaymentTransactionId(payment.id());
+        giftCard.addressTo(request.getRecipientName(), request.getMessage());
+        giftCard.paidWith(payment.id());
         giftCard = giftCardRepository.save(giftCard);
         return toResponse(giftCard);
     }

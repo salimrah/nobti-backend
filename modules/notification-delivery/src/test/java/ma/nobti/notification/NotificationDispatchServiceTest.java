@@ -23,6 +23,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.springframework.test.util.ReflectionTestUtils;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -55,14 +56,14 @@ class NotificationDispatchServiceTest {
     private Notification notification() {
         Notification n = Notification.create(userId, "test.event", null, 1, "Title", "Body",
                 Map.of("k", "v"), "dedupe", "en");
-        n.setId(UUID.randomUUID());
-        n.setStatus(NotificationStatus.QUEUED);
+        ReflectionTestUtils.setField(n, "id", UUID.randomUUID());
+        n.markQueued();
         return n;
     }
 
     private NotificationDelivery delivery(UUID notificationId) {
         NotificationDelivery d = NotificationDelivery.queued(notificationId, NotificationChannel.PUSH, "push", null);
-        d.setId(UUID.randomUUID());
+        ReflectionTestUtils.setField(d, "id", UUID.randomUUID());
         return d;
     }
 

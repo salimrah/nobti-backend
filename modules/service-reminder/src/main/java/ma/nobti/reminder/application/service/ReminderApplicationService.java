@@ -49,8 +49,10 @@ public class ReminderApplicationService {
         if (request.intervalDays() != null) {
             reminder.updateInterval(request.intervalDays());
         }
-        if (request.active() != null) {
-            reminder.setActive(request.active());
+        if (Boolean.TRUE.equals(request.active())) {
+            reminder.resume();
+        } else if (Boolean.FALSE.equals(request.active())) {
+            reminder.pause();
         }
         reminder = reminderRepository.save(reminder);
         return toResponse(reminder);

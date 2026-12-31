@@ -6,7 +6,6 @@ import ma.nobti.shared.domain.model.UserStatus;
 import org.springframework.data.domain.Persistable;
 
 import java.time.Instant;
-import java.util.Objects;
 import java.util.UUID;
 
 @Entity
@@ -73,10 +72,10 @@ public class UserView implements Persistable<UUID> {
     public String getPhone() { return phone; }
     public UserStatus getStatus() { return status; }
     public OnboardingStatus getOnboardingStatus() { return onboardingStatus; }
-    public void setOnboardingStatus(OnboardingStatus onboardingStatus) { this.onboardingStatus = onboardingStatus; }
     public Instant getCreatedAt() { return createdAt; }
 
-    public void setStatus(UserStatus status) { this.status = status; }
-    public void setEmail(String email) { this.email = email; }
-    public void setPhone(String phone) { this.phone = phone; }
+    public void completeOnboarding() { this.onboardingStatus = OnboardingStatus.COMPLETED; }
+
+    /** The account decides the status; this is its copy. */
+    public void copyStatus(UserStatus status) { this.status = status; }
 }

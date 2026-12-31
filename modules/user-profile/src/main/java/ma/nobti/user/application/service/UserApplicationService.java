@@ -7,7 +7,6 @@ import ma.nobti.shared.domain.event.EventBus;
 import ma.nobti.shared.domain.event.UserOnboardingCompletedEvent;
 import ma.nobti.shared.domain.exception.ErrorCode;
 import ma.nobti.shared.domain.exception.NotFoundException;
-import ma.nobti.shared.domain.model.OnboardingStatus;
 import ma.nobti.shared.domain.model.UserStatus;
 import ma.nobti.shared.application.dto.PagedResponse;
 import ma.nobti.user.application.dto.FcmTokenRequest;
@@ -19,7 +18,6 @@ import ma.nobti.user.application.dto.UserDataExportResponse;
 import ma.nobti.user.application.dto.UserResponse;
 import ma.nobti.user.domain.model.NotificationPreference;
 import ma.nobti.user.domain.model.UserProfile;
-import ma.nobti.user.domain.model.UserServiceHistory;
 import ma.nobti.user.domain.model.UserView;
 import ma.nobti.user.domain.port.NotificationPreferenceRepository;
 import ma.nobti.user.domain.port.PersonalRecordsPort;
@@ -150,7 +148,7 @@ public class UserApplicationService {
                     log.warn("User not found for onboarding: {}", userId);
                     return new NotFoundException(ErrorCode.USER_NOT_FOUND, "User not found");
                 });
-        user.setOnboardingStatus(OnboardingStatus.COMPLETED);
+        user.completeOnboarding();
         userViewRepository.save(user);
         eventBus.publish(new UserOnboardingCompletedEvent(userId));
     }
@@ -168,9 +166,7 @@ public class UserApplicationService {
         log.info("Updating notification preferences for user: {}", userId);
         var pref = notificationPreferenceRepository.findByUserId(userId)
                 .orElseGet(() -> notificationPreferenceRepository.save(new NotificationPreference(userId)));
-        if (request.pushEnabled() != null) pref.setPushEnabled(request.pushEnabled());
-        if (request.emailEnabled() != null) pref.setEmailEnabled(request.emailEnabled());
-        if (request.smsEnabled() != null) pref.setSmsEnabled(request.smsEnabled());
+        pref.update(request.pushEnabled(), request.emailEnabled(), request.smsEnabled());
         notificationPreferenceRepository.save(pref);
         return new NotificationPreferenceResponse(pref.isPushEnabled(), pref.isEmailEnabled(), pref.isSmsEnabled());
     }
@@ -186,9 +182,7 @@ public class UserApplicationService {
         eventBus.publish(new AccountDeletionRequested(userId));
         // The purge job needs the picture URL to delete the file.
         userProfileRepository.findByUserId(userId).ifPresent(profile -> {
-            profile.setFirstName(null);
-            profile.setLastName(null);
-            profile.setDisplayName(null);
+            profile.eraseNames();
             userProfileRepository.save(profile);
         });
         log.info("Account deleted for user: {}", userId);

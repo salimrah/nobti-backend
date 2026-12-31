@@ -43,12 +43,8 @@ public class AdminApiKeyService {
         RANDOM.nextBytes(raw);
         String plaintext = brand.codePrefix().toLowerCase(java.util.Locale.ROOT) + "_"
                 + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
-        ApiKey key = new ApiKey();
-        key.setKeyHash(org.apache.commons.codec.digest.DigestUtils.sha256Hex(plaintext));
-        key.setOwner(owner);
-        key.setPermissions(request.permissions() == null || request.permissions().isBlank()
-                ? "read" : request.permissions().trim().toLowerCase(java.util.Locale.ROOT));
-        key.setExpiresAt(request.expiresAt());
+        ApiKey key = ApiKey.issue(org.apache.commons.codec.digest.DigestUtils.sha256Hex(plaintext),
+                owner, request.permissions(), request.expiresAt());
         apiKeys.save(key);
         auditService.record(actorId, actors.nameOf(actorId, actorLabel), "API_KEY_CREATED", "API_KEY",
                 key.getId(), Map.of("owner", owner, "permissions", key.getPermissions()));
@@ -60,10 +56,7 @@ public class AdminApiKeyService {
     public void revokeApiKey(UUID actorId, String actorLabel, UUID keyId) {
         ApiKey key = apiKeys.findById(keyId)
                 .orElseThrow(() -> new NoSuchElementException("API key not found"));
-        if (key.isRevoked()) {
-            throw new IllegalArgumentException("This API key is already revoked");
-        }
-        key.setRevoked(true);
+        key.revoke();
         apiKeys.save(key);
         auditService.record(actorId, actors.nameOf(actorId, actorLabel), "API_KEY_REVOKED", "API_KEY",
                 keyId, Map.of("owner", key.getOwner()));

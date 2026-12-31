@@ -42,11 +42,7 @@ class ApiKeyAuthenticationFilterTest {
     }
 
     private ApiKey key(String permissions) {
-        ApiKey k = new ApiKey();
-        k.setKeyHash(KEY_HASH);
-        k.setOwner("integration");
-        k.setPermissions(permissions);
-        return k;
+        return ApiKey.issue(KEY_HASH, "integration", permissions, null);
     }
 
     private MockHttpServletRequest request(String method) {

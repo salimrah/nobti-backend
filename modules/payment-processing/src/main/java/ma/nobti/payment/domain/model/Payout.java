@@ -1,10 +1,10 @@
 package ma.nobti.payment.domain.model;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -13,14 +13,13 @@ import java.util.UUID;
 @Entity
 @Table(name = "payout")
 @Getter
-@NoArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class Payout {
 
     @Id
     @GeneratedValue
     @EqualsAndHashCode.Include
-    @Setter
     private UUID id;
 
     @Column(nullable = false)
@@ -28,7 +27,6 @@ public class Payout {
 
     /** Payment this payout comes from. */
     @Column(name = "transaction_id")
-    @Setter
     private UUID transactionId;
 
     @Column(nullable = false, precision = 10, scale = 2)
@@ -46,7 +44,6 @@ public class Payout {
 
     /** Charge the transfer was funded from, needed to retry a failed payout. */
     @Column(name = "source_charge_id", length = 100)
-    @Setter
     private String sourceChargeId;
 
     @Column(nullable = false)
@@ -54,12 +51,17 @@ public class Payout {
 
     private Instant paidAt;
 
-    public Payout(UUID providerId, BigDecimal amount, String currency) {
-        this.providerId = providerId;
-        this.amount = amount;
-        this.currency = currency;
-        this.status = PayoutStatus.PENDING;
-        this.createdAt = Instant.now();
+    /** The provider's share of a successful payment. */
+    public static Payout of(PaymentTransaction transaction) {
+        Payout payout = new Payout();
+        payout.providerId = transaction.getProviderId();
+        payout.transactionId = transaction.getId();
+        payout.sourceChargeId = transaction.getStripeChargeId();
+        payout.amount = transaction.getNetAmount();
+        payout.currency = transaction.getCurrency();
+        payout.status = PayoutStatus.PENDING;
+        payout.createdAt = Instant.now();
+        return payout;
     }
 
     public void markProcessing(String stripeTransferId) {

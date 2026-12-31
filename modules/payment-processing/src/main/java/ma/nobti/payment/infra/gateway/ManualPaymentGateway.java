@@ -28,7 +28,7 @@ public class ManualPaymentGateway implements PaymentGatewayPort {
     @Override
     public String createPaymentIntent(PaymentTransaction transaction, String customerEmail, String returnUrl) {
         String reference = REFERENCE_PREFIX + transaction.getId();
-        transaction.setStripePaymentIntentId(reference);
+        transaction.linkPaymentIntent(reference);
         log.info("Manual payment recorded for transaction {} (reference {})", transaction.getId(), reference);
         return reference;
     }

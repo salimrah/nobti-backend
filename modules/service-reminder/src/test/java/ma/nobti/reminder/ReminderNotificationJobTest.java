@@ -14,6 +14,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
 import java.util.Optional;
+import org.springframework.test.util.ReflectionTestUtils;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -39,7 +40,7 @@ class ReminderNotificationJobTest {
         ServiceReminder reminder = new ServiceReminder(
                 UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
                 "Atlas Barber Club", "Coupe classique", 30);
-        reminder.setId(UUID.randomUUID());
+        ReflectionTestUtils.setField(reminder, "id", UUID.randomUUID());
         return reminder;
     }
 

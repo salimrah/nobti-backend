@@ -1,9 +1,9 @@
 package ma.nobti.notification.domain.model;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -12,11 +12,10 @@ import java.util.UUID;
 @Entity
 @Table(name = "notification_delivery")
 @Getter
-@NoArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class NotificationDelivery {
 
     @Id
-    @Setter
     private UUID id;
 
     @Column(name = "notification_id", nullable = false)
@@ -37,22 +36,18 @@ public class NotificationDelivery {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
-    @Setter
     private DeliveryStatus status;
 
     @Column(nullable = false)
     private int attempt;
 
     @Column(name = "provider_message_id", length = 160)
-    @Setter
     private String providerMessageId;
 
     @Column(name = "error_code", length = 64)
-    @Setter
     private String errorCode;
 
     @Column(name = "error_message", columnDefinition = "text")
-    @Setter
     private String errorMessage;
 
     @Column(name = "latency_ms")
@@ -62,11 +57,9 @@ public class NotificationDelivery {
     private Instant queuedAt;
 
     @Column(name = "sent_at")
-    @Setter
     private Instant sentAt;
 
     @Column(name = "delivered_at")
-    @Setter
     private Instant deliveredAt;
 
     @Column(name = "opened_at")
@@ -76,7 +69,6 @@ public class NotificationDelivery {
     private Instant clickedAt;
 
     @Column(name = "next_attempt_at")
-    @Setter
     private Instant nextAttemptAt;
 
     @Column(name = "created_at", nullable = false)
@@ -147,9 +139,56 @@ public class NotificationDelivery {
         this.nextAttemptAt = null;
     }
 
-    public void markDelivered() {
+    /** @param when null for now */
+    public void markDelivered(Instant when) {
         this.status = DeliveryStatus.DELIVERED;
-        this.deliveredAt = Instant.now();
+        this.deliveredAt = when == null ? Instant.now() : when;
+    }
+
+    /** The company that sends the message confirmed it, at the given time (null for now). */
+    public void confirmSent(Instant when) {
+        markSent(providerMessageId, latencyMs);
+        if (when != null) {
+            this.sentAt = when;
+        }
+    }
+
+    /** The id that the company which sends the message uses for it. */
+    public void identify(String providerMessageId) {
+        if (providerMessageId != null && !providerMessageId.isBlank()) {
+            this.providerMessageId = providerMessageId;
+        }
+    }
+
+    /** Waits, for example until the quiet hours of the user are over. */
+    public void deferUntil(Instant when) {
+        this.nextAttemptAt = when;
+    }
+
+    public void retry() {
+        if (status != DeliveryStatus.FAILED) {
+            throw new IllegalArgumentException("Only failed deliveries can be retried");
+        }
+        queueAgain();
+    }
+
+    /** Also for a message that was sent but got lost. */
+    public void resend() {
+        if (status == DeliveryStatus.QUEUED || status == DeliveryStatus.SENDING) {
+            throw new IllegalArgumentException("This delivery is already queued");
+        }
+        queueAgain();
+    }
+
+    private void queueAgain() {
+        this.status = DeliveryStatus.QUEUED;
+        this.nextAttemptAt = Instant.now();
+        this.errorCode = null;
+        this.errorMessage = null;
+    }
+
+    public boolean arrived() {
+        return status == DeliveryStatus.SENT || status == DeliveryStatus.DELIVERED;
     }
 
     public boolean terminal() {

@@ -11,7 +11,10 @@ import java.util.UUID;
 @Table(name = "devices", indexes = {
         @Index(name = "idx_devices_user", columnList = "user_id")
 })
-@Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
+@Builder
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class Device {
 

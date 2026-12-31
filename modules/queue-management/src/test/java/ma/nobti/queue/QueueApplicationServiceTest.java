@@ -37,6 +37,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.mockito.stubbing.Answer;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -78,18 +79,18 @@ class QueueApplicationServiceTest {
 
     private Queue createQueue() {
         var q = Queue.create(providerId);
-        q.setId(UUID.randomUUID());
+        ReflectionTestUtils.setField(q, "id", UUID.randomUUID());
         return q;
     }
 
     private QueueMember addMember(Queue queue, UUID clientId) {
         var member = queue.addMember(clientId, Duration.ofMinutes(15), null);
-        member.setId(UUID.randomUUID());
+        ReflectionTestUtils.setField(member, "id", UUID.randomUUID());
         return member;
     }
 
     private Queue assignMemberIds(Queue q) {
-        q.getActiveMembers().forEach(m -> { if (m.getId() == null) m.setId(UUID.randomUUID()); });
+        q.getActiveMembers().forEach(m -> { if (m.getId() == null) ReflectionTestUtils.setField(m, "id", UUID.randomUUID()); });
         return q;
     }
 
@@ -105,7 +106,7 @@ class QueueApplicationServiceTest {
         when(durationEstimator.getDefaultDuration()).thenReturn(Duration.ofMinutes(15));
         when(queueRepository.save(any(Queue.class))).thenAnswer(i -> {
             var q = (Queue) i.getArgument(0);
-            q.setId(UUID.randomUUID());
+            ReflectionTestUtils.setField(q, "id", UUID.randomUUID());
             return assignMemberIds(q);
         });
 

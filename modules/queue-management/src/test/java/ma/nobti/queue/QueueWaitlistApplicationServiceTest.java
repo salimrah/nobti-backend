@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import org.springframework.test.util.ReflectionTestUtils;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.eq;
@@ -58,7 +59,7 @@ class QueueWaitlistApplicationServiceTest {
 
     private QueueWaitlistEntry savedEntry(UUID forClient) {
         QueueWaitlistEntry entry = new QueueWaitlistEntry(providerId, forClient);
-        entry.setId(UUID.randomUUID());
+        ReflectionTestUtils.setField(entry, "id", UUID.randomUUID());
         return entry;
     }
 
@@ -69,7 +70,7 @@ class QueueWaitlistApplicationServiceTest {
         when(waitlistRepository.findActiveByProviderAndClient(providerId, clientId)).thenReturn(Optional.empty());
         when(waitlistRepository.save(any())).thenAnswer(inv -> {
             QueueWaitlistEntry e = inv.getArgument(0);
-            e.setId(UUID.randomUUID());
+            ReflectionTestUtils.setField(e, "id", UUID.randomUUID());
             return e;
         });
 

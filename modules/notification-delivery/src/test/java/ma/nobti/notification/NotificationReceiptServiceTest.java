@@ -17,6 +17,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Optional;
+import org.springframework.test.util.ReflectionTestUtils;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -41,7 +42,7 @@ class NotificationReceiptServiceTest {
     private NotificationDelivery sentDelivery() {
         NotificationDelivery delivery = NotificationDelivery.queued(
                 UUID.randomUUID(), NotificationChannel.PUSH, "push", null);
-        delivery.setId(UUID.randomUUID());
+        ReflectionTestUtils.setField(delivery, "id", UUID.randomUUID());
         delivery.markSending(java.time.Instant.now());
         delivery.markSent("msg-1", 12);
         return delivery;
@@ -84,7 +85,7 @@ class NotificationReceiptServiceTest {
     @DisplayName("Re-delivering the same receipt is idempotent")
     void duplicateReceiptIsIgnored() {
         NotificationDelivery delivery = sentDelivery();
-        delivery.markDelivered();
+        delivery.markDelivered(null);
         when(deliveries.findById(delivery.getId())).thenReturn(Optional.of(delivery));
 
         service.record(new NotificationReceiptService.Receipt(

@@ -1,10 +1,10 @@
 package ma.nobti.packagegift.domain.model;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -15,7 +15,7 @@ import java.util.UUID;
 @Entity
 @Table(name = "service_package")
 @Getter
-@NoArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class ServicePackage {
 
@@ -31,7 +31,6 @@ public class ServicePackage {
     private String name;
 
     @Column(columnDefinition = "TEXT")
-    @Setter
     private String description;
 
     @Column(nullable = false, precision = 10, scale = 2)
@@ -55,9 +54,11 @@ public class ServicePackage {
     @OneToMany(mappedBy = "servicePackage", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<PackageServiceItem> serviceItems = new ArrayList<>();
 
-    public ServicePackage(UUID providerId, String name, BigDecimal price, BigDecimal originalPrice, int validDays) {
+    public ServicePackage(UUID providerId, String name, String description, BigDecimal price,
+                          BigDecimal originalPrice, int validDays) {
         this.providerId = providerId;
         this.name = name;
+        this.description = description;
         this.price = price;
         this.originalPrice = originalPrice;
         this.validDays = validDays;

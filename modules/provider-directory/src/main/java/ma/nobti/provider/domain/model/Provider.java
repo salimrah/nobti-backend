@@ -3,10 +3,10 @@ package ma.nobti.provider.domain.model;
 import java.time.ZoneId;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -16,7 +16,7 @@ import java.util.*;
 @Entity
 @Table(name = "provider")
 @Getter
-@NoArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class Provider {
 
@@ -25,7 +25,6 @@ public class Provider {
     @Id
     @GeneratedValue
     @EqualsAndHashCode.Include
-    @Setter
     private UUID id;
 
     @Column(nullable = false)
@@ -34,7 +33,6 @@ public class Provider {
     @Column(nullable = false, length = 200)
     private String name;
 
-    @Setter
     private String description;
 
     private String logoUrl;
@@ -66,19 +64,15 @@ public class Provider {
     private Instant verificationDate;
 
     @Column(name = "priority_queue_enabled", nullable = false)
-    @Setter
     private boolean priorityQueueEnabled;
 
     @Column(name = "wheelchair_accessible", nullable = false)
-    @Setter
     private boolean wheelchairAccessible;
 
     @Column(name = "sign_language", nullable = false)
-    @Setter
     private boolean signLanguage;
 
     @Column(name = "sensory_friendly", nullable = false)
-    @Setter
     private boolean sensoryFriendly;
 
     @OneToMany(mappedBy = "provider", cascade = CascadeType.ALL, orphanRemoval = true)
@@ -89,7 +83,6 @@ public class Provider {
     private Instant createdAt;
 
     @Column(nullable = false)
-    @Setter
     private Instant updatedAt;
 
     public Provider(UUID userId, String name, String category) {
@@ -111,9 +104,7 @@ public class Provider {
     }
 
     public void addService(String serviceName, Duration duration, BigDecimal price, String category) {
-        ProviderService service = new ProviderService(this, serviceName, duration, price);
-        service.setCategory(category);
-        this.services.add(service);
+        this.services.add(new ProviderService(this, serviceName, duration, price, category));
         this.updatedAt = Instant.now();
     }
 
@@ -132,7 +123,7 @@ public class Provider {
         this.updatedAt = Instant.now();
     }
 
-    public void setLocation(Double latitude, Double longitude) {
+    public void moveTo(Double latitude, Double longitude) {
         this.latitude = latitude;
         this.longitude = longitude;
         this.updatedAt = Instant.now();
@@ -192,5 +183,16 @@ public class Provider {
     /** Unlike an approval, this does not verify the business. */
     public void reactivate() {
         this.status = ProviderStatus.ACTIVE;
+    }
+
+    public void allowPriorities(boolean allowed) {
+        this.priorityQueueEnabled = allowed;
+    }
+
+    public void updateAccessibility(boolean wheelchairAccessible, boolean signLanguage, boolean sensoryFriendly) {
+        this.wheelchairAccessible = wheelchairAccessible;
+        this.signLanguage = signLanguage;
+        this.sensoryFriendly = sensoryFriendly;
+        this.updatedAt = Instant.now();
     }
 }

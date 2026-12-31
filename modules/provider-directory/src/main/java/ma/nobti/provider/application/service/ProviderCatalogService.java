@@ -94,11 +94,8 @@ public class ProviderCatalogService {
 
         ActivityEvent change = ActivityEvent.of(ActivityName.SERVICE_CHANGED, provider.getId(), null, null)
                 .with("serviceId", serviceId).with("oldPrice", service.getPrice()).with("oldMinutes", minutes(service));
-        service.update(request.name(), request.duration(), request.price());
+        service.update(request.name(), request.duration(), request.price(), request.category());
         activity.record(change.with("price", service.getPrice()).with("minutes", minutes(service)));
-        if (request.category() != null) {
-            service.setCategory(request.category());
-        }
         providerRepository.save(provider);
         eventBus.publish(new ProviderUpdatedEvent(provider.getId()));
         return new ProviderServiceResponse(service.getId(), service.getName(), service.getDuration(),

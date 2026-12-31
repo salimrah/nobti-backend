@@ -46,16 +46,9 @@ public class TotpService {
     /** Generates (or replaces an unconfirmed) secret and returns the enrolment payload. */
     @Transactional
     public Setup startSetup(UUID userId, String accountLabel) {
-        UserTotpSecret record = secrets.findById(userId).orElseGet(UserTotpSecret::new);
-        if (record.isEnabled()) {
-            throw new IllegalArgumentException("Two-factor authentication is already enabled");
-        }
+        UserTotpSecret record = secrets.findById(userId).orElseGet(() -> new UserTotpSecret(userId));
         String secret = generateSecret();
-        record.setUserId(userId);
-        record.setSecret(secret);
-        record.setEnabled(false);
-        record.setConfirmedAt(null);
-        record.setLastUsedStep(null);
+        record.startSetup(secret);
         secrets.save(record);
         return new Setup(secret, otpauthUri(accountLabel, secret));
     }
@@ -72,9 +65,7 @@ public class TotpService {
         if (step < 0) {
             throw new IllegalArgumentException("Invalid verification code");
         }
-        record.setEnabled(true);
-        record.setConfirmedAt(Instant.now());
-        record.setLastUsedStep(step);
+        record.confirm(step);
         secrets.save(record);
     }
 
@@ -96,10 +87,9 @@ public class TotpService {
             return false;
         }
         long step = matchingStep(record.getSecret(), code);
-        if (step < 0 || (record.getLastUsedStep() != null && step <= record.getLastUsedStep())) {
+        if (step < 0 || !record.use(step)) {
             return false;
         }
-        record.setLastUsedStep(step);
         secrets.save(record);
         return true;
     }

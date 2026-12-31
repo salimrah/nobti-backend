@@ -36,6 +36,7 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
+import org.springframework.test.util.ReflectionTestUtils;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -74,7 +75,7 @@ class PaymentApplicationServiceTest {
                         paymentGateway, dbTransaction), dbTransaction, new Brand("TestName", "example.com"));
         lenient().when(operationRepository.save(any())).thenAnswer(invocation -> {
             PaymentOperation operation = invocation.getArgument(0);
-            if (operation.getId() == null) operation.setId(UUID.randomUUID());
+            if (operation.getId() == null) ReflectionTestUtils.setField(operation, "id", UUID.randomUUID());
             operations.put(operation.getId(), operation);
             return operation;
         });
@@ -89,7 +90,7 @@ class PaymentApplicationServiceTest {
     private void stubCheckoutPersistence() {
         when(transactionRepository.save(any())).thenAnswer(invocation -> {
             PaymentTransaction tx = invocation.getArgument(0);
-            if (tx.getId() == null) tx.setId(UUID.randomUUID());
+            if (tx.getId() == null) ReflectionTestUtils.setField(tx, "id", UUID.randomUUID());
             return tx;
         });
         when(paymentGateway.createPaymentIntent(any(), any(), any())).thenReturn("secret");
@@ -104,7 +105,7 @@ class PaymentApplicationServiceTest {
     private PaymentTransaction pendingTransaction() {
         PaymentTransaction tx = new PaymentTransaction(
                 UUID.randomUUID(), UUID.randomUUID(), null, "USD", new BigDecimal("100.00"));
-        tx.setId(UUID.randomUUID());
+        ReflectionTestUtils.setField(tx, "id", UUID.randomUUID());
         return tx;
     }
 
@@ -148,7 +149,7 @@ class PaymentApplicationServiceTest {
         when(transactionRepository.findByIdForUpdate(tx.getId())).thenReturn(Optional.of(tx));
         when(payoutRepository.save(any())).thenAnswer(invocation -> {
             Payout payout = invocation.getArgument(0);
-            payout.setId(UUID.randomUUID());
+            ReflectionTestUtils.setField(payout, "id", UUID.randomUUID());
             when(payoutRepository.findByIdForUpdate(payout.getId())).thenReturn(Optional.of(payout));
             return payout;
         }).thenAnswer(invocation -> invocation.getArgument(0));
@@ -284,7 +285,7 @@ class PaymentApplicationServiceTest {
     @DisplayName("Transfer events settle or reverse the matching payout")
     void transferEventsUpdatePayouts() {
         UUID providerId = UUID.randomUUID();
-        Payout paid = new Payout(providerId, new BigDecimal("95.00"), "MAD");
+        Payout paid = payout("95.00");
         paid.markProcessing("tr_9");
         when(payoutRepository.findByStripeTransferId("tr_9")).thenReturn(Optional.of(paid));
         when(payoutRepository.save(any())).thenReturn(paid);
@@ -293,7 +294,7 @@ class PaymentApplicationServiceTest {
         assertThat(paid.getStatus()).isEqualTo(PayoutStatus.PAID);
         assertThat(paid.getPaidAt()).isNotNull();
 
-        Payout failed = new Payout(providerId, new BigDecimal("20.00"), "MAD");
+        Payout failed = payout("20.00");
         failed.markProcessing("tr_10");
         when(payoutRepository.findByStripeTransferId("tr_10")).thenReturn(Optional.of(failed));
         when(payoutRepository.save(any())).thenReturn(failed);
@@ -457,15 +458,22 @@ class PaymentApplicationServiceTest {
         PaymentTransaction tx = pendingTransaction();
         tx.markSucceeded("pi_1", "ch_1", new BigDecimal("5.00"));
         when(transactionRepository.findByIdForUpdate(tx.getId())).thenReturn(Optional.of(tx));
-        PaymentOperation refund = operationRepository.save(new PaymentOperation(
-                PaymentOperation.Type.REFUND, tx.getId(), new BigDecimal("100.00"), "MAD", "pi_1"));
+        PaymentOperation refund = operationRepository.save(PaymentOperation.refund(tx, new BigDecimal("100.00"), null));
         var executor = new PaymentOperationExecutor(operationRepository, transactionRepository, payoutRepository,
                 new DisabledPaymentGateway(), new TransactionTemplate(transactionManager));
 
         for (Instant firstAttempt : new Instant[]{Instant.now(), Instant.now().minus(Duration.ofDays(2))}) {
-            refund.setFirstAttemptAt(firstAttempt);
+            ReflectionTestUtils.setField(refund, "firstAttemptAt", firstAttempt);
             assertThatThrownBy(() -> executor.execute(refund.getId())).isInstanceOf(IllegalStateException.class);
             assertThat(refund.getStatus()).isEqualTo(PaymentOperation.Status.PENDING);
         }
+    }
+
+    /** Without a fee, so the amount is what the provider gets. */
+    private static Payout payout(String amount) {
+        PaymentTransaction transaction = new PaymentTransaction(
+                UUID.randomUUID(), UUID.randomUUID(), null, "MAD", new BigDecimal(amount));
+        transaction.markSucceeded("pi_payout", "ch_payout", BigDecimal.ZERO);
+        return Payout.of(transaction);
     }
 }

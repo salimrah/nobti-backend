@@ -16,7 +16,10 @@ import java.util.UUID;
         @Index(name = "uq_users_primary_email_hash", columnList = "primary_email_hash", unique = true),
         @Index(name = "uq_users_primary_phone_hash", columnList = "primary_phone_hash", unique = true)
 })
-@Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
+@Builder
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class User {
 
@@ -74,4 +77,43 @@ public class User {
     @PreUpdate void preUpdate(){ updatedAt = Instant.now(); }
 
     public boolean isActive(){ return status == UserStatus.ACTIVE; }
+
+    /** Someone has shown that the email address is theirs. */
+    public void confirmEmail() {
+        this.emailVerified = true;
+    }
+
+    public void confirmPhone() {
+        this.phoneVerified = true;
+    }
+
+    public void completeOnboarding() {
+        this.onboardingStatus = OnboardingStatus.COMPLETED;
+    }
+
+    public void suspend() {
+        requireNotDeleted();
+        this.status = UserStatus.DISABLED;
+    }
+
+    /** Lifting a suspension does not skip the verification that was still open before it. */
+    public void activate() {
+        requireNotDeleted();
+        boolean stillUnproven = status == UserStatus.DISABLED && !emailVerified && !phoneVerified;
+        this.status = stillUnproven ? UserStatus.PENDING : UserStatus.ACTIVE;
+    }
+
+    /** Logins look accounts up by the hashes. Clearing them also lets the person sign up again. */
+    public void delete() {
+        this.status = UserStatus.DELETED;
+        this.deletedAt = Instant.now();
+        this.emailHash = null;
+        this.phoneHash = null;
+    }
+
+    private void requireNotDeleted() {
+        if (status == UserStatus.DELETED) {
+            throw new IllegalStateException("A deleted account cannot be changed");
+        }
+    }
 }

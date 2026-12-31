@@ -1,9 +1,9 @@
 package ma.nobti.media.domain.model;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -12,38 +12,31 @@ import java.util.UUID;
 @Entity
 @Table(name = "provider_document")
 @Getter
-@NoArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ProviderDocument {
 
     @Id
     private UUID id;
 
     @Column(name = "provider_id", nullable = false)
-    @Setter
     private UUID providerId;
 
     @Column(nullable = false, length = 40)
-    @Setter
     private String type;
 
     @Column(name = "file_name", nullable = false, length = 255)
-    @Setter
     private String fileName;
 
     @Column(name = "object_key", nullable = false, length = 512)
-    @Setter
     private String objectKey;
 
     @Column(name = "content_type", nullable = false, length = 120)
-    @Setter
     private String contentType;
 
     @Column(name = "size_bytes", nullable = false)
-    @Setter
     private long sizeBytes;
 
     @Column(nullable = false, length = 16)
-    @Setter
     private String status;
 
     @Column(name = "reviewer_note", length = 500)
@@ -63,6 +56,20 @@ public class ProviderDocument {
         if (id == null) id = UUID.randomUUID();
         if (createdAt == null) createdAt = Instant.now();
         if (status == null) status = "PENDING";
+    }
+
+    /** Uploaded, and waiting for a review. */
+    public static ProviderDocument submitted(UUID providerId, String type, String objectKey, String fileName,
+                                             String contentType, long sizeBytes) {
+        ProviderDocument document = new ProviderDocument();
+        document.providerId = providerId;
+        document.type = type;
+        document.objectKey = objectKey;
+        document.fileName = fileName == null || fileName.isBlank() ? "document" : fileName;
+        document.contentType = contentType == null ? "application/octet-stream" : contentType;
+        document.sizeBytes = sizeBytes;
+        document.status = "PENDING";
+        return document;
     }
 
     public void review(String newStatus, String note, UUID reviewer) {

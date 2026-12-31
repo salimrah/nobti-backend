@@ -66,7 +66,7 @@ class PaymentRegressionTest extends RegressionTestSupport {
             return new PaymentGatewayPort() {
                 @Override
                 public String createPaymentIntent(PaymentTransaction transaction, String email, String returnUrl) {
-                    transaction.setStripePaymentIntentId("pi_" + UUID.randomUUID());
+                    transaction.linkPaymentIntent("pi_" + UUID.randomUUID());
                     return "secret";
                 }
 
@@ -140,7 +140,7 @@ class PaymentRegressionTest extends RegressionTestSupport {
 
     private PaymentTransaction pendingPayment() {
         var transaction = new PaymentTransaction(client.id(), provider.id(), null, "MAD", PRICE);
-        transaction.setStripePaymentIntentId("pi_" + UUID.randomUUID());
+        transaction.linkPaymentIntent("pi_" + UUID.randomUUID());
         return transactions.save(transaction);
     }
 
@@ -168,7 +168,7 @@ class PaymentRegressionTest extends RegressionTestSupport {
     void aServicePaymentCannotAlsoBuyAGiftCard() {
         PaymentTransaction forService = new PaymentTransaction(
                 client.id(), provider.id(), newService(provider, 200), "MAD", PRICE);
-        forService.setStripePaymentIntentId("pi_" + UUID.randomUUID());
+        forService.linkPaymentIntent("pi_" + UUID.randomUUID());
         forService = transactions.save(forService);
         payments.handlePaymentSuccess(forService.getStripePaymentIntentId(), "ch_1", PRICE, "mad");
 
@@ -310,12 +310,8 @@ class PaymentRegressionTest extends RegressionTestSupport {
 
     @Test
     void failedWebhookIsRecordedAsFailed() {
-        var event = new PaymentWebhookEvent();
-        event.setProvider("stripe");
-        event.setEventId("evt_" + UUID.randomUUID());
-        event.setEventType("payment_intent.succeeded");
-        event.setPayload("{}");
-        event.setStatus("RECEIVED");
+        var event = PaymentWebhookEvent.received("stripe", "evt_" + UUID.randomUUID(), "payment_intent.succeeded",
+                null, null, null, "{}");
         UUID id = webhookEvents.save(event).getId();
 
         catchThrowable(() -> webhookLog.process(id));

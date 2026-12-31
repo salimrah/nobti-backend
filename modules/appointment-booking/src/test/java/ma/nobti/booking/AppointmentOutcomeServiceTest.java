@@ -20,6 +20,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.test.util.ReflectionTestUtils;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -45,7 +46,7 @@ class AppointmentOutcomeServiceTest {
     private Appointment appointment(Duration endedAgo) {
         Appointment one = new Appointment(UUID.randomUUID(), provider, null,
                 NOW.minus(endedAgo).minusSeconds(1800), NOW.minus(endedAgo), null);
-        one.setId(UUID.randomUUID());
+        ReflectionTestUtils.setField(one, "id", UUID.randomUUID());
         one.confirm();
         when(appointments.findById(one.getId())).thenReturn(Optional.of(one));
         return one;

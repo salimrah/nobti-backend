@@ -13,7 +13,10 @@ import java.util.UUID;
         @Index(name = "idx_user_identities_lookup", columnList = "providerType,identifierHash"),
         @Index(name = "idx_user_identities_primary", columnList = "user_id,isPrimary")
 })
-@Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
+@Builder
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class UserIdentity {
 

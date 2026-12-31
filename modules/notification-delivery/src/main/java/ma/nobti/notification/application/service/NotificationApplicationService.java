@@ -1,5 +1,7 @@
 package ma.nobti.notification.application.service;
 
+import java.util.List;
+import java.util.ArrayList;
 import lombok.RequiredArgsConstructor;
 import ma.nobti.notification.application.dto.NotificationResponse;
 import ma.nobti.notification.domain.model.Notification;
@@ -9,7 +11,6 @@ import ma.nobti.notification.domain.model.NotificationDelivery;
 import ma.nobti.notification.domain.model.NotificationDigestEntry;
 import ma.nobti.notification.domain.model.NotificationEvent;
 import ma.nobti.notification.domain.model.NotificationEventType;
-import ma.nobti.notification.domain.model.NotificationStatus;
 import ma.nobti.notification.domain.port.NotificationDeliveryRepository;
 import ma.nobti.notification.domain.port.NotificationDigestEntryRepository;
 import ma.nobti.notification.domain.port.NotificationEventRepository;
@@ -80,13 +81,15 @@ public class NotificationApplicationService implements NotificationPort {
                 command.data(),
                 command.dedupeKey(),
                 locale);
-        notification.setTemplateKey(rendered.templateKey());
-        notification.setTemplateVersion(rendered.templateVersion());
+        notification.usedTemplate(rendered.templateKey(), rendered.templateVersion());
         notification = notifications.saveNotification(notification);
         UUID notificationId = notification.getId();
 
         // The inbox item is delivered immediately; external channels are queued below.
-        deliveries.saveDelivery(NotificationDelivery.inApp(notificationId));
+        List<NotificationDelivery> all = new ArrayList<>();
+        NotificationDelivery inbox = NotificationDelivery.inApp(notificationId);
+        deliveries.saveDelivery(inbox);
+        all.add(inbox);
         events.record(NotificationEvent.of(notificationId, null,
                 NotificationEventType.CREATED, Map.of("type", notification.getType())));
 
@@ -98,13 +101,11 @@ public class NotificationApplicationService implements NotificationPort {
             digestEntries.saveEntry(NotificationDigestEntry.of(command.userId(), notificationId));
             events.record(NotificationEvent.of(notificationId, null, NotificationEventType.QUEUED,
                     Map.of("digest", digest.get().frequency().name())));
-            notification.setStatus(NotificationStatus.QUEUED);
+            notification.markQueued();
             notifications.saveNotification(notification);
             return notificationId;
         }
 
-        boolean pending = false;
-        boolean suppressed = false;
         for (NotificationPort.Channel requested : command.channels()) {
             if (requested == NotificationPort.Channel.IN_APP) {
                 continue;
@@ -113,6 +114,7 @@ public class NotificationApplicationService implements NotificationPort {
             String recipient = recipientFor(channel, command);
             NotificationDelivery delivery = NotificationDelivery.queued(
                     notificationId, channel, channel.name().toLowerCase(), recipient);
+            all.add(delivery);
 
             if (!preferences.isEnabled(command.userId(), category, channel)) {
                 delivery.markSuppressed("PREFERENCE_DISABLED", "channel disabled by the user");
@@ -120,7 +122,6 @@ public class NotificationApplicationService implements NotificationPort {
                 events.record(NotificationEvent.of(notificationId, delivery.getId(),
                         NotificationEventType.SUPPRESSED,
                         Map.of("channel", channel.name(), "reason", "PREFERENCE_DISABLED")));
-                suppressed = true;
                 continue;
             }
 
@@ -128,7 +129,7 @@ public class NotificationApplicationService implements NotificationPort {
                     ? deferredUntil(preferences.quietHours(command.userId())).orElse(null)
                     : null;
             if (deferredUntil != null) {
-                delivery.setNextAttemptAt(deferredUntil);
+                delivery.deferUntil(deferredUntil);
             }
             deliveries.saveDelivery(delivery);
             Map<String, Object> queueMetadata = new HashMap<>();
@@ -138,11 +139,9 @@ public class NotificationApplicationService implements NotificationPort {
             }
             events.record(NotificationEvent.of(notificationId, delivery.getId(),
                     NotificationEventType.QUEUED, queueMetadata));
-            pending = true;
         }
 
-        notification.setStatus(pending ? NotificationStatus.QUEUED
-                : suppressed ? NotificationStatus.PARTIAL : NotificationStatus.SENT);
+        notification.updateStatus(all);
         notifications.saveNotification(notification);
         return notificationId;
     }
@@ -162,7 +161,7 @@ public class NotificationApplicationService implements NotificationPort {
         deliveries.saveDelivery(delivery);
         events.record(NotificationEvent.of(notificationId, delivery.getId(),
                 NotificationEventType.QUEUED, Map.of("channel", "PUSH", "releasedFromDigest", true)));
-        notification.setStatus(NotificationStatus.QUEUED);
+        notification.markQueued();
         notifications.saveNotification(notification);
     }
 

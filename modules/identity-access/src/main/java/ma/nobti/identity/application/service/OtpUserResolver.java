@@ -43,7 +43,7 @@ public class OtpUserResolver {
         var user = users.findByPhoneHash(hash)
                 .orElseGet(() -> userFactory.createWithPhone(phone, hash));
         if (!user.isPhoneVerified()) {
-            user.setPhoneVerified(true);
+            user.confirmPhone();
             users.save(user);
         }
         return user;

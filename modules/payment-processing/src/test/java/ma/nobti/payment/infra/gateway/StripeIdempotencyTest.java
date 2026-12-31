@@ -1,5 +1,7 @@
 package ma.nobti.payment.infra.gateway;
 
+import ma.nobti.payment.domain.model.Payout;
+import ma.nobti.payment.domain.model.PaymentTransaction;
 import com.stripe.Stripe;
 import com.stripe.exception.ApiConnectionException;
 import com.stripe.exception.IdempotencyException;
@@ -18,6 +20,7 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.test.util.ReflectionTestUtils;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -110,10 +113,11 @@ class StripeIdempotencyTest {
 
     @Test
     void findsAnEarlierResultByOperationId() {
-        PaymentOperation operation = new PaymentOperation(PaymentOperation.Type.TRANSFER, UUID.randomUUID(),
-                new BigDecimal("190.00"), "MAD", "ch_1");
-        operation.setId(UUID.randomUUID());
-        operation.setDestinationRef("acct_1");
+        PaymentTransaction transaction = new PaymentTransaction(
+                UUID.randomUUID(), UUID.randomUUID(), null, "MAD", new BigDecimal("200.00"));
+        transaction.markSucceeded("pi_1", "ch_1", new BigDecimal("10.00"));
+        PaymentOperation operation = PaymentOperation.transfer(Payout.of(transaction), "acct_1");
+        ReflectionTestUtils.setField(operation, "id", UUID.randomUUID());
         response = """
                 {"object": "list", "url": "/v1/transfers", "has_more": false, "data": [
                   {"id": "tr_other", "object": "transfer", "metadata": {}},
@@ -121,7 +125,7 @@ class StripeIdempotencyTest {
                 """.formatted(operation.getId());
         assertThat(adapter.findResult(operation)).contains("tr_mine");
 
-        operation.setId(UUID.randomUUID());
+        ReflectionTestUtils.setField(operation, "id", UUID.randomUUID());
         assertThat(adapter.findResult(operation)).isEmpty();
     }
 

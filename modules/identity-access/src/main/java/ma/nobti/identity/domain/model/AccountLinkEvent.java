@@ -13,7 +13,10 @@ import java.util.UUID;
         @Index(name = "idx_account_link_events_actor", columnList = "actor_user_id"),
         @Index(name = "idx_account_link_events_time", columnList = "createdAt")
 })
-@Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
+@Builder
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class AccountLinkEvent {
 

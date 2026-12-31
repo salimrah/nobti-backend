@@ -1,10 +1,10 @@
 package ma.nobti.employee.domain.model;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -12,7 +12,7 @@ import java.util.UUID;
 @Entity
 @Table(name = "provider_location")
 @Getter
-@NoArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class ProviderLocation {
 
@@ -30,14 +30,11 @@ public class ProviderLocation {
     @Column(length = 300)
     private String address;
 
-    @Setter
     private Double latitude;
 
-    @Setter
     private Double longitude;
 
     @Column(length = 50)
-    @Setter
     private String phone;
 
     @Column(nullable = false)
@@ -49,10 +46,14 @@ public class ProviderLocation {
     @Column(nullable = false)
     private Instant updatedAt;
 
-    public ProviderLocation(UUID providerId, String name, String address) {
+    public ProviderLocation(UUID providerId, String name, String address, Double latitude, Double longitude,
+                            String phone) {
         this.providerId = providerId;
         this.name = name;
         this.address = address;
+        this.latitude = latitude;
+        this.longitude = longitude;
+        this.phone = phone;
         this.isActive = true;
         this.createdAt = Instant.now();
         this.updatedAt = Instant.now();

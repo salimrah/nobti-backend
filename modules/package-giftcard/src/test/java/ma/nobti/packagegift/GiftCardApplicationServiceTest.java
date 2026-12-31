@@ -17,6 +17,7 @@ import org.springframework.security.access.AccessDeniedException;
 
 import java.math.BigDecimal;
 import java.util.Optional;
+import org.springframework.test.util.ReflectionTestUtils;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -135,7 +136,7 @@ class GiftCardApplicationServiceTest {
         when(giftCardRepository.save(any())).thenAnswer(invocation -> {
             GiftCard saved = invocation.getArgument(0);
             if (saved.getId() == null) {
-                saved.setId(UUID.randomUUID());
+                ReflectionTestUtils.setField(saved, "id", UUID.randomUUID());
             }
             return saved;
         });

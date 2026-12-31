@@ -22,9 +22,7 @@ public class UserProfileProvisioningAdapter implements UserProfileProvisioningPo
     public void createProfile(UUID userId, String firstName, String lastName, String displayName) {
         UserProfile profile = userProfileRepository.findByUserId(userId)
                 .orElseGet(() -> userProfileRepository.save(new UserProfile(userId, firstName, lastName)));
-        if (firstName != null) profile.setFirstName(firstName);
-        if (lastName != null) profile.setLastName(lastName);
-        if (displayName != null) profile.setDisplayName(displayName);
+        profile.rename(firstName, lastName, displayName);
         userProfileRepository.save(profile);
     }
 }

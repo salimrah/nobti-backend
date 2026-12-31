@@ -14,6 +14,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Optional;
+import org.springframework.test.util.ReflectionTestUtils;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -37,13 +38,13 @@ class EmailNotificationChannelTest {
 
     private Notification notification() {
         Notification n = Notification.create(userId, "test", null, 1, "Title", "Body", null, null, "en");
-        n.setId(UUID.randomUUID());
+        ReflectionTestUtils.setField(n, "id", UUID.randomUUID());
         return n;
     }
 
     private NotificationDelivery delivery(Notification n) {
         NotificationDelivery d = NotificationDelivery.queued(n.getId(), NotificationChannel.EMAIL, "email", null);
-        d.setId(UUID.randomUUID());
+        ReflectionTestUtils.setField(d, "id", UUID.randomUUID());
         return d;
     }
 

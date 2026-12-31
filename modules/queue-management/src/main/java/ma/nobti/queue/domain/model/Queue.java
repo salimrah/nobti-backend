@@ -7,7 +7,6 @@ import lombok.AccessLevel;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -16,21 +15,19 @@ import java.util.*;
 @Entity
 @Table(name = "queue")
 @Getter
-@NoArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class Queue {
 
     @Id
     @GeneratedValue
     @EqualsAndHashCode.Include
-    @Setter
     private UUID id;
 
     @Column(nullable = false)
     private UUID providerId;
 
     @Enumerated(EnumType.STRING)
-    @Setter
     @Column(nullable = false, length = 20)
     private QueueStatus status;
 
@@ -38,13 +35,11 @@ public class Queue {
     @OrderBy("position ASC")
     @SQLRestriction("status IN ('WAITING', 'NOTIFIED', 'ACTIVE')")
     @JsonIgnore
-    @Setter(AccessLevel.NONE)
     private List<QueueMember> members = new ArrayList<>(); // finished members are not loaded
 
     @Column(nullable = false)
     private Instant createdAt;
 
-    @Setter
     @Column(nullable = false)
     private Instant updatedAt;
 

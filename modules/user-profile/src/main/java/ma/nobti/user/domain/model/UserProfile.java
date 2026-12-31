@@ -1,10 +1,10 @@
 package ma.nobti.user.domain.model;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 import java.time.Instant;
 import java.util.List;
@@ -14,7 +14,7 @@ import java.util.UUID;
 @Entity
 @Table(name = "user_profile")
 @Getter
-@NoArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class UserProfile {
 
@@ -30,20 +30,16 @@ public class UserProfile {
     private UUID userId;
 
     @Column(length = 100)
-    @Setter
     private String firstName;
 
     @Column(length = 100)
-    @Setter
     private String lastName;
 
-    @Setter
     private String profilePictureUrl;
 
     @Column(length = 10)
     private String preferredLanguage;
 
-    @Setter
     private String displayName;
 
     @Column(nullable = false)
@@ -88,5 +84,19 @@ public class UserProfile {
         if (profilePictureUrl != null) this.profilePictureUrl = profilePictureUrl;
         if (preferredLanguage != null) this.preferredLanguage = preferredLanguage;
         this.updatedAt = Instant.now();
+    }
+
+    /** Null leaves a name as it is. */
+    public void rename(String firstName, String lastName, String displayName) {
+        if (firstName != null) this.firstName = firstName;
+        if (lastName != null) this.lastName = lastName;
+        if (displayName != null) this.displayName = displayName;
+    }
+
+    /** For a deleted account. The picture stays until its file is deleted. */
+    public void eraseNames() {
+        this.firstName = null;
+        this.lastName = null;
+        this.displayName = null;
     }
 }
