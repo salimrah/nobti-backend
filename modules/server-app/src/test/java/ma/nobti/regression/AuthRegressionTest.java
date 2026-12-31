@@ -2,12 +2,12 @@ package ma.nobti.regression;
 
 import ma.nobti.shared.domain.port.AdminIdentityPort;
 import ma.nobti.shared.domain.exception.ErrorCode;
-import ma.nobti.identity.domain.service.OtpUserResolver;
+import ma.nobti.identity.application.service.OtpUserResolver;
 import ma.nobti.identity.domain.model.OtpChannel;
 import ma.nobti.identity.domain.model.VerificationChallenge;
 import ma.nobti.identity.domain.port.VerificationChallengeRepository;
-import ma.nobti.identity.domain.service.HashService;
-import ma.nobti.identity.domain.service.UserRolePort;
+import ma.nobti.identity.domain.port.HashService;
+import ma.nobti.identity.domain.port.UserRolePort;
 import ma.nobti.identity.infra.token.TokenService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

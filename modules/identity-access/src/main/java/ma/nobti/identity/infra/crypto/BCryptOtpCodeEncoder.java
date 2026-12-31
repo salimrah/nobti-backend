@@ -1,6 +1,6 @@
 package ma.nobti.identity.infra.crypto;
 
-import ma.nobti.identity.domain.service.OtpCodeEncoder;
+import ma.nobti.identity.domain.port.OtpCodeEncoder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Component;
 

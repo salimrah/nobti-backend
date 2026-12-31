@@ -1,5 +1,12 @@
 package ma.nobti.identity;
 
+import ma.nobti.identity.application.service.OtpSenderRegistry;
+import ma.nobti.identity.application.service.OtpService;
+import ma.nobti.identity.domain.port.OtpCodeEncoder;
+import ma.nobti.identity.domain.port.OtpCodeGenerator;
+import ma.nobti.identity.domain.port.OtpSender;
+import ma.nobti.identity.domain.port.OtpTargetNormalizer;
+import ma.nobti.identity.domain.port.RateLimiterService;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import ma.nobti.identity.domain.event.OtpFailedEvent;
@@ -14,7 +21,6 @@ import ma.nobti.identity.domain.model.OtpChallengeStatus;
 import ma.nobti.identity.domain.model.OtpChannel;
 import ma.nobti.identity.domain.model.OtpConfig;
 import ma.nobti.identity.domain.port.OtpChallengeRepository;
-import ma.nobti.identity.domain.service.*;
 import ma.nobti.shared.IdempotencyCache;
 import ma.nobti.shared.domain.event.EventBus;
 import org.junit.jupiter.api.BeforeEach;

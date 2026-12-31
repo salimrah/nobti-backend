@@ -1,7 +1,7 @@
 package ma.nobti.queue;
 
-import ma.nobti.identity.application.PasswordAuthRequest;
-import ma.nobti.identity.application.SignupRequest;
+import ma.nobti.identity.application.dto.PasswordAuthRequest;
+import ma.nobti.identity.application.dto.SignupRequest;
 import ma.nobti.provider.application.dto.CreateProviderRequest;
 import ma.nobti.provider.application.dto.ProviderResponse;
 import ma.nobti.queue.application.dto.JoinQueueResponse;

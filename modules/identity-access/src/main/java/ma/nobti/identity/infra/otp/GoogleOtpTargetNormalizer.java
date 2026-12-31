@@ -1,7 +1,7 @@
 package ma.nobti.identity.infra.otp;
 
 import ma.nobti.identity.domain.model.OtpChannel;
-import ma.nobti.identity.domain.service.OtpTargetNormalizer;
+import ma.nobti.identity.domain.port.OtpTargetNormalizer;
 import org.springframework.stereotype.Service;
 
 import java.util.Locale;

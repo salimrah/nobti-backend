@@ -1,7 +1,7 @@
 package ma.nobti.identity.infra.ratelimit;
 
 import lombok.RequiredArgsConstructor;
-import ma.nobti.identity.domain.service.LoginAttemptLimiter;
+import ma.nobti.identity.domain.port.LoginAttemptLimiter;
 import ma.nobti.shared.infra.redis.RedisGuard;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.data.redis.core.StringRedisTemplate;

@@ -1,7 +1,7 @@
 package ma.nobti.regression;
 
 import ma.nobti.activity.infra.QualityJob;
-import ma.nobti.identity.domain.service.UserRolePort;
+import ma.nobti.identity.domain.port.UserRolePort;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 

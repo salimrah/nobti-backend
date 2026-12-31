@@ -1,6 +1,6 @@
 package ma.nobti.identity;
 
-import ma.nobti.identity.application.AuthToken;
+import ma.nobti.identity.application.dto.AuthToken;
 import ma.nobti.shared.AbstractIntegrationTest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

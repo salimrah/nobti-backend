@@ -1,7 +1,7 @@
 package ma.nobti.provider;
 
-import ma.nobti.identity.application.PasswordAuthRequest;
-import ma.nobti.identity.application.SignupRequest;
+import ma.nobti.identity.application.dto.PasswordAuthRequest;
+import ma.nobti.identity.application.dto.SignupRequest;
 import ma.nobti.provider.application.dto.AddServiceRequest;
 import ma.nobti.provider.application.dto.CreateProviderRequest;
 import ma.nobti.provider.application.dto.NearbyProviderResponse;

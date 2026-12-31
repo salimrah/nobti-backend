@@ -6,7 +6,7 @@ import com.nimbusds.jwt.SignedJWT;
 import ma.nobti.identity.domain.model.User;
 import ma.nobti.identity.domain.port.RevokedTokenStore;
 import ma.nobti.identity.domain.port.UserRepository;
-import ma.nobti.identity.domain.service.UserRolePort;
+import ma.nobti.identity.domain.port.UserRolePort;
 import ma.nobti.identity.infra.config.JwtTokenProperties;
 import ma.nobti.identity.infra.crypto.JwtKeyManager;
 import ma.nobti.shared.domain.model.OnboardingStatus;

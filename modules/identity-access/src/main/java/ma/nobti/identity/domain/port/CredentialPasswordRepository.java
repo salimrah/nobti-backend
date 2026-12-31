@@ -1,11 +1,12 @@
 package ma.nobti.identity.domain.port;
 
 import ma.nobti.identity.domain.model.CredentialPassword;
-import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Optional;
 import java.util.UUID;
 
-public interface CredentialPasswordRepository extends JpaRepository<CredentialPassword, UUID> {
+public interface CredentialPasswordRepository {
+    CredentialPassword save(CredentialPassword credentialPassword);
+    void delete(CredentialPassword credentialPassword);
     Optional<CredentialPassword> findByUserId(UUID userId);
 }

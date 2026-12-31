@@ -3,7 +3,7 @@ package ma.nobti.identity.infra.otp;
 import ma.nobti.shared.domain.Brand;
 import ma.nobti.identity.domain.model.OtpTemplate;
 import ma.nobti.identity.domain.port.OtpTemplateRepository;
-import ma.nobti.identity.domain.service.OtpTemplateEngine;
+import ma.nobti.identity.domain.port.OtpTemplateEngine;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;

@@ -1,6 +1,6 @@
 package ma.nobti.identity.infra.otp;
 
-import ma.nobti.identity.domain.service.OtpCodeGenerator;
+import ma.nobti.identity.domain.port.OtpCodeGenerator;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
 

@@ -1,7 +1,7 @@
 package ma.nobti.app.notification;
 
 import lombok.RequiredArgsConstructor;
-import ma.nobti.identity.domain.service.SmsGateway;
+import ma.nobti.identity.domain.port.SmsGateway;
 import ma.nobti.notification.domain.model.Notification;
 import ma.nobti.notification.domain.model.NotificationChannel;
 import ma.nobti.notification.domain.model.NotificationDelivery;

@@ -1,6 +1,6 @@
 package ma.nobti.user.infra.adapter;
 
-import ma.nobti.identity.domain.service.UserRolePort;
+import ma.nobti.identity.domain.port.UserRolePort;
 import ma.nobti.user.domain.model.Role;
 import ma.nobti.user.domain.model.UserRole;
 import ma.nobti.user.domain.port.RoleRepository;

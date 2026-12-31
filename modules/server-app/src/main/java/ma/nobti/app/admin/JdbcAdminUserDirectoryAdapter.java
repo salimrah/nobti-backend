@@ -1,6 +1,6 @@
 package ma.nobti.app.admin;
 
-import ma.nobti.identity.domain.service.HashService;
+import ma.nobti.identity.domain.port.HashService;
 import ma.nobti.shared.application.dto.PagedResponse;
 import ma.nobti.shared.domain.crypto.AesGcmStringAttributeConverter;
 import ma.nobti.shared.domain.model.UserStatus;

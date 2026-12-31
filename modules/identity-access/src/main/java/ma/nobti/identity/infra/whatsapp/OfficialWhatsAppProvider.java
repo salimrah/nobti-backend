@@ -1,6 +1,6 @@
 package ma.nobti.identity.infra.whatsapp;
 
-import ma.nobti.identity.domain.service.WhatsAppGateway;
+import ma.nobti.identity.domain.port.WhatsAppGateway;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;

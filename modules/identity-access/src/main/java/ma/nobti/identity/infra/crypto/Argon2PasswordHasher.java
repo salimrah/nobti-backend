@@ -1,6 +1,6 @@
 package ma.nobti.identity.infra.crypto;
 
-import ma.nobti.identity.domain.service.PasswordHasher;
+import ma.nobti.identity.domain.port.PasswordHasher;
 import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
 import org.springframework.stereotype.Component;
 

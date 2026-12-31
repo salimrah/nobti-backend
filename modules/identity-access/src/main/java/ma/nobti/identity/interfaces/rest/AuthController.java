@@ -1,11 +1,30 @@
 package ma.nobti.identity.interfaces.rest;
 
+import ma.nobti.identity.application.dto.ChallengeResponse;
+import ma.nobti.identity.application.dto.ChangePasswordRequest;
+import ma.nobti.identity.application.dto.ForgotPasswordRequest;
+import ma.nobti.identity.application.dto.LinkAccountRequest;
+import ma.nobti.identity.application.dto.OtpVerifyRequest;
+import ma.nobti.identity.application.dto.PasswordAuthRequest;
+import ma.nobti.identity.application.dto.RefreshTokenRequest;
+import ma.nobti.identity.application.dto.ResendVerificationRequest;
+import ma.nobti.identity.application.dto.ResetPasswordRequest;
+import ma.nobti.identity.application.dto.SignupRequest;
+import ma.nobti.identity.application.dto.SocialAuthRequest;
+import ma.nobti.identity.application.dto.StartOtpRequest;
+import ma.nobti.identity.application.dto.VerifyEmailRequest;
+import ma.nobti.identity.application.port.TokenPort;
+import ma.nobti.identity.application.service.AccountLinkingService;
+import ma.nobti.identity.application.service.AuthenticationService;
+import ma.nobti.identity.application.service.OtpService;
+import ma.nobti.identity.application.service.PasswordChangeService;
+import ma.nobti.identity.application.service.PasswordResetService;
+import ma.nobti.identity.application.service.SignupService;
+import ma.nobti.identity.domain.port.RateLimiterService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import ma.nobti.identity.application.*;
 import ma.nobti.identity.domain.exception.TooManyRequestsException;
-import ma.nobti.identity.application.AuthToken;
-import ma.nobti.identity.domain.service.*;
+import ma.nobti.identity.application.dto.AuthToken;
 import ma.nobti.identity.domain.model.AuthMethod;
 import ma.nobti.identity.domain.model.SocialProvider;
 import ma.nobti.shared.domain.user.UserPrincipal;
@@ -34,7 +53,7 @@ public class AuthController {
     private final PasswordResetService passwordResetService;
     private final AccountLinkingService accountLinkingService;
     private final RateLimiterService rateLimiter;
-    private final ma.nobti.identity.application.service.PasswordChangeService passwordChangeService;
+    private final PasswordChangeService passwordChangeService;
 
     private static final Pattern UUID_PATTERN = Pattern.compile("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", Pattern.CASE_INSENSITIVE);
 

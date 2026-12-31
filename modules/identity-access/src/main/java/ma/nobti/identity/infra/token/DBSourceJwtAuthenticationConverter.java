@@ -3,7 +3,7 @@ package ma.nobti.identity.infra.token;
 import ma.nobti.identity.domain.model.User;
 import ma.nobti.identity.domain.port.RevokedTokenStore;
 import ma.nobti.identity.domain.port.UserRepository;
-import ma.nobti.identity.domain.service.UserRolePort;
+import ma.nobti.identity.domain.port.UserRolePort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.convert.converter.Converter;

@@ -90,6 +90,19 @@ class ModuleBoundaryTest {
             .that().resideInAPackage("..domain..")
             .should().dependOnClassesThat().resideInAnyPackage("..infra..", "..interfaces..");
 
+    /** The domain is plain Java. Only the JPA annotations and the paging types of Spring are accepted. */
+    private static final ArchRule DOMAIN_DOES_NOT_DEPEND_ON_FRAMEWORKS = noClasses()
+            .that().resideInAPackage("..domain..")
+            .should().dependOnClassesThat(JavaClass.Predicates.resideInAnyPackage(
+                    "org.springframework..", "jakarta.servlet..")
+                    .and(JavaClass.Predicates.resideOutsideOfPackage("org.springframework.data.domain..")));
+
+    /** Dependencies point inwards. The page of results in the shared kernel is used everywhere. */
+    private static final ArchRule DOMAIN_DOES_NOT_DEPEND_ON_APPLICATION = noClasses()
+            .that().resideInAPackage("..domain..")
+            .should().dependOnClassesThat(JavaClass.Predicates.resideInAPackage("..application..")
+                    .and(JavaClass.Predicates.resideOutsideOfPackage("ma.nobti.shared..")));
+
     /** Use cases go through ports; they must not reach into JPA repositories or gateways. */
     private static final ArchRule APPLICATION_DOES_NOT_DEPEND_ON_INFRA = noClasses()
             .that().resideInAPackage("..application..")
@@ -223,6 +236,16 @@ class ModuleBoundaryTest {
     }
 
     @Test
+    void domainDoesNotDependOnFrameworks() {
+        DOMAIN_DOES_NOT_DEPEND_ON_FRAMEWORKS.check(CLASSES);
+    }
+
+    @Test
+    void domainDoesNotDependOnApplication() {
+        DOMAIN_DOES_NOT_DEPEND_ON_APPLICATION.check(CLASSES);
+    }
+
+    @Test
     void applicationDoesNotDependOnInfra() {
         APPLICATION_DOES_NOT_DEPEND_ON_INFRA.check(CLASSES);
     }
@@ -272,7 +295,6 @@ class ModuleBoundaryTest {
                             ? targetPackage.substring(prefix.length()) : targetPackage;
                     boolean publicApi = subPackage.startsWith("domain.port")
                             || subPackage.startsWith("domain.event")
-                            || subPackage.startsWith("domain.service")
                             || subPackage.startsWith("application.dto");
                     if (!publicApi) {
                         events.add(SimpleConditionEvent.violated(item,
