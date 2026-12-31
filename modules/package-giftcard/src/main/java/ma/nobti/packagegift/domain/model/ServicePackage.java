@@ -15,7 +15,6 @@ import java.util.UUID;
 @Entity
 @Table(name = "service_package")
 @Getter
-@Setter
 @NoArgsConstructor
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class ServicePackage {
@@ -32,6 +31,7 @@ public class ServicePackage {
     private String name;
 
     @Column(columnDefinition = "TEXT")
+    @Setter
     private String description;
 
     @Column(nullable = false, precision = 10, scale = 2)

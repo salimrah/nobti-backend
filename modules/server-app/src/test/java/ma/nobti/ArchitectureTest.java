@@ -12,6 +12,7 @@ import java.util.TreeSet;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noMethods;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class ArchitectureTest {
@@ -170,6 +171,17 @@ class ArchitectureTest {
                 .that().areAnnotatedWith(org.springframework.stereotype.Repository.class)
                 .and().resideOutsideOfPackage("ma.nobti.identity..")
                 .should().resideInAPackage(INFRA);
+
+        rule.check(IMPORTED_CLASSES);
+    }
+
+    /** Their status and amounts only change through methods that keep the rules, such as cancel(). */
+    @Test
+    void important_entities_guard_their_state() {
+        ArchRule rule = noMethods()
+                .that().areDeclaredInClassesThat().haveNameMatching(
+                        ".*\\.domain\\.model\\.(Appointment|PaymentTransaction|Payout|Provider)")
+                .should().haveNameMatching("set(Status|Amount|Fee|NetAmount|RefundedAmount|Verified)");
 
         rule.check(IMPORTED_CLASSES);
     }

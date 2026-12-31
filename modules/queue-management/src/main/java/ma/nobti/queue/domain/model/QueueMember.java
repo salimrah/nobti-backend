@@ -16,7 +16,6 @@ import java.util.UUID;
 @Entity
 @Table(name = "queue_member")
 @Getter
-@Setter
 @NoArgsConstructor
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class QueueMember {
@@ -24,6 +23,7 @@ public class QueueMember {
     @Id
     @GeneratedValue
     @EqualsAndHashCode.Include
+    @Setter
     private UUID id;
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -47,15 +47,18 @@ public class QueueMember {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
+    @Setter
     private QueuePriority priority = QueuePriority.NORMAL;
 
     @Column(nullable = false)
+    @Setter
     private int position;
 
     @JdbcTypeCode(SqlTypes.INTERVAL_SECOND)
     @Column(nullable = false, columnDefinition = "INTERVAL")
     private Duration estimatedDuration;
 
+    @Setter
     private Instant estimatedStartTime;
 
     private Instant actualStartTime;
@@ -71,6 +74,7 @@ public class QueueMember {
     private QueueMemberStatus status;
 
     @Column(nullable = false)
+    @Setter
     private Instant createdAt;
 
     @Column(nullable = false)

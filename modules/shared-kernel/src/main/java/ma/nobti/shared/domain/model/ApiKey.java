@@ -14,7 +14,6 @@ import java.util.UUID;
         @Index(name = "idx_api_key_hash", columnList = "keyHash", unique = true)
 })
 @Getter
-@Setter
 @NoArgsConstructor
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class ApiKey {
@@ -25,18 +24,23 @@ public class ApiKey {
     private UUID id;
 
     @Column(name = "key_hash", nullable = false, unique = true, length = 64)
+    @Setter
     private String keyHash;
 
     @Column(name = "owner", nullable = false)
+    @Setter
     private String owner;
 
     @Column(name = "permissions", length = 500)
+    @Setter
     private String permissions;
 
     @Column(name = "expires_at")
+    @Setter
     private Instant expiresAt;
 
     @Column(name = "revoked", nullable = false)
+    @Setter
     private boolean revoked;
 
     @Column(name = "created_at", nullable = false)

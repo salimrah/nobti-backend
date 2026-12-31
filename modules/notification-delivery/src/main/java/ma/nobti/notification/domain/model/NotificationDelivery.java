@@ -12,11 +12,11 @@ import java.util.UUID;
 @Entity
 @Table(name = "notification_delivery")
 @Getter
-@Setter
 @NoArgsConstructor
 public class NotificationDelivery {
 
     @Id
+    @Setter
     private UUID id;
 
     @Column(name = "notification_id", nullable = false)
@@ -37,18 +37,22 @@ public class NotificationDelivery {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
+    @Setter
     private DeliveryStatus status;
 
     @Column(nullable = false)
     private int attempt;
 
     @Column(name = "provider_message_id", length = 160)
+    @Setter
     private String providerMessageId;
 
     @Column(name = "error_code", length = 64)
+    @Setter
     private String errorCode;
 
     @Column(name = "error_message", columnDefinition = "text")
+    @Setter
     private String errorMessage;
 
     @Column(name = "latency_ms")
@@ -58,9 +62,11 @@ public class NotificationDelivery {
     private Instant queuedAt;
 
     @Column(name = "sent_at")
+    @Setter
     private Instant sentAt;
 
     @Column(name = "delivered_at")
+    @Setter
     private Instant deliveredAt;
 
     @Column(name = "opened_at")
@@ -70,6 +76,7 @@ public class NotificationDelivery {
     private Instant clickedAt;
 
     @Column(name = "next_attempt_at")
+    @Setter
     private Instant nextAttemptAt;
 
     @Column(name = "created_at", nullable = false)

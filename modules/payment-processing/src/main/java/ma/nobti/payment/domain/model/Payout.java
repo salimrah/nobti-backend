@@ -13,7 +13,6 @@ import java.util.UUID;
 @Entity
 @Table(name = "payout")
 @Getter
-@Setter
 @NoArgsConstructor
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class Payout {
@@ -21,6 +20,7 @@ public class Payout {
     @Id
     @GeneratedValue
     @EqualsAndHashCode.Include
+    @Setter
     private UUID id;
 
     @Column(nullable = false)
@@ -28,6 +28,7 @@ public class Payout {
 
     /** Payment this payout comes from. */
     @Column(name = "transaction_id")
+    @Setter
     private UUID transactionId;
 
     @Column(nullable = false, precision = 10, scale = 2)
@@ -45,6 +46,7 @@ public class Payout {
 
     /** Charge the transfer was funded from, needed to retry a failed payout. */
     @Column(name = "source_charge_id", length = 100)
+    @Setter
     private String sourceChargeId;
 
     @Column(nullable = false)

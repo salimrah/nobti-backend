@@ -3,7 +3,6 @@ package ma.nobti.provider.domain.model;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -16,7 +15,6 @@ import java.util.UUID;
 @Table(name = "provider_settings",
         uniqueConstraints = @UniqueConstraint(name = "uq_provider_settings_provider", columnNames = "provider_id"))
 @Getter
-@Setter
 @NoArgsConstructor
 public class ProviderSettings {
 

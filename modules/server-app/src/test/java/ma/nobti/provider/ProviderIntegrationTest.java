@@ -44,7 +44,7 @@ class ProviderIntegrationTest extends AbstractIntegrationTest {
         String token = "zzsearch" + UUID.randomUUID().toString().substring(0, 6);
         String name = "Salon " + token;
         var provider = ma.nobti.provider.domain.model.Provider.create(existingUserId(), name, "Haircut");
-        provider.setStatus(ma.nobti.provider.domain.model.ProviderStatus.ACTIVE);
+        provider.approve();
         providerRepository.save(provider);
 
         // Sanity check at the repository level first (isolates query vs HTTP).
@@ -68,7 +68,7 @@ class ProviderIntegrationTest extends AbstractIntegrationTest {
         String token = "zzdesc" + UUID.randomUUID().toString().substring(0, 6);
         var provider = ma.nobti.provider.domain.model.Provider.create(existingUserId(), "Generic Shop", "Haircut");
         provider.setDescription("Specialises in " + token + " treatments");
-        provider.setStatus(ma.nobti.provider.domain.model.ProviderStatus.ACTIVE);
+        provider.approve();
         providerRepository.save(provider);
 
         var results = providerRepository.searchActive(token,
@@ -85,13 +85,13 @@ class ProviderIntegrationTest extends AbstractIntegrationTest {
         String token = "zzrank" + UUID.randomUUID().toString().substring(0, 6);
 
         var nameMatch = ma.nobti.provider.domain.model.Provider.create(existingUserId(), "Shop " + token, "Haircut");
-        nameMatch.setStatus(ma.nobti.provider.domain.model.ProviderStatus.ACTIVE);
+        nameMatch.approve();
         providerRepository.save(nameMatch);
 
         // Saved second, so only a relevance ranking (not created-at) can put the name match first.
         var descMatch = ma.nobti.provider.domain.model.Provider.create(existingUserId(), "Other Place", "Haircut");
         descMatch.setDescription("We offer " + token + " services");
-        descMatch.setStatus(ma.nobti.provider.domain.model.ProviderStatus.ACTIVE);
+        descMatch.approve();
         providerRepository.save(descMatch);
 
         var results = providerRepository.searchActive(token,

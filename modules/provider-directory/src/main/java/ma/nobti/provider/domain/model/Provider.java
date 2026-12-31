@@ -16,7 +16,6 @@ import java.util.*;
 @Entity
 @Table(name = "provider")
 @Getter
-@Setter
 @NoArgsConstructor
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class Provider {
@@ -26,6 +25,7 @@ public class Provider {
     @Id
     @GeneratedValue
     @EqualsAndHashCode.Include
+    @Setter
     private UUID id;
 
     @Column(nullable = false)
@@ -34,6 +34,7 @@ public class Provider {
     @Column(nullable = false, length = 200)
     private String name;
 
+    @Setter
     private String description;
 
     private String logoUrl;
@@ -65,15 +66,19 @@ public class Provider {
     private Instant verificationDate;
 
     @Column(name = "priority_queue_enabled", nullable = false)
+    @Setter
     private boolean priorityQueueEnabled;
 
     @Column(name = "wheelchair_accessible", nullable = false)
+    @Setter
     private boolean wheelchairAccessible;
 
     @Column(name = "sign_language", nullable = false)
+    @Setter
     private boolean signLanguage;
 
     @Column(name = "sensory_friendly", nullable = false)
+    @Setter
     private boolean sensoryFriendly;
 
     @OneToMany(mappedBy = "provider", cascade = CascadeType.ALL, orphanRemoval = true)
@@ -84,6 +89,7 @@ public class Provider {
     private Instant createdAt;
 
     @Column(nullable = false)
+    @Setter
     private Instant updatedAt;
 
     public Provider(UUID userId, String name, String category) {
@@ -141,16 +147,6 @@ public class Provider {
         this.updatedAt = Instant.now();
     }
 
-    public void deactivate() {
-        this.status = ProviderStatus.INACTIVE;
-        this.updatedAt = Instant.now();
-    }
-
-    public void activate() {
-        this.status = ProviderStatus.ACTIVE;
-        this.updatedAt = Instant.now();
-    }
-
     public boolean isActive() {
         return this.status == ProviderStatus.ACTIVE;
     }
@@ -165,5 +161,36 @@ public class Provider {
         return this.services.stream()
                 .filter(ProviderService::isActive)
                 .toList();
+    }
+
+    public void approve() {
+        this.status = ProviderStatus.ACTIVE;
+        this.rejectionReason = null;
+        this.verified = true;
+        this.verificationDate = Instant.now();
+    }
+
+    /** @param reason what the owner should correct; may be empty */
+    public void reject(String reason) {
+        this.status = ProviderStatus.REJECTED;
+        this.rejectionReason = reason == null || reason.isBlank() ? null : reason.strip();
+    }
+
+    /** The owner corrected the details and asks for another look. */
+    public void applyAgain() {
+        if (status != ProviderStatus.REJECTED) {
+            throw new IllegalStateException("Only a rejected provider can apply again");
+        }
+        this.status = ProviderStatus.PENDING;
+        this.rejectionReason = null;
+    }
+
+    public void suspend() {
+        this.status = ProviderStatus.INACTIVE;
+    }
+
+    /** Unlike an approval, this does not verify the business. */
+    public void reactivate() {
+        this.status = ProviderStatus.ACTIVE;
     }
 }

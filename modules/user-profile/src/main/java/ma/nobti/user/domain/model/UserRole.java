@@ -12,7 +12,6 @@ import java.util.UUID;
 @Entity
 @Table(name = "user_role")
 @Getter
-@Setter
 @NoArgsConstructor
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class UserRole {
@@ -30,6 +29,7 @@ public class UserRole {
     private Role role;
 
     @Column(nullable = false)
+    @Setter
     private boolean active;
 
     @Column(nullable = false)

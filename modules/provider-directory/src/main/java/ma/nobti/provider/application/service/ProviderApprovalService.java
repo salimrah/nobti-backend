@@ -13,7 +13,6 @@ import ma.nobti.shared.domain.exception.NotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -36,10 +35,7 @@ public class ProviderApprovalService {
                     return new NotFoundException(ErrorCode.PROVIDER_NOT_FOUND, "Provider not found");
                 });
         ProviderStatus oldStatus = provider.getStatus();
-        provider.setStatus(ProviderStatus.ACTIVE);
-        provider.setRejectionReason(null);
-        provider.setVerified(true);
-        provider.setVerificationDate(Instant.now());
+        provider.approve();
         providerRepository.save(provider);
         eventBus.publish(new ProviderStatusChangedEvent(providerId, provider.getUserId(), oldStatus, ProviderStatus.ACTIVE));
         log.info("Provider approved: {}", providerId);
@@ -54,8 +50,7 @@ public class ProviderApprovalService {
                     return new NotFoundException(ErrorCode.PROVIDER_NOT_FOUND, "Provider not found");
                 });
         ProviderStatus oldStatus = provider.getStatus();
-        provider.setStatus(ProviderStatus.REJECTED);
-        provider.setRejectionReason(reason == null || reason.isBlank() ? null : reason.strip());
+        provider.reject(reason);
         providerRepository.save(provider);
         eventBus.publish(new ProviderStatusChangedEvent(providerId, provider.getUserId(), oldStatus, ProviderStatus.REJECTED));
         log.info("Provider rejected: {}", providerId);
@@ -66,11 +61,7 @@ public class ProviderApprovalService {
     public ProviderResponse applyAgain(UUID userId) {
         Provider provider = providerRepository.findByUserId(userId)
                 .orElseThrow(() -> new NotFoundException(ErrorCode.PROVIDER_NOT_FOUND, "No provider profile found"));
-        if (provider.getStatus() != ProviderStatus.REJECTED) {
-            throw new IllegalStateException("Only a rejected provider can apply again");
-        }
-        provider.setStatus(ProviderStatus.PENDING);
-        provider.setRejectionReason(null);
+        provider.applyAgain();
         Provider saved = providerRepository.save(provider);
         eventBus.publish(new ProviderStatusChangedEvent(
                 saved.getId(), userId, ProviderStatus.REJECTED, ProviderStatus.PENDING));
@@ -83,7 +74,7 @@ public class ProviderApprovalService {
         Provider provider = providerRepository.findById(providerId)
                 .orElseThrow(() -> new NotFoundException(ErrorCode.PROVIDER_NOT_FOUND, "Provider not found"));
         ProviderStatus oldStatus = provider.getStatus();
-        provider.setStatus(ProviderStatus.INACTIVE);
+        provider.suspend();
         providerRepository.save(provider);
         eventBus.publish(new ProviderStatusChangedEvent(providerId, provider.getUserId(), oldStatus, ProviderStatus.INACTIVE));
         log.info("Provider suspended by admin: {}", providerId);
@@ -94,7 +85,7 @@ public class ProviderApprovalService {
         Provider provider = providerRepository.findById(providerId)
                 .orElseThrow(() -> new NotFoundException(ErrorCode.PROVIDER_NOT_FOUND, "Provider not found"));
         ProviderStatus oldStatus = provider.getStatus();
-        provider.setStatus(ProviderStatus.ACTIVE);
+        provider.reactivate();
         providerRepository.save(provider);
         eventBus.publish(new ProviderStatusChangedEvent(providerId, provider.getUserId(), oldStatus, ProviderStatus.ACTIVE));
         log.info("Provider reactivated by admin: {}", providerId);

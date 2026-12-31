@@ -13,7 +13,6 @@ import java.util.UUID;
 @Entity
 @Table(name = "gift_card")
 @Getter
-@Setter
 @NoArgsConstructor
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class GiftCard {
@@ -21,6 +20,7 @@ public class GiftCard {
     @Id
     @GeneratedValue
     @EqualsAndHashCode.Include
+    @Setter
     private UUID id;
 
     @Column(name = "provider_id", nullable = false)
@@ -34,6 +34,7 @@ public class GiftCard {
 
     /** Payment transaction that funds this gift card (null for legacy pre-payment cards). */
     @Column(name = "payment_transaction_id")
+    @Setter
     private UUID paymentTransactionId;
 
     @Column(name = "recipient_name", length = 255)

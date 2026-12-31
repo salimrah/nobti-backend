@@ -19,12 +19,12 @@ import java.util.UUID;
         @Index(name = "idx_queue_waitlist_client", columnList = "client_id")
 })
 @Getter
-@Setter
 @NoArgsConstructor
 public class QueueWaitlistEntry {
 
     @Id
     @GeneratedValue
+    @Setter
     private UUID id;
 
     @Column(name = "provider_id", nullable = false)
