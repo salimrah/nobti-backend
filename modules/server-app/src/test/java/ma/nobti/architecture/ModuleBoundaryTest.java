@@ -88,17 +88,17 @@ class ModuleBoundaryTest {
     /** Domain logic must not know about persistence or HTTP adapters. */
     private static final ArchRule DOMAIN_DOES_NOT_DEPEND_ON_ADAPTERS = noClasses()
             .that().resideInAPackage("..domain..")
-            .should().dependOnClassesThat().resideInAnyPackage("..infra..", "..infrastructure..", "..interfaces..");
+            .should().dependOnClassesThat().resideInAnyPackage("..infra..", "..interfaces..");
 
     /** Use cases go through ports; they must not reach into JPA repositories or gateways. */
     private static final ArchRule APPLICATION_DOES_NOT_DEPEND_ON_INFRA = noClasses()
             .that().resideInAPackage("..application..")
-            .should().dependOnClassesThat().resideInAnyPackage("..infra..", "..infrastructure..");
+            .should().dependOnClassesThat().resideInAnyPackage("..infra..");
 
     /** Controllers talk to application services, not to adapters. */
     private static final ArchRule INTERFACES_DO_NOT_DEPEND_ON_INFRA = noClasses()
             .that().resideInAPackage("..interfaces..")
-            .should().dependOnClassesThat().resideInAnyPackage("..infra..", "..infrastructure..");
+            .should().dependOnClassesThat().resideInAnyPackage("..infra..");
 
     /**
      * The only cross-module surface is a module's ports, events, service interfaces and DTOs.

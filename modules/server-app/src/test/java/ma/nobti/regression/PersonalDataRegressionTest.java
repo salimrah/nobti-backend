@@ -1,7 +1,7 @@
 package ma.nobti.regression;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import ma.nobti.identity.infrastructure.crypto.StoredDataUpgrade;
+import ma.nobti.identity.infra.crypto.StoredDataUpgrade;
 import ma.nobti.shared.domain.crypto.AesGcmCrypto;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.junit.jupiter.api.Test;

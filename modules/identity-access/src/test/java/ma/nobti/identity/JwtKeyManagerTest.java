@@ -1,7 +1,7 @@
 package ma.nobti.identity;
 
-import ma.nobti.identity.infrastructure.config.JwtTokenProperties;
-import ma.nobti.identity.infrastructure.crypto.JwtKeyManager;
+import ma.nobti.identity.infra.config.JwtTokenProperties;
+import ma.nobti.identity.infra.crypto.JwtKeyManager;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;

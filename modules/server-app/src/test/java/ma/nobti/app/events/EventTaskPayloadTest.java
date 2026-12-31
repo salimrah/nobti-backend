@@ -1,7 +1,7 @@
 package ma.nobti.app.events;
 
 import ma.nobti.booking.domain.event.AppointmentChangedEvent;
-import ma.nobti.identity.infrastructure.email.EmailTaskHandler;
+import ma.nobti.identity.infra.email.EmailTaskHandler;
 import ma.nobti.provider.domain.event.ProviderCreatedEvent;
 import ma.nobti.provider.domain.event.ProviderRatedEvent;
 import ma.nobti.provider.domain.event.ProviderStatusChangedEvent;

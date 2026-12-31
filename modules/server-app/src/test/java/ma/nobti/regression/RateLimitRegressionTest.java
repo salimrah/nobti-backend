@@ -1,6 +1,6 @@
 package ma.nobti.regression;
 
-import ma.nobti.identity.infrastructure.RedisRateLimiterService;
+import ma.nobti.identity.infra.RedisRateLimiterService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

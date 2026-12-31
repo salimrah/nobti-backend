@@ -8,7 +8,7 @@ import ma.nobti.identity.domain.model.VerificationChallenge;
 import ma.nobti.identity.domain.repository.VerificationChallengeRepository;
 import ma.nobti.identity.domain.service.HashService;
 import ma.nobti.identity.domain.service.UserRolePort;
-import ma.nobti.identity.infrastructure.TokenService;
+import ma.nobti.identity.infra.TokenService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
