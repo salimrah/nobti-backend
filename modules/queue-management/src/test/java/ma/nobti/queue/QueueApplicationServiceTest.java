@@ -2,6 +2,7 @@ package ma.nobti.queue;
 
 import ma.nobti.queue.application.service.QueueActivity;
 import ma.nobti.queue.application.service.QueueApplicationService;
+import ma.nobti.queue.application.service.QueueQueryService;
 import ma.nobti.queue.domain.model.LeaveReason;
 import ma.nobti.queue.domain.model.Queue;
 import ma.nobti.queue.domain.model.QueueMember;
@@ -10,7 +11,6 @@ import ma.nobti.queue.domain.model.QueuePriority;
 import ma.nobti.queue.domain.model.QueueStatus;
 import ma.nobti.queue.domain.port.BusinessHoursPort;
 import ma.nobti.queue.domain.port.QueueMemberRepository;
-import ma.nobti.queue.domain.port.QueueNotificationPort;
 import ma.nobti.queue.domain.port.QueueRepository;
 import ma.nobti.queue.domain.port.ServiceDurationEstimator;
 import ma.nobti.queue.infra.QueueScheduler;
@@ -48,18 +48,18 @@ class QueueApplicationServiceTest {
     @Mock QueueRepository queueRepository;
     @Mock QueueMemberRepository memberRepository;
     @Mock ServiceDurationEstimator durationEstimator;
-    @Mock QueueNotificationPort notificationPort;
     @Mock EventBus eventBus;
     @Mock ActivityLog activity;
     @Mock BusinessHoursPort businessHoursPort;
     @Mock ma.nobti.queue.domain.port.ProviderQueuePolicyPort queuePolicy;
     @Mock QueueScheduler queueScheduler;
     @Mock ma.nobti.queue.domain.port.ClientDisplayNamePort clientDisplayNamePort;
-    @Mock ma.nobti.queue.application.service.QueueWebSocketService queueWebSocketService;
+    @Mock ma.nobti.queue.domain.port.QueueStatusPort queueStatusPort;
     @Mock ma.nobti.queue.application.service.QueueWaitlistApplicationService waitlistService;
     @Mock ma.nobti.queue.domain.port.ProviderServiceNamePort serviceNamePort;
 
-    private QueueApplicationService service;
+    private QueueApplicationService queueApplicationService;
+    private QueueQueryService queueQueryService;
     private UUID providerId;
     private UUID clientId;
 
@@ -67,10 +67,11 @@ class QueueApplicationServiceTest {
     void setUp() {
         org.mockito.Mockito.lenient().when(queuePolicy.policy(org.mockito.ArgumentMatchers.any()))
                 .thenReturn(new ma.nobti.queue.domain.port.ProviderQueuePolicyPort.QueuePolicy(10, true, false));
-        service = new QueueApplicationService(queueRepository, memberRepository,
-                durationEstimator, notificationPort, eventBus, businessHoursPort, queuePolicy, queueScheduler,
-                clientDisplayNamePort, serviceNamePort, queueWebSocketService, waitlistService,
-                new QueueActivity(activity));
+        queueApplicationService = new QueueApplicationService(queueRepository, memberRepository,
+                durationEstimator, eventBus, businessHoursPort, queuePolicy, queueScheduler,
+                waitlistService, new QueueActivity(activity), queueStatusPort);
+        queueQueryService = new QueueQueryService(queueRepository, memberRepository, clientDisplayNamePort,
+                serviceNamePort);
         providerId = UUID.randomUUID();
         clientId = UUID.randomUUID();
     }
@@ -108,7 +109,7 @@ class QueueApplicationServiceTest {
             return assignMemberIds(q);
         });
 
-        var result = service.joinQueue(providerId, clientId, null, null, null, 1);
+        var result = queueApplicationService.joinQueue(providerId, clientId, null, null, null, 1);
 
         assertThat(result).isNotNull();
         assertThat(result.position()).isEqualTo(1);
@@ -124,7 +125,7 @@ class QueueApplicationServiceTest {
         when(durationEstimator.getDefaultDuration()).thenReturn(Duration.ofMinutes(15));
         when(queueRepository.save(any(Queue.class))).thenAnswer(withIds());
 
-        var result = service.joinQueue(providerId, clientId, null, null, null, 1);
+        var result = queueApplicationService.joinQueue(providerId, clientId, null, null, null, 1);
 
         assertThat(result.position()).isEqualTo(1);
         verify(eventBus).publish(any());
@@ -135,7 +136,7 @@ class QueueApplicationServiceTest {
     void joinQueue_closed() {
         when(businessHoursPort.isOpenNow(providerId)).thenReturn(false);
 
-        assertThatThrownBy(() -> service.joinQueue(providerId, clientId, null, null, null, 1))
+        assertThatThrownBy(() -> queueApplicationService.joinQueue(providerId, clientId, null, null, null, 1))
                 .isInstanceOf(ValidationException.class)
                 .matches(e -> ((ValidationException) e).getErrorCode() == ErrorCode.QUEUE_CLOSED);
 
@@ -152,7 +153,7 @@ class QueueApplicationServiceTest {
         when(durationEstimator.estimate(providerId, serviceId)).thenReturn(Duration.ofMinutes(30));
         when(queueRepository.save(any(Queue.class))).thenAnswer(withIds());
 
-        service.joinQueue(providerId, clientId, serviceId, null, null, 1);
+        queueApplicationService.joinQueue(providerId, clientId, serviceId, null, null, 1);
 
         verify(durationEstimator).estimate(providerId, serviceId);
         verify(durationEstimator, never()).getDefaultDuration();
@@ -167,7 +168,7 @@ class QueueApplicationServiceTest {
         when(queueRepository.lockByProviderId(providerId)).thenReturn(Optional.of(queue));
         when(queueRepository.save(any(Queue.class))).thenAnswer(i -> i.getArgument(0));
 
-        service.leaveQueue(providerId, clientId);
+        queueApplicationService.leaveQueue(providerId, clientId);
 
         verify(eventBus).publish(any());
     }
@@ -178,7 +179,7 @@ class QueueApplicationServiceTest {
         var queue = createQueue();
         when(queueRepository.lockByProviderId(providerId)).thenReturn(Optional.of(queue));
 
-        assertThatThrownBy(() -> service.leaveQueue(providerId, UUID.randomUUID()))
+        assertThatThrownBy(() -> queueApplicationService.leaveQueue(providerId, UUID.randomUUID()))
                 .isInstanceOf(NotFoundException.class);
     }
 
@@ -192,7 +193,7 @@ class QueueApplicationServiceTest {
         when(queueRepository.lockByProviderId(providerId)).thenReturn(Optional.of(queue));
         when(queueRepository.save(any(Queue.class))).thenAnswer(i -> i.getArgument(0));
 
-        service.advanceQueue(providerId);
+        queueApplicationService.advanceQueue(providerId);
 
         assertThat(queue.getActiveMembers().stream().filter(m -> m.getStatus() == QueueMemberStatus.ACTIVE).count()).isEqualTo(1);
     }
@@ -208,7 +209,7 @@ class QueueApplicationServiceTest {
         when(queueRepository.lockByProviderId(providerId)).thenReturn(Optional.of(queue));
         when(queueRepository.save(any(Queue.class))).thenReturn(queue);
 
-        service.markNoShow(providerId, first.getId());
+        queueApplicationService.markNoShow(providerId, first.getId());
 
         assertThat(queue.getActiveMembers()).extracting(QueueMember::getId).contains(second.getId());
         assertThat(queue.getActiveMembers()).extracting(QueueMember::getStatus).contains(QueueMemberStatus.ACTIVE);
@@ -222,7 +223,7 @@ class QueueApplicationServiceTest {
         when(queueRepository.lockByProviderId(providerId)).thenReturn(Optional.of(queue));
         when(queueRepository.save(any(Queue.class))).thenAnswer(i -> i.getArgument(0));
 
-        service.pauseQueue(providerId);
+        queueApplicationService.pauseQueue(providerId);
 
         assertThat(queue.getStatus()).isEqualTo(QueueStatus.PAUSED);
     }
@@ -235,7 +236,7 @@ class QueueApplicationServiceTest {
         when(queueRepository.lockOrCreate(providerId)).thenReturn(queue);
         when(queueRepository.save(any(Queue.class))).thenAnswer(i -> i.getArgument(0));
 
-        service.resumeQueue(providerId);
+        queueApplicationService.resumeQueue(providerId);
 
         assertThat(queue.getStatus()).isEqualTo(QueueStatus.ACTIVE);
     }
@@ -247,7 +248,7 @@ class QueueApplicationServiceTest {
         when(queueRepository.lockByProviderId(providerId)).thenReturn(Optional.of(queue));
         when(queueRepository.save(any(Queue.class))).thenAnswer(i -> i.getArgument(0));
 
-        service.closeQueue(providerId);
+        queueApplicationService.closeQueue(providerId);
 
         assertThat(queue.getStatus()).isEqualTo(QueueStatus.CLOSED);
     }
@@ -260,7 +261,7 @@ class QueueApplicationServiceTest {
         when(queueRepository.findByProviderId(providerId)).thenReturn(Optional.of(queue));
         when(clientDisplayNamePort.findDisplayNames(any())).thenReturn(java.util.Map.of(clientId, "Amine"));
 
-        var result = service.getQueueMembers(providerId);
+        var result = queueQueryService.getQueueMembers(providerId);
 
         assertThat(result).hasSize(1);
         assertThat(result.get(0).clientName()).isEqualTo("Amine");
@@ -273,7 +274,7 @@ class QueueApplicationServiceTest {
         addMember(queue, clientId);
         when(queueRepository.findByProviderId(providerId)).thenReturn(Optional.of(queue));
 
-        var result = service.getQueueStatus(providerId);
+        var result = queueQueryService.getQueueStatus(providerId);
 
         assertThat(result.status()).isEqualTo(QueueStatus.ACTIVE);
         assertThat(result.waitingCount()).isEqualTo(1);
@@ -284,7 +285,7 @@ class QueueApplicationServiceTest {
     void getQueueStatus_notFound() {
         when(queueRepository.findByProviderId(providerId)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.getQueueStatus(providerId))
+        assertThatThrownBy(() -> queueQueryService.getQueueStatus(providerId))
                 .isInstanceOf(NotFoundException.class)
                 .matches(e -> ((NotFoundException) e).getErrorCode() == ErrorCode.QUEUE_NOT_FOUND);
     }
@@ -296,7 +297,7 @@ class QueueApplicationServiceTest {
         when(queuePolicy.policy(providerId))
                 .thenReturn(new ma.nobti.queue.domain.port.ProviderQueuePolicyPort.QueuePolicy(2, true, false));
 
-        assertThatThrownBy(() -> service.joinQueue(providerId, clientId, null, null, null, 5))
+        assertThatThrownBy(() -> queueApplicationService.joinQueue(providerId, clientId, null, null, null, 5))
                 .isInstanceOf(ValidationException.class);
     }
 
@@ -307,7 +308,7 @@ class QueueApplicationServiceTest {
         when(queuePolicy.policy(providerId))
                 .thenReturn(new ma.nobti.queue.domain.port.ProviderQueuePolicyPort.QueuePolicy(10, false, false));
 
-        assertThatThrownBy(() -> service.joinQueue(providerId, clientId, null, null, null, 1))
+        assertThatThrownBy(() -> queueApplicationService.joinQueue(providerId, clientId, null, null, null, 1))
                 .isInstanceOf(ValidationException.class);
     }
 
@@ -319,7 +320,7 @@ class QueueApplicationServiceTest {
         when(businessHoursPort.isOpenNow(providerId)).thenReturn(true);
         when(queueRepository.lockOrCreate(providerId)).thenReturn(queue);
 
-        assertThatThrownBy(() -> service.joinQueue(providerId, clientId, null, null, null, 1))
+        assertThatThrownBy(() -> queueApplicationService.joinQueue(providerId, clientId, null, null, null, 1))
                 .isInstanceOf(ValidationException.class).hasMessageContaining("paused");
     }
 
@@ -330,13 +331,13 @@ class QueueApplicationServiceTest {
         addMember(queue, UUID.randomUUID());
         var second = addMember(queue, clientId);
 
-        assertThatThrownBy(() -> service.changePriority(providerId, second.getId(), QueuePriority.URGENT))
+        assertThatThrownBy(() -> queueApplicationService.changePriority(providerId, second.getId(), QueuePriority.URGENT))
                 .isInstanceOf(ValidationException.class);
 
         when(queuePolicy.policy(providerId))
                 .thenReturn(new ma.nobti.queue.domain.port.ProviderQueuePolicyPort.QueuePolicy(10, true, true));
         when(queueRepository.lockByProviderId(providerId)).thenReturn(Optional.of(queue));
-        service.changePriority(providerId, second.getId(), QueuePriority.URGENT);
+        queueApplicationService.changePriority(providerId, second.getId(), QueuePriority.URGENT);
 
         assertThat(second.getPosition()).isOne();
     }
@@ -367,7 +368,7 @@ class QueueApplicationServiceTest {
         when(queueRepository.save(any(Queue.class))).thenAnswer(withIds());
         when(waitlistService.markConverted(providerId, clientId)).thenReturn(true);
 
-        var answer = service.joinQueue(providerId, clientId, null, null, null, 2);
+        var answer = queueApplicationService.joinQueue(providerId, clientId, null, null, null, 2);
 
         ActivityEvent event = recorded(ActivityName.QUEUE_JOINED).getFirst();
         assertThat(event.userId()).isEqualTo(clientId);
@@ -389,10 +390,10 @@ class QueueApplicationServiceTest {
         var queue = lockedQueue(clientId, deleted, absent, forgotten);
         UUID absentMember = queue.findMemberByClient(absent).orElseThrow().getId();
 
-        service.leaveQueue(providerId, clientId);
-        service.leaveQueue(providerId, deleted, LeaveReason.ACCOUNT_DELETED);
-        service.markNoShow(providerId, absentMember);
-        service.cancelMembersOlderThan(providerId, Instant.now().plusSeconds(1));
+        queueApplicationService.leaveQueue(providerId, clientId);
+        queueApplicationService.leaveQueue(providerId, deleted, LeaveReason.ACCOUNT_DELETED);
+        queueApplicationService.markNoShow(providerId, absentMember);
+        queueApplicationService.cancelMembersOlderThan(providerId, Instant.now().plusSeconds(1));
 
         assertThat(recorded(ActivityName.QUEUE_ENDED_EARLY)).extracting(event -> event.props().get("reason"))
                 .containsExactly("LEFT", "ACCOUNT_DELETED", "NO_SHOW", "ABANDONED");
@@ -403,8 +404,8 @@ class QueueApplicationServiceTest {
     void closedQueueIsAReasonOfItsOwn() {
         lockedQueue(clientId);
 
-        service.closeQueue(providerId);
-        service.cancelMembersOlderThan(providerId, Instant.now().plusSeconds(1));
+        queueApplicationService.closeQueue(providerId);
+        queueApplicationService.cancelMembersOlderThan(providerId, Instant.now().plusSeconds(1));
 
         assertThat(recorded(ActivityName.QUEUE_CLOSED).getFirst().props()).containsEntry("waiting", 1);
         assertThat(recorded(ActivityName.QUEUE_ENDED_EARLY).getFirst().props()).containsEntry("reason", "CLOSED");
@@ -415,9 +416,9 @@ class QueueApplicationServiceTest {
     void nextIsRecorded() {
         lockedQueue(clientId, UUID.randomUUID());
 
-        service.advanceQueue(providerId);
-        service.advanceQueue(providerId);
-        service.advanceQueue(providerId);
+        queueApplicationService.advanceQueue(providerId);
+        queueApplicationService.advanceQueue(providerId);
+        queueApplicationService.advanceQueue(providerId);
 
         assertThat(recorded(ActivityName.QUEUE_TURN_STARTED)).hasSize(2)
                 .allSatisfy(event -> assertThat(event.props()).containsKey("waitedMinutes"));
@@ -432,11 +433,11 @@ class QueueApplicationServiceTest {
         var queue = lockedQueue();
         when(queueRepository.lockOrCreate(providerId)).thenReturn(queue);
 
-        service.pauseQueue(providerId);
-        service.pauseQueue(providerId);
-        service.resumeQueue(providerId);
-        service.closeQueue(providerId);
-        service.resumeQueue(providerId);
+        queueApplicationService.pauseQueue(providerId);
+        queueApplicationService.pauseQueue(providerId);
+        queueApplicationService.resumeQueue(providerId);
+        queueApplicationService.closeQueue(providerId);
+        queueApplicationService.resumeQueue(providerId);
 
         assertThat(recorded(ActivityName.QUEUE_PAUSED)).hasSize(1);
         assertThat(recorded(ActivityName.QUEUE_RESUMED)).hasSize(1);
@@ -448,7 +449,7 @@ class QueueApplicationServiceTest {
     void refusalIsRecordedAnyway() {
         when(businessHoursPort.isOpenNow(providerId)).thenReturn(false);
 
-        assertThatThrownBy(() -> service.joinQueue(providerId, clientId, null, null, null, 1))
+        assertThatThrownBy(() -> queueApplicationService.joinQueue(providerId, clientId, null, null, null, 1))
                 .isInstanceOf(ValidationException.class);
 
         verify(activity).recordAnyway(argThat(event -> event.name() == ActivityName.QUEUE_JOIN_REFUSED

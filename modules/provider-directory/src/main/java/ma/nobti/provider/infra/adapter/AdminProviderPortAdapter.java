@@ -1,6 +1,6 @@
 package ma.nobti.provider.infra.adapter;
 
-import ma.nobti.provider.application.service.ProviderApplicationService;
+import ma.nobti.provider.application.service.ProviderApprovalService;
 import ma.nobti.provider.domain.model.Provider;
 import ma.nobti.provider.domain.model.ProviderService;
 import ma.nobti.provider.domain.port.ProviderSearchIndexPort;
@@ -25,14 +25,14 @@ import java.util.UUID;
 public class AdminProviderPortAdapter implements AdminProviderPort {
 
     private final ProviderRepository providerRepository;
-    private final ProviderApplicationService providerApplicationService;
+    private final ProviderApprovalService providerApprovalService;
     private final ObjectProvider<ProviderSearchIndexPort> searchIndex;
 
     public AdminProviderPortAdapter(ProviderRepository providerRepository,
-                                    ProviderApplicationService providerApplicationService,
+                                    ProviderApprovalService providerApprovalService,
                                     ObjectProvider<ProviderSearchIndexPort> searchIndex) {
         this.providerRepository = providerRepository;
-        this.providerApplicationService = providerApplicationService;
+        this.providerApprovalService = providerApprovalService;
         this.searchIndex = searchIndex;
     }
 
@@ -141,21 +141,21 @@ public class AdminProviderPortAdapter implements AdminProviderPort {
 
     @Override
     public void approveProvider(UUID providerId) {
-        providerApplicationService.approveProvider(providerId);
+        providerApprovalService.approveProvider(providerId);
     }
 
     @Override
     public void rejectProvider(UUID providerId, String reason) {
-        providerApplicationService.rejectProvider(providerId, reason);
+        providerApprovalService.rejectProvider(providerId, reason);
     }
 
     @Override
     public void suspendProvider(UUID providerId) {
-        providerApplicationService.suspendProvider(providerId);
+        providerApprovalService.suspendProvider(providerId);
     }
 
     @Override
     public void reactivateProvider(UUID providerId) {
-        providerApplicationService.reactivateProvider(providerId);
+        providerApprovalService.reactivateProvider(providerId);
     }
 }

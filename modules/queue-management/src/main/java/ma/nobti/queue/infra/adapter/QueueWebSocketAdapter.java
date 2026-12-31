@@ -1,14 +1,15 @@
-package ma.nobti.queue.application.service;
+package ma.nobti.queue.infra.adapter;
 
 import ma.nobti.queue.domain.event.ClientJoinedQueueEvent;
 import ma.nobti.queue.domain.event.ClientLeftQueueEvent;
 import ma.nobti.queue.domain.event.ClientTurnStartedEvent;
 import ma.nobti.queue.domain.event.QueueAdvancedEvent;
 import ma.nobti.queue.domain.model.QueueStatus;
+import ma.nobti.queue.domain.port.QueueStatusPort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
-import org.springframework.stereotype.Service;
+import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -16,14 +17,14 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.util.Map;
 import java.util.UUID;
 
-@Service
-public class QueueWebSocketService {
+@Component
+public class QueueWebSocketAdapter implements QueueStatusPort {
 
-    private static final Logger log = LoggerFactory.getLogger(QueueWebSocketService.class);
+    private static final Logger log = LoggerFactory.getLogger(QueueWebSocketAdapter.class);
 
     private final SimpMessagingTemplate messagingTemplate;
 
-    public QueueWebSocketService(SimpMessagingTemplate messagingTemplate) {
+    public QueueWebSocketAdapter(SimpMessagingTemplate messagingTemplate) {
         this.messagingTemplate = messagingTemplate;
     }
 
@@ -72,7 +73,7 @@ public class QueueWebSocketService {
         log.debug("WebSocket notification sent to {}", topic);
     }
 
-    /** Broadcasts a queue status change (pause/resume/close) so clients update immediately. */
+    @Override
     public void broadcastQueueStatus(UUID providerId, QueueStatus status) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
             sendQueueStatus(providerId, status);

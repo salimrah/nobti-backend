@@ -108,6 +108,12 @@ class ModuleBoundaryTest {
             .that().resideInAPackage("..application..")
             .should().dependOnClassesThat().resideInAnyPackage("..infra..");
 
+    /** Use cases do not know HTTP or WebSockets; they use ports and the exceptions of the shared kernel. */
+    private static final ArchRule APPLICATION_DOES_NOT_DEPEND_ON_WEB = noClasses()
+            .that().resideInAPackage("..application..")
+            .should().dependOnClassesThat().resideInAnyPackage("org.springframework.web..",
+                    "org.springframework.http..", "org.springframework.messaging..", "jakarta.servlet..");
+
     /** Controllers talk to application services, not to adapters. */
     private static final ArchRule INTERFACES_DO_NOT_DEPEND_ON_INFRA = noClasses()
             .that().resideInAPackage("..interfaces..")
@@ -248,6 +254,11 @@ class ModuleBoundaryTest {
     @Test
     void applicationDoesNotDependOnInfra() {
         APPLICATION_DOES_NOT_DEPEND_ON_INFRA.check(CLASSES);
+    }
+
+    @Test
+    void applicationDoesNotDependOnWeb() {
+        APPLICATION_DOES_NOT_DEPEND_ON_WEB.check(CLASSES);
     }
 
     @Test

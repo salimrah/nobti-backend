@@ -1,6 +1,6 @@
 package ma.nobti.provider.interfaces.rest;
 
-import ma.nobti.provider.application.service.ProviderApplicationService;
+import ma.nobti.provider.application.service.ProviderFeedbackService;
 import ma.nobti.shared.domain.user.UserPrincipal;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -12,10 +12,10 @@ import java.util.UUID;
 @RequestMapping("/api/v1/providers/{providerId}")
 public class ProviderRatingController {
 
-    private final ProviderApplicationService providerService;
+    private final ProviderFeedbackService providerFeedbackService;
 
-    public ProviderRatingController(ProviderApplicationService providerService) {
-        this.providerService = providerService;
+    public ProviderRatingController(ProviderFeedbackService providerFeedbackService) {
+        this.providerFeedbackService = providerFeedbackService;
     }
 
     @PostMapping("/ratings")
@@ -24,13 +24,13 @@ public class ProviderRatingController {
             @PathVariable UUID providerId,
             @RequestParam int value,
             @RequestParam(required = false) String comment) {
-        providerService.rateProvider(user.id(), providerId, value, comment);
+        providerFeedbackService.rateProvider(user.id(), providerId, value, comment);
         return ResponseEntity.ok().build();
     }
 
     @GetMapping("/ratings/average")
     public ResponseEntity<Double> getAverageRating(@PathVariable UUID providerId) {
-        return ResponseEntity.ok(providerService.getAverageRating(providerId));
+        return ResponseEntity.ok(providerFeedbackService.getAverageRating(providerId));
     }
 
     @PostMapping("/favorite")
@@ -38,7 +38,7 @@ public class ProviderRatingController {
             @AuthenticationPrincipal UserPrincipal user,
             @PathVariable UUID providerId,
             @RequestParam boolean favorite) {
-        providerService.toggleFavorite(user.id(), providerId, favorite);
+        providerFeedbackService.toggleFavorite(user.id(), providerId, favorite);
         return ResponseEntity.ok().build();
     }
 
@@ -46,6 +46,6 @@ public class ProviderRatingController {
     public ResponseEntity<Boolean> isFavorite(
             @AuthenticationPrincipal UserPrincipal user,
             @PathVariable UUID providerId) {
-        return ResponseEntity.ok(providerService.isFavorite(user.id(), providerId));
+        return ResponseEntity.ok(providerFeedbackService.isFavorite(user.id(), providerId));
     }
 }

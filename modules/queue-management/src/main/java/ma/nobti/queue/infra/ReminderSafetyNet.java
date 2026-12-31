@@ -23,16 +23,16 @@ public class ReminderSafetyNet {
     private static final Logger log = LoggerFactory.getLogger(ReminderSafetyNet.class);
 
     private final QueueMemberRepository memberRepository;
-    private final QueueApplicationService queueService;
+    private final QueueApplicationService queueApplicationService;
     private final QueueNotificationPort notificationPort;
 
     @Value("${queue.notification.reminder-before-minutes:5}")
     private int reminderBeforeMinutes;
 
-    public ReminderSafetyNet(QueueMemberRepository memberRepository, QueueApplicationService queueService,
+    public ReminderSafetyNet(QueueMemberRepository memberRepository, QueueApplicationService queueApplicationService,
                              QueueNotificationPort notificationPort) {
         this.memberRepository = memberRepository;
-        this.queueService = queueService;
+        this.queueApplicationService = queueApplicationService;
         this.notificationPort = notificationPort;
     }
 
@@ -55,7 +55,7 @@ public class ReminderSafetyNet {
 
         for (QueueMember member : due) {
             try {
-                if (!queueService.markNotified(member.getQueue().getProviderId(), member.getId())) {
+                if (!queueApplicationService.markNotified(member.getQueue().getProviderId(), member.getId())) {
                     continue;
                 }
                 notificationPort.notifyEstimatedWait(member.getClientId(), member.getQueue().getProviderId(),

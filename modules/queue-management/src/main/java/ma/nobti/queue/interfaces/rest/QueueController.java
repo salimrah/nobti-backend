@@ -1,9 +1,11 @@
 package ma.nobti.queue.interfaces.rest;
 
+import lombok.RequiredArgsConstructor;
 import ma.nobti.queue.application.dto.JoinQueueResponse;
 import ma.nobti.queue.application.dto.QueueMemberResponse;
 import ma.nobti.queue.application.dto.QueueStatusResponse;
 import ma.nobti.queue.application.service.QueueApplicationService;
+import ma.nobti.queue.application.service.QueueQueryService;
 import jakarta.validation.constraints.Positive;
 import ma.nobti.shared.domain.port.ProviderLookupPort;
 import ma.nobti.queue.domain.model.QueuePriority;
@@ -24,15 +26,12 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/queues")
 @Validated
+@RequiredArgsConstructor
 public class QueueController {
 
-    private final QueueApplicationService queueService;
+    private final QueueApplicationService queueApplicationService;
+    private final QueueQueryService queueQueryService;
     private final ProviderLookupPort providerLookupPort;
-
-    public QueueController(QueueApplicationService queueService, ProviderLookupPort providerLookupPort) {
-        this.queueService = queueService;
-        this.providerLookupPort = providerLookupPort;
-    }
 
     @PostMapping("/providers/{providerId}/join")
     public ResponseEntity<JoinQueueResponse> joinQueue(
@@ -42,7 +41,7 @@ public class QueueController {
             @RequestParam(required = false) UUID employeeId,
             @RequestParam(required = false) UUID groupId,
             @RequestParam(required = false, defaultValue = "1") @Positive Integer partySize) {
-        JoinQueueResponse response = queueService.joinQueue(providerId, user.id(), serviceId, employeeId, groupId, partySize);
+        JoinQueueResponse response = queueApplicationService.joinQueue(providerId, user.id(), serviceId, employeeId, groupId, partySize);
         return ResponseEntity.created(URI.create("/api/v1/queues/" + response.queueId()))
                 .body(response);
     }
@@ -51,13 +50,13 @@ public class QueueController {
     public ResponseEntity<Void> leaveQueue(
             @AuthenticationPrincipal UserPrincipal user,
             @PathVariable UUID providerId) {
-        queueService.leaveQueue(providerId, user.id());
+        queueApplicationService.leaveQueue(providerId, user.id());
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/providers/{providerId}/status")
     public ResponseEntity<QueueStatusResponse> getQueueStatus(@PathVariable UUID providerId) {
-        QueueStatusResponse response = queueService.getQueueStatus(providerId);
+        QueueStatusResponse response = queueQueryService.getQueueStatus(providerId);
         return ResponseEntity.ok(response);
     }
 
@@ -70,7 +69,7 @@ public class QueueController {
         if (!providerId.equals(currentProviderIdOrNull(user))) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
-        PagedResponse<QueueMemberResponse> responses = queueService.getQueueMembers(providerId, pageable);
+        PagedResponse<QueueMemberResponse> responses = queueQueryService.getQueueMembers(providerId, pageable);
         return ResponseEntity.ok(responses);
     }
 
@@ -78,37 +77,37 @@ public class QueueController {
     public ResponseEntity<QueueMemberResponse> getMyPosition(
             @AuthenticationPrincipal UserPrincipal user,
             @PathVariable UUID providerId) {
-        QueueMemberResponse response = queueService.getMyQueuePosition(providerId, user.id());
+        QueueMemberResponse response = queueQueryService.getMyQueuePosition(providerId, user.id());
         return ResponseEntity.ok(response);
     }
 
     @GetMapping("/my/today")
     public ResponseEntity<List<QueueMemberResponse>> getMyQueuesToday(@AuthenticationPrincipal UserPrincipal user) {
-        List<QueueMemberResponse> responses = queueService.getMyQueuesToday(user.id());
+        List<QueueMemberResponse> responses = queueQueryService.getMyQueuesToday(user.id());
         return ResponseEntity.ok(responses);
     }
 
     @PostMapping("/providers/self/pause")
     public ResponseEntity<Void> pauseQueue(@AuthenticationPrincipal UserPrincipal user) {
-        queueService.pauseQueue(requireProviderId(user));
+        queueApplicationService.pauseQueue(requireProviderId(user));
         return ResponseEntity.ok().build();
     }
 
     @PostMapping("/providers/self/resume")
     public ResponseEntity<Void> resumeQueue(@AuthenticationPrincipal UserPrincipal user) {
-        queueService.resumeQueue(requireProviderId(user));
+        queueApplicationService.resumeQueue(requireProviderId(user));
         return ResponseEntity.ok().build();
     }
 
     @PostMapping("/providers/self/close")
     public ResponseEntity<Void> closeQueue(@AuthenticationPrincipal UserPrincipal user) {
-        queueService.closeQueue(requireProviderId(user));
+        queueApplicationService.closeQueue(requireProviderId(user));
         return ResponseEntity.ok().build();
     }
 
     @PostMapping("/providers/self/next")
     public ResponseEntity<Void> advanceQueue(@AuthenticationPrincipal UserPrincipal user) {
-        queueService.advanceQueue(requireProviderId(user));
+        queueApplicationService.advanceQueue(requireProviderId(user));
         return ResponseEntity.ok().build();
     }
 
@@ -117,7 +116,7 @@ public class QueueController {
     public ResponseEntity<Void> markNoShow(
             @AuthenticationPrincipal UserPrincipal user,
             @PathVariable UUID memberId) {
-        queueService.markNoShow(requireProviderId(user), memberId);
+        queueApplicationService.markNoShow(requireProviderId(user), memberId);
         return ResponseEntity.ok().build();
     }
 
@@ -127,7 +126,7 @@ public class QueueController {
             @AuthenticationPrincipal UserPrincipal user,
             @PathVariable UUID memberId,
             @RequestParam QueuePriority priority) {
-        queueService.changePriority(requireProviderId(user), memberId, priority);
+        queueApplicationService.changePriority(requireProviderId(user), memberId, priority);
         return ResponseEntity.ok().build();
     }
 

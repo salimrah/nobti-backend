@@ -5,10 +5,11 @@ import ma.nobti.reminder.application.dto.ReminderResponse;
 import ma.nobti.reminder.application.dto.UpdateReminderRequest;
 import ma.nobti.reminder.domain.model.ServiceReminder;
 import ma.nobti.reminder.domain.port.ServiceReminderRepository;
-import org.springframework.http.HttpStatus;
+import ma.nobti.shared.domain.exception.ErrorCode;
+import ma.nobti.shared.domain.exception.NotFoundException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.UUID;
@@ -62,9 +63,9 @@ public class ReminderApplicationService {
 
     private ServiceReminder findOwned(UUID userId, UUID reminderId) {
         ServiceReminder reminder = reminderRepository.findById(reminderId)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Reminder not found"));
+            .orElseThrow(() -> new NotFoundException(ErrorCode.NOT_FOUND, "Reminder not found"));
         if (!reminder.getUserId().equals(userId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
+            throw new AccessDeniedException("Access denied");
         }
         return reminder;
     }

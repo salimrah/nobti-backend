@@ -1,5 +1,6 @@
 package ma.nobti.regression;
 
+import ma.nobti.provider.application.service.ProviderApprovalService;
 import java.time.ZoneOffset;
 import java.time.LocalDate;
 import java.nio.charset.StandardCharsets;
@@ -30,7 +31,7 @@ class ProviderRegressionTest extends RegressionTestSupport {
 
     @Autowired PlatformTransactionManager transactions;
 
-    @Autowired ma.nobti.provider.application.service.ProviderApplicationService providers;
+    @Autowired ProviderApprovalService providerApprovalService;
 
     @Autowired EntityManagerFactory entityManagerFactory;
 
@@ -348,7 +349,7 @@ class ProviderRegressionTest extends RegressionTestSupport {
     void aRejectedProviderReadsWhyAndAppliesAgain() {
         TestProvider provider = newProvider();
         assertThat(call("POST", "/api/v1/providers/self/apply-again", provider.token(), null).status()).isEqualTo(409);
-        providers.rejectProvider(provider.id(), " The address is missing. ");
+        providerApprovalService.rejectProvider(provider.id(), " The address is missing. ");
 
         assertThat(call("GET", "/api/v1/providers/" + provider.id() + "/hours", null, null).status()).isEqualTo(404);
         var mine = created(call("GET", "/api/v1/providers/self", provider.token(), null));
@@ -357,7 +358,7 @@ class ProviderRegressionTest extends RegressionTestSupport {
 
         assertThat(created(call("POST", "/api/v1/providers/self/apply-again", provider.token(), null))
                 .text("status")).isEqualTo("PENDING");
-        assertThat(providers.getPendingProviders()).anyMatch(one -> one.id().equals(provider.id())
+        assertThat(providerApprovalService.getPendingProviders()).anyMatch(one -> one.id().equals(provider.id())
                 && one.rejectionReason() == null);
     }
 
