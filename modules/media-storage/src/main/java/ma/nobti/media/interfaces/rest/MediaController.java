@@ -7,7 +7,7 @@ import ma.nobti.media.application.dto.AddProviderMediaRequest;
 import ma.nobti.media.application.dto.ProviderMediaResponse;
 import ma.nobti.media.application.dto.ReviewMediaResponse;
 import ma.nobti.media.application.service.MediaApplicationService;
-import ma.nobti.payment.domain.port.ProviderLookupPort;
+import ma.nobti.shared.domain.port.ProviderLookupPort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;

@@ -232,6 +232,15 @@ class ModuleBoundaryTest {
         INTERFACES_DO_NOT_DEPEND_ON_INFRA.check(CLASSES);
     }
 
+    /** Only what handles money may know the payment module: the provider module gives it the prices. */
+    @Test
+    void fewModulesKnowPayments() {
+        noClasses()
+                .that().resideOutsideOfPackages("ma.nobti.payment..", "ma.nobti.provider..", "ma.nobti.app..")
+                .should().dependOnClassesThat().resideInAPackage("ma.nobti.payment..")
+                .check(CLASSES);
+    }
+
     @Test
     void modulesUseOnlyPublicApi() {
         MODULES_USE_ONLY_PUBLIC_API.check(CLASSES);

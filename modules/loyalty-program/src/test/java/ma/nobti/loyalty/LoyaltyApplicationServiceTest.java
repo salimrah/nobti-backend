@@ -33,7 +33,7 @@ class LoyaltyApplicationServiceTest {
     @Mock LoyaltyPointsTransactionRepository txnRepository;
     @Mock LoyaltyRewardRepository rewardRepository;
     @Mock LoyaltyRedemptionRepository redemptionRepository;
-    @Mock ma.nobti.payment.domain.port.ProviderLookupPort providerLookupPort;
+    @Mock ma.nobti.shared.domain.port.ProviderLookupPort providerLookupPort;
 
     private LoyaltyApplicationService service;
 

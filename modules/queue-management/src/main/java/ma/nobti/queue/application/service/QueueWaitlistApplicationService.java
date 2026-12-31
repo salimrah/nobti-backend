@@ -1,7 +1,7 @@
 package ma.nobti.queue.application.service;
 
 import lombok.RequiredArgsConstructor;
-import ma.nobti.payment.domain.port.ProviderLookupPort;
+import ma.nobti.shared.domain.port.ProviderLookupPort;
 import ma.nobti.queue.application.dto.WaitlistEntryResponse;
 import ma.nobti.queue.domain.model.Queue;
 import ma.nobti.queue.domain.model.QueueStatus;

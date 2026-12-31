@@ -3,6 +3,6 @@ plugins {
 }
 
 dependencies {
-    api(project(":payment-processing"))
     api(project(":queue-management"))
+    api(project(":shared-kernel"))
 }

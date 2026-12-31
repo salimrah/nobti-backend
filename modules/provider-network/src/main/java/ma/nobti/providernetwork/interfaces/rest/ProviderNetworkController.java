@@ -5,7 +5,7 @@ import lombok.RequiredArgsConstructor;
 import ma.nobti.providernetwork.application.dto.AddNetworkPartnerRequest;
 import ma.nobti.providernetwork.application.dto.NetworkPartnerResponse;
 import ma.nobti.providernetwork.application.service.ProviderNetworkApplicationService;
-import ma.nobti.payment.domain.port.ProviderLookupPort;
+import ma.nobti.shared.domain.port.ProviderLookupPort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;

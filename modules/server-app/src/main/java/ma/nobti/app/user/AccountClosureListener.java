@@ -2,7 +2,7 @@ package ma.nobti.app.user;
 
 import lombok.RequiredArgsConstructor;
 import ma.nobti.booking.application.service.BookingApplicationService;
-import ma.nobti.payment.domain.port.ProviderLookupPort;
+import ma.nobti.shared.domain.port.ProviderLookupPort;
 import ma.nobti.provider.application.service.ProviderApplicationService;
 import ma.nobti.queue.application.service.QueueApplicationService;
 import ma.nobti.queue.domain.model.LeaveReason;

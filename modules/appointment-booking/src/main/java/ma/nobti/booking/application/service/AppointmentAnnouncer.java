@@ -7,7 +7,7 @@ import ma.nobti.booking.domain.model.Appointment;
 import ma.nobti.booking.domain.port.service.AppointmentNamesPort;
 import ma.nobti.booking.domain.port.service.BookingClientNamesPort;
 import ma.nobti.booking.domain.port.service.ProviderBookingPolicyPort;
-import ma.nobti.payment.domain.port.ProviderLookupPort;
+import ma.nobti.shared.domain.port.ProviderLookupPort;
 import ma.nobti.shared.domain.event.EventBus;
 import org.springframework.stereotype.Component;
 

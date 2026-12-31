@@ -7,7 +7,7 @@ import ma.nobti.payment.application.service.PaymentApplicationService;
 import ma.nobti.payment.application.service.RevenueService;
 import ma.nobti.payment.domain.model.PaymentTransaction;
 import ma.nobti.payment.domain.model.Payout;
-import ma.nobti.payment.domain.port.ProviderLookupPort;
+import ma.nobti.shared.domain.port.ProviderLookupPort;
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;

@@ -5,7 +5,7 @@ import lombok.RequiredArgsConstructor;
 import ma.nobti.booking.application.dto.*;
 import ma.nobti.booking.application.service.AppointmentOutcomeService;
 import ma.nobti.booking.application.service.BookingApplicationService;
-import ma.nobti.payment.domain.port.ProviderLookupPort;
+import ma.nobti.shared.domain.port.ProviderLookupPort;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
