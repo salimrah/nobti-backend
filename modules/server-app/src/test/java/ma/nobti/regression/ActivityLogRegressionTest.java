@@ -52,9 +52,12 @@ class ActivityLogRegressionTest extends RegressionTestSupport {
         } finally {
             jdbc.execute("alter table activity.event_broken rename to event");
         }
-        jdbc.update("update event_task set next_attempt_at = now() where handler = 'activity'");
 
-        eventually(() -> assertThat(events("queue.joined", salon.id())).isOne());
+        eventually(() -> {
+            // Each time, because the writer can still be recording a failure that moves the next attempt by an hour.
+            jdbc.update("update event_task set next_attempt_at = now() where handler = 'activity'");
+            assertThat(events("queue.joined", salon.id())).isOne();
+        });
     }
 
     @Test
