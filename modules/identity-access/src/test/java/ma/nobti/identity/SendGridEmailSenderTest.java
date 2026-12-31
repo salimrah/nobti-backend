@@ -2,7 +2,7 @@ package ma.nobti.identity;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
-import ma.nobti.identity.infrastructure.email.SendGridEmailSender;
+import ma.nobti.identity.infra.email.SendGridEmailSender;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

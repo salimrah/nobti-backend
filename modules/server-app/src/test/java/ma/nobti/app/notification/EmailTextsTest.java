@@ -1,6 +1,6 @@
 package ma.nobti.app.notification;
 
-import ma.nobti.identity.infrastructure.email.MessageSourceEmailTexts;
+import ma.nobti.identity.infra.email.MessageSourceEmailTexts;
 import ma.nobti.shared.domain.Brand;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

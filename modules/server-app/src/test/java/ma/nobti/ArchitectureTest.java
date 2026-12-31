@@ -35,6 +35,13 @@ class ArchitectureTest {
     }
 
     @Test
+    void the_infra_package_has_one_name() {
+        ArchRule rule = noClasses().should().resideInAPackage("..infrastructure..");
+
+        rule.check(IMPORTED_CLASSES);
+    }
+
+    @Test
     void domain_should_not_depend_on_interfaces() {
         ArchRule rule = noClasses()
                 .that().resideInAPackage(DOMAIN)
@@ -106,7 +113,6 @@ class ArchitectureTest {
     void entities_should_be_in_domain_package() {
         ArchRule rule = classes()
                 .that().areAnnotatedWith(jakarta.persistence.Entity.class)
-                .and().resideOutsideOfPackage("ma.nobti.identity.infrastructure..")
                 .should().resideInAPackage(DOMAIN);
 
         rule.check(IMPORTED_CLASSES);
@@ -116,7 +122,6 @@ class ArchitectureTest {
     void controllers_should_be_in_interfaces_package() {
         ArchRule rule = classes()
                 .that().areAnnotatedWith(org.springframework.web.bind.annotation.RestController.class)
-                .and().resideOutsideOfPackage("ma.nobti.identity.infrastructure.restapi..")
                 .should().resideInAPackage(INTERFACES);
 
         rule.check(IMPORTED_CLASSES);

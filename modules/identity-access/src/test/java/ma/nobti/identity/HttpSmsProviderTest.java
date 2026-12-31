@@ -3,7 +3,7 @@ package ma.nobti.identity;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
-import ma.nobti.identity.infrastructure.HttpSmsProvider;
+import ma.nobti.identity.infra.HttpSmsProvider;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
